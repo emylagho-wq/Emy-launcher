@@ -662,7 +662,7 @@ class Skrin(private val act: MainActivity) : View(act) {
             path2.addCircle(cx, cy, 20f, Path.Direction.CW)
             val potong = Path().apply { addCircle(cx + 11f, cy - 8f, 17f, Path.Direction.CW) }
             path2.op(potong, Path.Op.DIFFERENCE)
-            pIsi.color = 0xFFF2F2F7.toInt()
+            pIsi.color = if (cerah) 0xFF8E8E93.toInt() else 0xFFF2F2F7.toInt()
             c.drawPath(path2, pIsi)
         }
     }
