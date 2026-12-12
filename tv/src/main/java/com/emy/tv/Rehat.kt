@@ -5,53 +5,46 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.LinearGradient
 import android.graphics.Path
+import android.graphics.Shader
 import android.os.SystemClock
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
 import kotlin.math.cos
-import kotlin.math.floor
 import kotlin.math.sin
 
-// Screensaver: jam besar, kata-kata yang bertukar (huruf gugur macam daun), dan piksel terapung.
-class Rehat {
+// Screensaver minimalis: gambar tenang, jam di kiri, kata-kata yang bertukar (huruf gugur macam daun).
+class Rehat(val galeri: Galeri) {
     private val kata = Kata.SENARAI.shuffled()
     private var idx = 0
     private var mulaKata = 0L
     private var pertama = true
+    private var mulaRehat = 0L
     private var susun: StaticLayout? = null
     private var susunTanda = ""
     private val pTeks = TextPaint(Paint.ANTI_ALIAS_FLAG)
     private val pKata = TextPaint(Paint.ANTI_ALIAS_FLAG)
     private val pIsi = Paint()
+    private val pRedup = Paint()
     private val pDaun = Paint(Paint.ANTI_ALIAS_FLAG)
     private val pUrat = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.08f }
     private val pBmp = Paint(Paint.FILTER_BITMAP_FLAG)
     private val k = RectF()
 
-    private class Piksel(val x: Float, val y: Float, val laju: Float, val saiz: Float, val warna: Int, val fasa: Float)
     private class Aksara(val ch: String, val x: Float, val y: Float, val tunda: Float, val angin: Float,
                          val pusing: Float, val fasa: Float, val warna: Int)
     private class Daun(val y0: Float, val laju: Float, val tunda: Float, val saiz: Float, val pusing: Float,
                        val fasa: Float, val warna: Int)
 
-    private val palet = intArrayOf(
-        0xFFFF6B9A.toInt(), 0xFF7FB2FF.toInt(), 0xFFFFC94D.toInt(),
-        0xFF6EE7B7.toInt(), 0xFFB794FF.toInt(), 0xFFFF9F6B.toInt(),
-    )
     // Warna daun musim luruh + hijau
     private val warnaDaun = intArrayOf(
         0xFFE0662B.toInt(), 0xFFD9402B.toInt(), 0xFFF2A33A.toInt(),
         0xFFC9852C.toInt(), 0xFF8DB043.toInt(), 0xFFB5532A.toInt(),
     )
     private val rawak = java.util.Random(2026)
-    private val piksel = List(46) {
-        val r = rawak
-        Piksel(r.nextFloat() * LEBAR, r.nextFloat() * TINGGI, 14f + r.nextFloat() * 34f,
-            (2 + r.nextInt(4)) * 6f, palet[r.nextInt(palet.size)], r.nextFloat() * 6.28f)
-    }
     private val daun = List(22) {
         val r = rawak
         Daun(r.nextFloat() * 900f - 80f, 0.85f + r.nextFloat() * 0.6f, r.nextFloat() * 0.35f,
@@ -66,19 +59,21 @@ class Rehat {
         close()
     }
 
-    fun mula() {
+    fun mula(gambarSaya: Boolean) {
+        galeri.mula(gambarSaya)
         idx = (idx + 1) % kata.size
         mulaKata = SystemClock.uptimeMillis()
+        mulaRehat = mulaKata
         pertama = true
     }
 
     private fun bina(q: Kata.Q) {
         pKata.typeface = Huruf.sedang()
-        pKata.textSize = 50f
+        pKata.textSize = 40f
         val teks = q.teks
-        val l = StaticLayout.Builder.obtain(teks, 0, teks.length, pKata, 1360)
-            .setAlignment(Layout.Alignment.ALIGN_CENTER)
-            .setLineSpacing(10f, 1f)
+        val l = StaticLayout.Builder.obtain(teks, 0, teks.length, pKata, LEBAR_KATA)
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setLineSpacing(8f, 1f)
             .build()
         susun = l
         // Kedudukan setiap huruf, untuk animasi gugur
@@ -135,8 +130,7 @@ class Rehat {
      * @param t kelegapan keseluruhan (0..1)
      * @param lagu nama lagu yang sedang dimainkan, atau null
      */
-    fun lukis(c: Canvas, t: Float, wall: Bitmap?, cerah: Boolean, masa: String, tarikh: String,
-              solat: String, lagu: String?) {
+    fun lukis(c: Canvas, t: Float, wall: Bitmap?, masa: String, tarikh: String, solat: String, lagu: String?) {
         val kini = SystemClock.uptimeMillis()
         val saat = (kini % 3_600_000L) / 1000f
         if (kini - mulaKata > TEMPOH) { idx = (idx + 1) % kata.size; mulaKata = kini; pertama = false }
@@ -144,96 +138,108 @@ class Rehat {
         val aMasuk = (dalam / 1200f).coerceIn(0f, 1f)
         // u: kemajuan "gugur" di hujung setiap kata-kata (0 = belum, 1 = habis)
         val u = ((dalam - (TEMPOH - GUGUR)) / GUGUR).coerceIn(0f, 1f)
-        // Daun terbang dari awal gugur hingga sedikit selepas kata-kata baru muncul
         val masaDaun = if (u > 0f) dalam - (TEMPOH - GUGUR) else if (!pertama) dalam + GUGUR else -1f
 
         val lapis = t < 0.999f
         if (lapis) c.saveLayerAlpha(0f, 0f, LEBAR, TINGGI, (255 * t).toInt())
-        if (wall != null) c.drawBitmap(wall, null, k.apply { set(0f, 0f, LEBAR, TINGGI) }, pBmp)
-        else c.drawColor(if (cerah) Color.WHITE else Color.BLACK)
-        c.drawColor(if (cerah) putih(0.6f) else hitam(0.55f))
 
-        // Piksel terapung (posisi dibulatkan ke grid 6px supaya nampak "pixel")
-        for (p in piksel) {
-            var y = (p.y - saat * p.laju) % (TINGGI + 80f)
-            if (y < -40f) y += TINGGI + 80f
-            val x = p.x + sin(saat * 0.4f + p.fasa) * 30f
-            val gx = floor(x / 6f) * 6f
-            val gy = floor(y / 6f) * 6f
-            pIsi.color = alfa(p.warna, if (cerah) 0.55f else 0.45f)
-            c.drawRect(gx, gy, gx + p.saiz, gy + p.saiz, pIsi)
+        // Gambar latar (tayangan perlahan); sementara dimuat, guna wallpaper
+        if (!galeri.lukis(c, kini)) {
+            if (wall != null) c.drawBitmap(wall, null, k.apply { set(0f, 0f, LEBAR, TINGGI) }, pBmp)
+            else c.drawColor(Color.rgb(30, 34, 44))
         }
+        // Redup di sebelah kiri dan bawah supaya tulisan putih jelas
+        pRedup.shader = LinearGradient(0f, 0f, 1250f, 0f, intArrayOf(hitam(0.55f), hitam(0.3f), hitam(0f)),
+            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, LEBAR, TINGGI, pRedup)
+        pRedup.shader = LinearGradient(0f, TINGGI - 260f, 0f, TINGGI, intArrayOf(hitam(0f), hitam(0.45f)), null, Shader.TileMode.CLAMP)
+        c.drawRect(0f, TINGGI - 260f, LEBAR, TINGGI, pRedup)
+        pRedup.shader = null
 
-        // Anjakan perlahan supaya skrin tak "terbakar"
-        val ox = sin(saat / 47f) * 40f
-        val oy = cos(saat / 61f) * 26f
-        val warna = if (cerah) Color.rgb(28, 28, 30) else Color.WHITE
+        // Anjakan sangat kecil supaya skrin tak "terbakar"
+        val ox = sin(saat / 47f) * 16f
+        val oy = cos(saat / 61f) * 12f
+        val kiri = KIRI + ox
+        val putih = Color.WHITE
 
-        pTeks.textAlign = Paint.Align.CENTER
-        pTeks.color = warna
-        pTeks.typeface = Huruf.tebal()
-        pTeks.textSize = 190f
-        c.drawText(masa, LEBAR / 2 + ox, 330f + oy, pTeks)
+        pTeks.textAlign = Paint.Align.LEFT
+        pTeks.setShadowLayer(18f, 0f, 2f, hitam(0.35f))
+        pTeks.color = putih
+        pTeks.typeface = Huruf.nipis()
+        pTeks.textSize = 170f
+        c.drawText(masa, kiri - 8f, 420f + oy, pTeks)
         pTeks.typeface = Huruf.biasa()
-        pTeks.textSize = 40f
-        pTeks.color = alfa(warna, 0.75f)
-        c.drawText(tarikh, LEBAR / 2 + ox, 400f + oy, pTeks)
+        pTeks.textSize = 34f
+        pTeks.color = alfa(putih, 0.85f)
+        c.drawText(tarikh, kiri, 478f + oy, pTeks)
+        // Garis halus pemisah
+        pIsi.color = alfa(putih, 0.6f)
+        c.drawRect(kiri, 520f + oy, kiri + 64f, 522f + oy, pIsi)
 
         // Kata-kata
         val q = kata[idx]
         val tanda = "$idx|${Huruf.pilih}|${B.en}"
         if (tanda != susunTanda) { bina(q); susunTanda = tanda }
         val l = susun!!
-        val kiri = LEBAR / 2 - 680f + ox
-        val atas = 540f + oy - l.height / 2f + 20f
+        val atas = 562f + oy
+        pKata.setShadowLayer(14f, 0f, 2f, hitam(0.35f))
         if (u <= 0f) {
-            pKata.color = alfa(warna, aMasuk)
+            pKata.color = alfa(putih, 0.95f * aMasuk)
             c.save()
             c.translate(kiri, atas)
             l.draw(c)
             c.restore()
         } else {
             // Huruf tercabut satu demi satu, berpusing dan gugur ditiup angin
-            pKata.textAlign = Paint.Align.LEFT
             for (a in aksara) {
                 val v = ((u - a.tunda) / 0.5f).coerceIn(0f, 1f)
                 val x = kiri + a.x + v * v * (260f + a.angin * 520f) + sin(v * 6f + a.fasa) * 46f * v
-                val y = atas + a.y + v * v * 640f - sin(v * 3.1416f) * 70f
+                val y = atas + a.y + v * v * 560f - sin(v * 3.1416f) * 70f
                 c.save()
-                c.rotate(v * a.pusing, x, y - 18f)
-                pKata.color = alfa(campur(warna, a.warna, v * 2.2f), 1f - v * v)
+                c.rotate(v * a.pusing, x, y - 14f)
+                pKata.color = alfa(campur(putih, a.warna, v * 2.2f), 1f - v * v)
                 c.drawText(a.ch, x, y, pKata)
                 c.restore()
             }
         }
         pTeks.typeface = Huruf.biasa()
-        pTeks.textSize = 32f
-        pTeks.color = alfa(warna, 0.6f * aMasuk * (1f - u))
-        c.drawText("— ${q.sumber}", LEBAR / 2 + ox, atas + l.height + 60f, pTeks)
+        pTeks.textSize = 26f
+        pTeks.color = alfa(putih, 0.7f * aMasuk * (1f - u))
+        c.drawText("— ${q.sumber}", kiri, atas + l.height + 46f, pTeks)
 
         if (masaDaun >= 0f) lukisDaun(c, masaDaun)
 
-        // Bawah: waktu solat seterusnya, lagu, petunjuk
+        // Bawah kiri: waktu solat seterusnya. Bawah kanan: lagu.
         pTeks.typeface = Huruf.sedang()
-        pTeks.textSize = 32f
-        pTeks.color = alfa(warna, 0.85f)
-        c.drawText(solat, LEBAR / 2, 960f, pTeks)
-        pTeks.typeface = Huruf.biasa()
-        pTeks.textSize = 24f
-        pTeks.color = alfa(warna, 0.5f)
-        c.drawText(B.t("Tekan mana-mana butang untuk kembali", "Press any button to go back"), LEBAR / 2, 1010f, pTeks)
+        pTeks.textSize = 26f
+        pTeks.color = alfa(putih, 0.85f)
+        c.drawText(solat, kiri, TINGGI - 70f, pTeks)
         if (lagu != null) {
             pTeks.textAlign = Paint.Align.RIGHT
-            pTeks.color = alfa(warna, 0.65f)
-            val lompat = if ((kini / 500) % 2 == 0L) 0f else -4f
-            val teks = TextUtils.ellipsize("♪ $lagu", pTeks, 560f, TextUtils.TruncateAt.END).toString()
-            c.drawText(teks, LEBAR - 70f, 1010f + lompat, pTeks)
+            pTeks.typeface = Huruf.biasa()
+            pTeks.textSize = 24f
+            pTeks.color = alfa(putih, 0.75f)
+            val teks = TextUtils.ellipsize("♪ $lagu", pTeks, 620f, TextUtils.TruncateAt.END).toString()
+            c.drawText(teks, LEBAR - KIRI, TINGGI - 70f, pTeks)
         }
+        // Petunjuk hanya beberapa saat di awal
+        val aPetunjuk = (1f - (kini - mulaRehat - 5000f) / 1500f).coerceIn(0f, 1f)
+        if (aPetunjuk > 0f) {
+            pTeks.textAlign = Paint.Align.CENTER
+            pTeks.typeface = Huruf.biasa()
+            pTeks.textSize = 22f
+            pTeks.color = alfa(putih, 0.6f * aPetunjuk)
+            c.drawText(B.t("Tekan mana-mana butang untuk kembali", "Press any button to go back"), LEBAR / 2, TINGGI - 28f, pTeks)
+        }
+        pTeks.setShadowLayer(0f, 0f, 0f, 0)
+        pTeks.textAlign = Paint.Align.LEFT
         if (lapis) c.restore()
     }
 
     companion object {
         const val TEMPOH = 20_000L
+        const val KIRI = 120f
+        const val LEBAR_KATA = 860
         const val GUGUR = 2_800f
         const val DAUN = 4_300f
     }

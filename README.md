@@ -21,7 +21,10 @@ Launcher TV gaya iOS / tvOS dengan kesan kaca cecair (liquid glass) lutsinar:
 - Pilihan bahasa: Bahasa Melayu atau English (Tetapan → Bahasa)
 - Ikon beranimasi bila dipilih: melompat sekali dan bergoyang sedikit (boleh dimatikan di Tetapan)
 - Kad waktu solat dengan siluet Kaabah dan Masjid Nabawi
-- Screensaver dengan jam besar, kata-kata (Al-Quran, hadis, peribahasa) dan piksel terapung.
+- Screensaver minimalis: jam di kiri, kata-kata (Al-Quran, hadis, peribahasa) dan tayangan gambar
+  tenang yang bergerak perlahan. Gambar: 6 pemandangan yang dilukis oleh app (gunung berkabus, senja
+  di tasik, laut, bukit pasir, hutan pain, bukit hijau), atau **gambar sendiri** dari folder Pictures
+  di TV / pendrive (Tetapan → Gambar → Gambar saya).
   Bila kata-kata bertukar, huruf-hurufnya gugur dan bertaburan ditiup angin bersama daun-daun.
   Mula selepas 3 minit tanpa sentuhan remote (boleh ubah di Tetapan)
 - Muzik screensaver: Chiptune Emy (gubahan asal, dijana oleh `tools/cipta_muzik.py`), atau

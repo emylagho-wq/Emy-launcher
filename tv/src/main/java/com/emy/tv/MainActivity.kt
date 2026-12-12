@@ -282,7 +282,7 @@ class MainActivity : Activity() {
 
     fun mulaRehat() {
         utama.removeCallbacks(masaRehat)
-        skrin.setRehat(true, modMuzik() != 0)
+        skrin.setRehat(true, modMuzik() != 0, gambarSaya() && adaIzin(izinGambar()))
         mainMuzik()
     }
 
@@ -329,6 +329,32 @@ class MainActivity : Activity() {
     private var laguKini: String? = null
     private var sedia = false
 
+    // ----- Gambar screensaver: pemandangan terbina atau gambar pengguna -----
+
+    fun gambarSaya(): Boolean = pref.getBoolean("gambarSaya", false)
+
+    fun tukarGambar(saya: Boolean) {
+        pref.edit().putBoolean("gambarSaya", saya).apply()
+        if (!saya) { toast(B.t("Pemandangan Emy", "Emy scenery")); return }
+        if (adaIzin(izinGambar())) laporGambar() else requestPermissions(arrayOf(izinGambar()), 8)
+    }
+
+    private fun izinGambar() =
+        if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    private fun adaIzin(izin: String) = checkSelfPermission(izin) == PackageManager.PERMISSION_GRANTED
+
+    private fun laporGambar() {
+        thread {
+            val n = runCatching { Galeri.cariGambar(this).size }.getOrDefault(0)
+            runOnUiThread {
+                toast(if (n == 0) B.t("Tiada gambar dijumpai dalam folder Pictures atau pendrive. Pemandangan Emy akan digunakan.",
+                    "No pictures found in the Pictures folder or USB drive. Emy scenery will be used.")
+                else B.t("$n gambar dijumpai", "$n pictures found"))
+            }
+        }
+    }
+
     fun versi(): String = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
 
     fun modMuzik(): Int = pref.getInt("modMuzik", if (pref.getBoolean("muzik", true)) 1 else 0)
@@ -346,8 +372,14 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(kod: Int, izin: Array<out String>, hasil: IntArray) {
         super.onRequestPermissionsResult(kod, izin, hasil)
+        val dapat = hasil.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        if (kod == 8) {
+            if (dapat) laporGambar()
+            else toast(B.t("Tanpa kebenaran, Pemandangan Emy akan digunakan", "Without permission, Emy scenery will be used"))
+            return
+        }
         if (kod != 7) return
-        if (hasil.firstOrNull() == PackageManager.PERMISSION_GRANTED) laporLagu()
+        if (dapat) laporLagu()
         else toast(B.t("Tanpa kebenaran, Chiptune Emy akan dimainkan", "Without permission, Chiptune Emy will play"))
     }
 

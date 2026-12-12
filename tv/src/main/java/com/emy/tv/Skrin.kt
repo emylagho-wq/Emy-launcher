@@ -155,7 +155,8 @@ class Skrin(private val act: MainActivity) : View(act) {
     // ===== Animasi ikon & screensaver =====
     var animIkon = true
     private var masukMs = 0L
-    private val rehat = Rehat()
+    private val rehat = Rehat(Galeri(act))
+    private var perluHenti = false
     private var rehatT = 0f
     private var rehatSasar = 0f
     private var rehatMuzik = false
@@ -228,8 +229,9 @@ class Skrin(private val act: MainActivity) : View(act) {
         invalidate()
     }
 
-    fun setRehat(hidup: Boolean, muzik: Boolean = false) {
-        if (hidup && rehatSasar < 1f) { rehat.mula(); tutupMenu() }
+    fun setRehat(hidup: Boolean, muzik: Boolean = false, gambarSaya: Boolean = false) {
+        if (hidup && rehatSasar < 1f) { rehat.mula(gambarSaya); tutupMenu() }
+        if (!hidup && rehatSasar > 0f) perluHenti = true
         rehatSasar = if (hidup) 1f else 0f
         rehatMuzik = muzik
         masaLepas = 0L
@@ -503,6 +505,7 @@ class Skrin(private val act: MainActivity) : View(act) {
             Pilihan(B.t("Mula screensaver", "Start screensaver")) { act.mulaRehat() },
             Pilihan("Screensaver: ${teksMinit(act.minitRehat())}") { menuMasaRehat() },
             Pilihan(B.t("Muzik: ", "Music: ") + muzik) { menuMuzik() },
+            Pilihan(B.t("Gambar: ", "Pictures: ") + if (act.gambarSaya()) B.t("Gambar saya", "My pictures") else B.t("Pemandangan Emy", "Emy scenery")) { menuGambar() },
             Pilihan(B.t("Animasi ikon: ", "Icon animation: ") + if (animIkon) B.t("Hidup", "On") else B.t("Mati", "Off")) { act.togolAnim() },
             Pilihan(B.t("Pilih launcher utama", "Choose home app")) { act.tetapan(android.provider.Settings.ACTION_HOME_SETTINGS) },
             Pilihan(B.t("Muat semula senarai app", "Reload app list")) { act.muatApps() },
@@ -534,6 +537,14 @@ class Skrin(private val act: MainActivity) : View(act) {
         bukaMenu(B.t("Muzik screensaver", "Screensaver music"), pilihan.mapIndexed { i, n ->
             Pilihan(if (i == semasa) "$n  ✓" else n) { act.tukarModMuzik(i) }
         }, semasa)
+    }
+
+    private fun menuGambar() {
+        val semasa = if (act.gambarSaya()) 1 else 0
+        bukaMenu(B.t("Gambar screensaver", "Screensaver pictures"), listOf(
+            B.t("Pemandangan Emy (terbina)", "Emy scenery (built-in)"),
+            B.t("Gambar saya (folder Pictures / pendrive)", "My pictures (Pictures folder / USB)"),
+        ).mapIndexed { i, n -> Pilihan(if (i == semasa) "$n  ✓" else n) { act.tukarGambar(i == 1) } }, semasa)
     }
 
     private fun teksMinit(m: Int) = if (m <= 0) B.t("Mati", "Off") else B.t("selepas $m minit", "after $m min")
@@ -693,7 +704,11 @@ class Skrin(private val act: MainActivity) : View(act) {
         if (abs(rehatT - rehatSasar) > 0.002f) {
             rehatT += (rehatSasar - rehatT) * (1f - exp(-dt * 5f))
             gerak = true
-        } else rehatT = rehatSasar
+        } else {
+            rehatT = rehatSasar
+            // Bebaskan memori gambar selepas screensaver habis pudar
+            if (rehatT == 0f && perluHenti) { rehat.galeri.henti(); perluHenti = false }
+        }
 
         val sasarMenu = if (menu != null) 1f else 0f
         if (abs(menuT - sasarMenu) > 0.002f) {
@@ -755,7 +770,7 @@ class Skrin(private val act: MainActivity) : View(act) {
         if (!penuh) lukisMenu(c)
         if (rehatT > 0.01f) {
             val solat = "$teksBaki  ·  ${Solat.format(waktuSolat[solatSeterus])}"
-            rehat.lukis(c, rehatT, wall, cerah, teksMasa, teksTarikh, solat, if (rehatMuzik) act.laguSemasa() else null)
+            rehat.lukis(c, rehatT, wall, teksMasa, teksTarikh, solat, if (rehatMuzik) act.laguSemasa() else null)
         }
         c.restore()
 
