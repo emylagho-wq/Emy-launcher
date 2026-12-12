@@ -122,6 +122,12 @@ class Skrin(private val act: MainActivity) : View(act) {
     private var teksSalam = ""
     private var siang = true
 
+    // ===== Waktu solat =====
+    private var waktuSolat = IntArray(6)
+    private var solatSeterus = 0
+    private var teksBaki = ""
+    private var namaLokasi = ""
+
     // ===== Alat lukis =====
     private var s = 1f
     private var ox = 0f
@@ -205,6 +211,28 @@ class Skrin(private val act: MainActivity) : View(act) {
             else -> "Selamat malam"
         }
         siang = jam in 7..18
+        kiraSolat()
+        invalidate()
+    }
+
+    private fun kiraSolat() {
+        val lok = Solat.LOKASI[act.lokasiSolat().coerceIn(0, Solat.LOKASI.size - 1)]
+        namaLokasi = lok.nama
+        val kal = Calendar.getInstance()
+        waktuSolat = Solat.kira(lok, kal)
+        val kini = kal.get(Calendar.HOUR_OF_DAY) * 60 + kal.get(Calendar.MINUTE)
+        // Syuruk (indeks 1) bukan waktu solat, jadi tak dijadikan "seterusnya"
+        val calon = listOf(0, 2, 3, 4, 5)
+        val i = calon.firstOrNull { waktuSolat[it] > kini }
+        solatSeterus = i ?: 0
+        val baki = if (i != null) waktuSolat[i] - kini else waktuSolat[0] + 1440 - kini
+        val j = baki / 60
+        val m = baki % 60
+        teksBaki = "${Solat.NAMA[solatSeterus]} dalam " + (if (j > 0) "${j}j ${m}m" else "${m} minit")
+    }
+
+    fun kemasSolat() {
+        kiraSolat()
         invalidate()
     }
 
@@ -390,9 +418,17 @@ class Skrin(private val act: MainActivity) : View(act) {
         bukaMenu("Tetapan", listOf(
             Pilihan("Tetapan TV") { act.tetapan(android.provider.Settings.ACTION_SETTINGS) },
             Pilihan("Wi-Fi & rangkaian") { act.tetapan(android.provider.Settings.ACTION_WIFI_SETTINGS) },
+            Pilihan("Lokasi waktu solat") { menuLokasiSolat() },
             Pilihan("Pilih launcher utama") { act.tetapan(android.provider.Settings.ACTION_HOME_SETTINGS) },
             Pilihan("Muat semula senarai app") { act.muatApps() },
         ))
+    }
+
+    private fun menuLokasiSolat() {
+        val semasa = act.lokasiSolat()
+        bukaMenu("Lokasi waktu solat", Solat.LOKASI.mapIndexed { i, l ->
+            Pilihan(if (i == semasa) "${l.nama}  ✓" else l.nama) { act.tukarLokasiSolat(i) }
+        }, semasa)
     }
 
     private fun bukaMenu(tajuk: String, senarai: List<Pilihan>, mula: Int = 0) {
@@ -560,6 +596,7 @@ class Skrin(private val act: MainActivity) : View(act) {
             c.scale(0.96f + 0.04f * ease, 0.96f + 0.04f * ease, LEBAR / 2, TINGGI / 2)
         }
         lukisWidget(c)
+        lukisSolat(c)
         lukisAtas(c)
         lukisGrid(c)
         lukisTitik(c)
@@ -628,6 +665,46 @@ class Skrin(private val act: MainActivity) : View(act) {
             pIsi.color = 0xFFF2F2F7.toInt()
             c.drawPath(path2, pIsi)
         }
+    }
+
+    private fun lukisSolat(c: Canvas) {
+        k.set(700f, 52f, 1560f, 248f)
+        Bentuk.kapsul(path, k, 48f)
+        kaca.lukis(c, path, k, 1.05f, 0.08f, 1f, 1f)
+
+        pTeks.setShadowLayer(0f, 0f, 0f, 0)
+        pTeks.typeface = tfSedang
+        pTeks.textSize = 26f
+        pTeks.textAlign = Paint.Align.LEFT
+        pTeks.color = warnaTeks(0.72f)
+        c.drawText("Waktu Solat · $namaLokasi", 744f, 100f, pTeks)
+        pTeks.textAlign = Paint.Align.RIGHT
+        pTeks.color = warnaTeks(0.9f)
+        c.drawText(teksBaki, 1516f, 100f, pTeks)
+
+        val kiri = 724f
+        val lebar = (1536f - kiri) / 6
+        pTeks.textAlign = Paint.Align.CENTER
+        for (i in 0 until 6) {
+            val cx = kiri + lebar * (i + 0.5f)
+            val seterus = i == solatSeterus
+            if (seterus) {
+                k2.set(cx - lebar / 2 + 6f, 124f, cx + lebar / 2 - 6f, 232f)
+                Bentuk.kapsul(path2, k2, 30f)
+                pIsi.color = if (cerah) alfa(0xFF34C759.toInt(), 0.16f) else alfa(0xFF30D158.toInt(), 0.28f)
+                c.drawPath(path2, pIsi)
+                kaca.rim(c, path2, k2, 0.8f)
+            }
+            pTeks.typeface = if (seterus) tfSedang else tfBiasa
+            pTeks.textSize = 24f
+            pTeks.color = warnaTeks(if (seterus) 0.95f else 0.7f)
+            c.drawText(Solat.NAMA[i], cx, 162f, pTeks)
+            pTeks.typeface = if (seterus) tfSedang else tfNipis
+            pTeks.textSize = 40f
+            pTeks.color = warnaTeks(1f)
+            c.drawText(Solat.format(waktuSolat[i]), cx, 212f, pTeks)
+        }
+        pTeks.textAlign = Paint.Align.LEFT
     }
 
     private fun lukisAtas(c: Canvas) {
