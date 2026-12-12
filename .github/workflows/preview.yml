@@ -63,10 +63,7 @@ jobs:
             adb exec-out screencap -p > gambar/5-rehat-1.png
             sleep 9.6
             adb exec-out screencap -p > gambar/6-gugur.png
-            for i in 2 3 4 5 6; do
-              sleep 38
-              adb exec-out screencap -p > gambar/7-rehat-$i.png
-            done
+            for i in 2 3 4 5 6; do sleep 38; adb exec-out screencap -p > gambar/7-rehat-$i.png; done
             adb logcat -d -s AndroidRuntime:E > gambar/ralat.txt || true
       - name: Simpan dalam branch
         if: always()
