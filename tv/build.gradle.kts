@@ -10,8 +10,10 @@ android {
         applicationId = "com.emy.tv"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        // Nombor versi naik setiap kali GitHub membina APK, supaya TV sentiasa menggantikan versi lama
+        val binaan = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = 100 + binaan
+        versionName = "2.$binaan"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

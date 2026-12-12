@@ -494,7 +494,7 @@ class Skrin(private val act: MainActivity) : View(act) {
             1 -> "Chiptune Emy"
             else -> B.t("Lagu saya", "My songs")
         }
-        bukaMenu(B.t("Tetapan", "Settings"), listOf(
+        bukaMenu(B.t("Tetapan", "Settings") + " · Emy TV v" + act.versi(), listOf(
             Pilihan(B.t("Tetapan TV", "TV settings")) { act.tetapan(android.provider.Settings.ACTION_SETTINGS) },
             Pilihan(B.t("Wi-Fi & rangkaian", "Wi-Fi & network")) { act.tetapan(android.provider.Settings.ACTION_WIFI_SETTINGS) },
             Pilihan(B.t("Bahasa: Melayu", "Language: English")) { menuBahasa() },

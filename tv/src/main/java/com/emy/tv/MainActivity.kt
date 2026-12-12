@@ -329,6 +329,8 @@ class MainActivity : Activity() {
     private var laguKini: String? = null
     private var sedia = false
 
+    fun versi(): String = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
+
     fun modMuzik(): Int = pref.getInt("modMuzik", if (pref.getBoolean("muzik", true)) 1 else 0)
 
     fun laguSemasa(): String? = laguKini
