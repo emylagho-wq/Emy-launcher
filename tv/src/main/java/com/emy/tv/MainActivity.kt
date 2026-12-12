@@ -364,33 +364,38 @@ class MainActivity : Activity() {
         if (!ok) { PenjagaHome.jeda(120_000); runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) } }
     }
 
-    // Buka Tetapan Kebolehcapaian supaya pengguna boleh hidupkan PenjagaHome
+    // Buka Tetapan TV supaya pengguna boleh hidupkan PenjagaHome di bahagian Kebolehcapaian.
+    // (Jalan pintas terus ke halaman Accessibility tak berfungsi pada sesetengah Mi TV.)
     fun aturHome() {
-        PenjagaHome.jeda(120_000)
-        if (PenjagaHome.hidup(this)) {
-            toast(B.t("Sudah hidup. Untuk matikan: Tetapan TV → Kebolehcapaian → Emy TV: butang Home",
-                "Already on. To turn off: TV Settings → Accessibility → Emy TV: Home button"))
-        } else {
-            toast(B.t("Pilih \"Emy TV: butang Home\", kemudian hidupkan", "Choose \"Emy TV: Home button\", then turn it on"))
-        }
-        // Setiap TV letak halaman Accessibility di tempat berbeza: cuba satu demi satu
-        val calon = listOf(
-            Intent().setClassName("com.android.tv.settings", "com.android.tv.settings.accessibility.AccessibilityActivity"),
-            Intent().setClassName("com.android.tv.settings", "com.android.tv.settings.system.AccessibilityActivity"),
-            Intent().setClassName("com.android.tv.settings", "com.android.tv.settings.accessories.AccessibilityActivity"),
-            Intent().setClassName("com.android.settings", "com.android.settings.Settings\$AccessibilitySettingsActivity"),
-            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
-        )
-        for (niat in calon) {
-            // Abaikan "pemilih app" sistem (pakej android) yang hanya kata tiada app boleh buat ini
-            val ada = packageManager.queryIntentActivities(niat, 0)
-                .any { it.activityInfo.exported && it.activityInfo.packageName != "android" }
-            if (ada && runCatching { startActivity(niat.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
-        }
-        // Tak jumpa: buka Tetapan biasa dan beri jalan
-        toast(B.t("Buka: Tetapan → Pilihan Peranti / Sistem → Kebolehcapaian (Accessibility) → Emy TV: butang Home",
-            "Go to: Settings → Device Preferences / System → Accessibility → Emy TV: Home button"))
+        PenjagaHome.jeda(180_000)
         runCatching { startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { toast(B.t("Tak dapat buka Tetapan TV", "Couldn't open TV Settings")) }
+    }
+
+    // ----- Gambar screensaver: pemandangan terbina atau gambar pengguna -----
+
+    fun gambarSaya(): Boolean = pref.getBoolean("gambarSaya", false)
+
+    fun tukarGambar(saya: Boolean) {
+        pref.edit().putBoolean("gambarSaya", saya).apply()
+        if (!saya) { toast(B.t("Pemandangan Emy", "Emy scenery")); return }
+        if (adaIzin(izinGambar())) laporGambar() else requestPermissions(arrayOf(izinGambar()), 8)
+    }
+
+    private fun izinGambar() =
+        if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    private fun adaIzin(izin: String) = checkSelfPermission(izin) == PackageManager.PERMISSION_GRANTED
+
+    private fun laporGambar() {
+        thread {
+            val n = runCatching { Galeri.cariGambar(this).size }.getOrDefault(0)
+            runOnUiThread {
+                toast(if (n == 0) B.t("Tiada gambar dijumpai dalam folder Pictures atau pendrive. Pemandangan Emy akan digunakan.",
+                    "No pictures found in the Pictures folder or USB drive. Emy scenery will be used.")
+                else B.t("$n gambar dijumpai", "$n pictures found"))
+            }
+        }
     }
 
     fun versi(): String = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"

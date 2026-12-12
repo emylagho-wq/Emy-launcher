@@ -11,7 +11,9 @@ import android.os.SystemClock
 import android.text.TextPaint
 import android.text.TextUtils
 import android.text.format.DateFormat
+import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -369,6 +371,132 @@ class Skrin(private val act: MainActivity) : View(act) {
         return super.onKeyUp(kod, e)
     }
 
+    // ================= Mouse / sentuhan =================
+
+    private var tekanSentuh = 0L
+    private var klikKanan = false
+
+    private fun rekaX(x: Float) = (x - ox) / s
+    private fun rekaY(y: Float) = (y - oy) / s
+
+    private fun indeksFokus() = when (zon) { 0 -> fAtas; 1 -> fGrid; else -> fDok }
+
+    /** Item di bawah penunjuk: (zon, indeks), atau null. */
+    private fun kenaPada(x: Float, y: Float): Pair<Int, Int>? {
+        for (i in 0..1) {
+            rectAtas(i, k)
+            if (k.contains(x, y)) return 0 to i
+        }
+        val n = apps.size
+        for (i in halaman * SEHALAMAN until min(n, (halaman + 1) * SEHALAMAN)) {
+            rectGrid(i, k)
+            k.inset(-24f, -20f)
+            k.bottom += 44f // termasuk nama app
+            if (k.contains(x, y)) return 1 to i
+        }
+        for (i in dok.indices) {
+            rectDok(i, k)
+            k.inset(-16f, -16f)
+            if (k.contains(x, y)) return 2 to i
+        }
+        return null
+    }
+
+    private fun menuPada(x: Float, y: Float): Int? {
+        val m = menu ?: return null
+        if (x < menuK.left || x > menuK.right) return null
+        for (i in menuMula until min(m.size, menuMula + MENU_MAKS)) {
+            if (y >= itemY(i) && y < itemY(i) + 70f) return i
+        }
+        return null
+    }
+
+    private fun fokusKe(z: Int, i: Int) {
+        zon = z
+        when (z) {
+            0 -> fAtas = i
+            1 -> { fGrid = i; halaman = i / SEHALAMAN }
+            else -> fDok = i
+        }
+        invalidate()
+    }
+
+    override fun onGenericMotionEvent(e: MotionEvent): Boolean {
+        if (!e.isFromSource(InputDevice.SOURCE_CLASS_POINTER)) return super.onGenericMotionEvent(e)
+        act.aktiviti()
+        if (rehatAktif()) {
+            act.hentiRehat()
+            return true
+        }
+        val x = rekaX(e.x)
+        val y = rekaY(e.y)
+        when (e.actionMasked) {
+            MotionEvent.ACTION_HOVER_MOVE -> {
+                if (menu != null) {
+                    menuPada(x, y)?.let { if (it != menuIdx) { menuIdx = it; invalidate() } }
+                } else {
+                    kenaPada(x, y)?.let { (z, i) -> if (z != zon || i != indeksFokus()) fokusKe(z, i) }
+                }
+                return true
+            }
+            MotionEvent.ACTION_SCROLL -> {
+                val turun = e.getAxisValue(MotionEvent.AXIS_VSCROLL) < 0f
+                val m = menu
+                if (m != null) {
+                    menuIdx = (menuIdx + if (turun) 1 else -1).coerceIn(0, m.size - 1)
+                    skrolMenu(m.size)
+                } else if (apps.isNotEmpty()) {
+                    val bilHal = ceil(apps.size / SEHALAMAN.toFloat()).toInt()
+                    val baru = (halaman + if (turun) 1 else -1).coerceIn(0, bilHal - 1)
+                    if (baru != halaman) {
+                        halaman = baru
+                        fGrid = min(baru * SEHALAMAN, apps.size - 1)
+                        zon = 1
+                    }
+                }
+                invalidate()
+                return true
+            }
+        }
+        return super.onGenericMotionEvent(e)
+    }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        act.aktiviti()
+        if (rehatAktif()) {
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) act.hentiRehat()
+            return true
+        }
+        val x = rekaX(e.x)
+        val y = rekaY(e.y)
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                tekanSentuh = SystemClock.uptimeMillis()
+                klikKanan = e.isButtonPressed(MotionEvent.BUTTON_SECONDARY)
+                if (menu == null) kenaPada(x, y)?.let { (z, i) ->
+                    fokusKe(z, i)
+                    tekanMasa = SystemClock.uptimeMillis()
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                val lama = SystemClock.uptimeMillis() - tekanSentuh > 550
+                if (menu != null) {
+                    // Klik pada pilihan menu, atau di luar menu untuk tutup
+                    if (x in menuK.left..menuK.right && y in menuK.top..menuK.bottom) {
+                        menuPada(x, y)?.let { menuIdx = it; pilihMenu() }
+                    } else tutupMenu()
+                    return true
+                }
+                val kena = kenaPada(x, y) ?: return true
+                fokusKe(kena.first, kena.second)
+                // Klik kanan atau tekan lama = menu app; klik biasa = buka
+                if (klikKanan || lama) bukaMenuFokus() else aktifkan()
+            }
+        }
+        return true
+    }
+
     private fun gerak(dx: Int, dy: Int) {
         val n = apps.size
         when (zon) {
@@ -541,7 +669,17 @@ class Skrin(private val act: MainActivity) : View(act) {
     }
 
     private fun menuHome() {
-        if (!PenjagaHome.hidup(act)) { act.aturHome(); return }
+        if (!PenjagaHome.hidup(act)) {
+            // Halaman Accessibility tak boleh dibuka terus pada semua TV, jadi tunjuk jalannya
+            bukaMenu(B.t("Hidupkan butang Home → Emy TV", "Turn on Home button → Emy TV"), listOf(
+                Pilihan(B.t("1. Pilih \"Buka Tetapan TV\" di bawah", "1. Choose \"Open TV Settings\" below")) { },
+                Pilihan(B.t("2. Pilihan Peranti / Sistem", "2. Device Preferences / System")) { },
+                Pilihan(B.t("3. Kebolehcapaian (Accessibility)", "3. Accessibility")) { },
+                Pilihan(B.t("4. Emy TV: butang Home → Hidupkan", "4. Emy TV: Home button → Turn on")) { },
+                Pilihan(B.t("Buka Tetapan TV", "Open TV Settings")) { act.aturHome() },
+            ), 4)
+            return
+        }
         bukaMenu(B.t("Butang Home → Emy TV", "Home button → Emy TV"), listOf(
             Pilihan(B.t("Matikan", "Turn off")) { act.matikanHome() },
             Pilihan(B.t("Biarkan hidup", "Keep on")) { },
