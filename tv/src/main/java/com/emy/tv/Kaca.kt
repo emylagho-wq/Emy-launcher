@@ -72,11 +72,14 @@ object Bentuk {
 
 // Wallpaper dijana sendiri: warna lembut + reben cahaya, macam wallpaper iOS.
 object Wallpaper {
-    class Gaya(val nama: String, val atas: Int, val bawah: Int, val warna: IntArray, val cerah: Boolean = false)
+    class Gaya(val nama: String, val atas: Int, val bawah: Int, val warna: IntArray, val cerah: Boolean = false,
+               val polos: Boolean = false)
 
     private fun w(v: Long) = v.toInt()
 
     val SENARAI = listOf(
+        Gaya("Putih", w(0xFFFFFFFF), w(0xFFF2F2F7),
+            intArrayOf(0, 0, 0, 0), cerah = true, polos = true),
         Gaya("Aurora", w(0xFF0B1026), w(0xFF1B0F3A),
             intArrayOf(w(0xFF00E0C6), w(0xFF8A5CFF), w(0xFFFF4FA3), w(0xFF2F7BFF))),
         Gaya("Senja", w(0xFF2B0A3D), w(0xFFB8455A),
@@ -101,6 +104,7 @@ object Wallpaper {
 
         p.shader = LinearGradient(0f, 0f, 0f, TINGGI, g.atas, g.bawah, Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, LEBAR, TINGGI, p)
+        if (g.polos) return b
 
         // Gumpalan warna lembut
         val pos = arrayOf(
@@ -241,6 +245,7 @@ class Kaca {
     private val pSinar = Paint(Paint.ANTI_ALIAS_FLAG)
     private val pRim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val pBayang = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val pGaris = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val mat = Matrix()
     private val mat2 = Matrix()
     var cerah = false
@@ -290,6 +295,10 @@ class Kaca {
         }
         pTint.color = putih(if (cerah) tint * 1.8f else tint)
         c.drawPath(laluan, pTint)
+        if (cerah) {
+            pTint.color = hitam(0.035f)
+            c.drawPath(laluan, pTint)
+        }
 
         mat2.setScale(1f, k.height())
         mat2.postTranslate(0f, k.top)
@@ -306,5 +315,10 @@ class Kaca {
         pRim.strokeWidth = 2.4f
         pRim.alpha = (200 * kuat).toInt().coerceIn(0, 255)
         c.drawPath(laluan, pRim)
+        if (cerah) {
+            pGaris.strokeWidth = 1.6f
+            pGaris.color = hitam((0.10f * kuat).coerceIn(0f, 1f))
+            c.drawPath(laluan, pGaris)
+        }
     }
 }
