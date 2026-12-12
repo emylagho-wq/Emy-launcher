@@ -125,10 +125,15 @@ class MainActivity : Activity() {
         utama.removeCallbacks(masaRehat)
         skrin.setRehat(false)
         hentiMuzik()
-        // Radio berhenti bila app lain dibuka (supaya bunyi tak bertindih dengan YouTube dll.)
-        hentiRadio()
         utama.removeCallbacks(jam)
         super.onPause()
+    }
+
+    override fun onStop() {
+        // Radio berhenti hanya bila app lain betul-betul dibuka (onStop), bukan bila butang Home
+        // ditekan semasa di Emy TV (itu cuma onPause seketika), supaya bunyi tak bertindih.
+        hentiRadio()
+        super.onStop()
     }
 
     override fun onDestroy() {
