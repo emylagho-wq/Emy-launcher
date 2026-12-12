@@ -14,7 +14,7 @@ jobs:
       matrix:
         include:
           - versi: lama
-            ref: 862ddd2a
+            ref: 862ddd25ba3f8ea1743659d9daadbb15c13c0972
           - versi: baru
             ref: 74b4fd37a8aaf19df1eeef0ccc176892ac5d3cd8
     steps:
