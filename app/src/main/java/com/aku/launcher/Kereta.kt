@@ -52,6 +52,7 @@ class Kereta(private val act: Activity) : View(act), LocationListener {
     var ikon: Array<Drawable?> = arrayOfNulls<Drawable>(6)
     var bilaZon: () -> Unit = {}
     var bilaSlot: (Int, Boolean) -> Unit = { _, _ -> }
+    var bilaTukar: () -> Unit = {}
     var adegan: Adegan3D? = null
 
     // ===== Keadaan kereta =====
@@ -123,6 +124,7 @@ class Kereta(private val act: Activity) : View(act), LocationListener {
     companion object {
         const val ZON = 10
         const val OBD = 11
+        const val JAM = 12
         const val PI_F = 3.1415927f
 
         private val NAMA = arrayOf("Waze", "Maps", "Muzik", "Radio", "Bluetooth", "Semua App")
@@ -267,6 +269,7 @@ class Kereta(private val act: Activity) : View(act), LocationListener {
         }
         if (solatKotak.contains(x, y) || zonKotak.contains(x, y)) return ZON
         if (obdKotak.contains(x, y) || meterRpm.kotak.contains(x, y)) return OBD
+        if (y < 0.16f * hh && x > 0.35f * ww && x < 0.65f * ww) return JAM
         return -1
     }
 
@@ -281,6 +284,7 @@ class Kereta(private val act: Activity) : View(act), LocationListener {
         if (s in 0..5) bilaSlot(s, false)
         else if (s == ZON) bilaZon()
         else if (s == OBD) pilihObd()
+        else if (s == JAM) bilaTukar()
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {

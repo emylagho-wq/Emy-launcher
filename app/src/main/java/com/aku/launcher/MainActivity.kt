@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.view.View
 import android.widget.FrameLayout
 import android.widget.Toast
 import org.json.JSONArray
@@ -26,8 +27,9 @@ class MainActivity : Activity() {
 
     private val simpanan by lazy { getSharedPreferences("butang", MODE_PRIVATE) }
     private val zonMasa = TimeZone.getTimeZone("Asia/Kuala_Lumpur")
-    private lateinit var papan: Kereta
-    private lateinit var adegan: Adegan3D
+    private var kereta: Kereta? = null
+    private var adegan: Adegan3D? = null
+    private var papan: Papan? = null
 
     // Nama butang dan pakej asal. Kosong = pilih sendiri.
     // Urutan sama dengan dok: Waze, Maps, Muzik, Radio, Bluetooth. (Semua App ialah butang ke-6.)
@@ -55,29 +57,70 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.BLACK
         window.decorView.systemUiVisibility = 0
 
-        adegan = Adegan3D(this)
-        papan = Kereta(this)
-        papan.adegan = adegan
-        papan.bilaZon = { pilihZon() }
-        papan.bilaSlot = { i, lama -> ketikSlot(i, lama) }
-        muatIkon()
-        val skrin = FrameLayout(this)
-        skrin.addView(adegan, FrameLayout.LayoutParams(-1, -1))
-        skrin.addView(papan, FrameLayout.LayoutParams(-1, -1))
-        setContentView(skrin)
+        pasangSkrin()
     }
 
     override fun onResume() {
         super.onResume()
-        adegan.onResume()
+        adegan?.onResume()
         muatIkon()
         pemasa.post(kemaskini)
     }
 
     override fun onPause() {
         pemasa.removeCallbacks(kemaskini)
-        adegan.onPause()
+        adegan?.onPause()
         super.onPause()
+    }
+
+    // ===== Gaya skrin: "merah" (widget) atau "3d" (kereta 3D) =====
+
+    private fun pasangSkrin() {
+        val gaya = simpanan.getString("gaya", "merah")
+        val skrin = FrameLayout(this)
+        kereta = null
+        adegan = null
+        papan = null
+        if (gaya == "3d") {
+            window.decorView.systemUiVisibility = 0
+            val a = Adegan3D(this)
+            val k = Kereta(this)
+            k.adegan = a
+            k.bilaZon = { pilihZon() }
+            k.bilaSlot = { i, lama -> ketikSlot(i, lama) }
+            k.bilaTukar = { tukarGaya() }
+            skrin.addView(a, FrameLayout.LayoutParams(-1, -1))
+            skrin.addView(k, FrameLayout.LayoutParams(-1, -1))
+            adegan = a
+            kereta = k
+        } else {
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            val p = Papan(this)
+            p.bilaZon = { pilihZon() }
+            p.bilaSlot = { i, lama -> ketikSlot(i, lama) }
+            p.bilaTukar = { tukarGaya() }
+            skrin.addView(p, FrameLayout.LayoutParams(-1, -1))
+            papan = p
+        }
+        setContentView(skrin)
+        muatIkon()
+        paparSolat(false)
+    }
+
+    private fun tukarGaya() {
+        val baru = if (simpanan.getString("gaya", "merah") == "3d") "merah" else "3d"
+        AlertDialog.Builder(this)
+            .setTitle("Tukar gaya skrin?")
+            .setMessage(if (baru == "3d") "Tukar ke gaya kereta 3D." else "Tukar ke gaya widget merah.")
+            .setPositiveButton("Tukar") { _, _ ->
+                simpanan.edit().putString("gaya", baru).apply()
+                adegan?.onPause()
+                pasangSkrin()
+                adegan?.onResume()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
     }
 
     // ===== Dok app =====
@@ -101,8 +144,8 @@ class MainActivity : Activity() {
                 senarai[i] = runCatching { packageManager.getApplicationIcon(pakej) }.getOrNull()
             }
         }
-        papan.ikon = senarai
-        papan.invalidate()
+        kereta?.let { it.ikon = senarai; it.invalidate() }
+        papan?.let { it.ikon = senarai; it.invalidate() }
     }
 
     private fun bukaButang(nama: String, asal: String) {
@@ -151,27 +194,39 @@ class MainActivity : Activity() {
         }.getOrNull()
 
         val sekarang = System.currentTimeMillis()
-        papan.zon = zon
-        if (data == null) {
-            papan.solat = Array(6) { "--:--" }
-            papan.seterusnya = -1
-            papan.minit = 0
-            papan.siang = kini.get(Calendar.HOUR_OF_DAY) in 7..18
-        } else {
+        var masa = Array(6) { "--:--" }
+        var seterusnya = -1
+        var minit = 0
+        var siang = kini.get(Calendar.HOUR_OF_DAY) in 7..18
+        if (data != null) {
             val format = SimpleDateFormat("HH:mm", Locale.US)
             format.timeZone = zonMasa
-            papan.solat = Array(6) { format.format(Date(data.getLong(kunciSolat[it]) * 1000L)) }
+            masa = Array(6) { format.format(Date(data.getLong(kunciSolat[it]) * 1000L)) }
             val idx = kunciSolat.indexOfFirst { data.getLong(it) * 1000L > sekarang }
             if (idx >= 0) {
-                papan.seterusnya = idx
-                papan.minit = ((data.getLong(kunciSolat[idx]) * 1000L - sekarang + 59_999L) / 60_000L).toInt()
+                seterusnya = idx
+                minit = ((data.getLong(kunciSolat[idx]) * 1000L - sekarang + 59_999L) / 60_000L).toInt()
             } else {
-                papan.seterusnya = 0
-                papan.minit = -1
+                seterusnya = 0
+                minit = -1
             }
-            papan.siang = sekarang >= data.getLong("syuruk") * 1000L && sekarang < data.getLong("maghrib") * 1000L
+            siang = sekarang >= data.getLong("syuruk") * 1000L && sekarang < data.getLong("maghrib") * 1000L
         }
-        papan.invalidate()
+        kereta?.let {
+            it.zon = zon
+            it.solat = masa
+            it.seterusnya = seterusnya
+            it.minit = minit
+            it.siang = siang
+            it.invalidate()
+        }
+        papan?.let {
+            it.zon = zon
+            it.solat = masa
+            it.seterusnya = seterusnya
+            it.minit = minit
+            it.invalidate()
+        }
         if (bolehMuat && zon != null && data == null) muatJadual(zon, tahun, bulan)
     }
 
