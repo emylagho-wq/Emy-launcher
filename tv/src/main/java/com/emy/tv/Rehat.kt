@@ -56,8 +56,9 @@ class Rehat {
         0xFFFF6B9A.toInt(), 0xFF7FB2FF.toInt(), 0xFFFFC94D.toInt(),
         0xFF6EE7B7.toInt(), 0xFFB794FF.toInt(), 0xFFFF9F6B.toInt(),
     )
-    private val piksel = List(46) { i ->
-        val r = java.util.Random(i * 31L + 7)
+    private val rawak = java.util.Random(2026)
+    private val piksel = List(46) {
+        val r = rawak
         Piksel(r.nextFloat() * LEBAR, r.nextFloat() * TINGGI, 14f + r.nextFloat() * 34f,
             (2 + r.nextInt(4)) * 6f, palet[r.nextInt(palet.size)], r.nextFloat() * 6.28f)
     }
