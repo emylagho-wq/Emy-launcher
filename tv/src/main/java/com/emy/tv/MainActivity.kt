@@ -232,6 +232,16 @@ class MainActivity : Activity() {
             }
     }
 
+    // ================= Waktu solat =================
+
+    fun lokasiSolat(): Int = pref.getInt("solat", 0)
+
+    fun tukarLokasiSolat(i: Int) {
+        pref.edit().putInt("solat", i).apply()
+        skrin.kemasSolat()
+        toast("Waktu solat: ${Solat.LOKASI[i].nama}")
+    }
+
     // ================= Wallpaper =================
 
     fun wallpaperSemasa(): Int = pref.getInt("wall", 0)

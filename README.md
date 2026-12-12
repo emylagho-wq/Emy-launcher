@@ -15,6 +15,7 @@ Launcher TV gaya iOS / tvOS dengan kesan kaca cecair (liquid glass) lutsinar:
 - Grid app 7 × 2 dengan ikon squircle gaya iOS, berhalaman (kiri/kanan), titik halaman berkaca
 - Dok berkaca di bawah untuk app kegemaran
 - Kanta fokus "cecair" yang meluncur dan meregang ikut D-pad, membesarkan latar di bawahnya
+- Widget waktu solat (kiraan JAKIM, tanpa internet). Tukar lokasi di Tetapan → Lokasi waktu solat
 - 7 wallpaper: Putih (asal), Aurora, Senja, Lautan, Malam, Hutan, Pagi
 - Menu berkaca: tekan lama **OK** pada app → Buka / Tambah ke Dok / Maklumat app / Nyahpasang
 - Butang **Back** atau **Home** kembali ke halaman pertama
