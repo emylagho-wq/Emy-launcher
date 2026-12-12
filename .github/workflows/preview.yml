@@ -56,6 +56,14 @@ jobs:
             adb shell input keyevent KEYCODE_DPAD_DOWN
             sleep 4
             adb exec-out screencap -p > gambar/4-dok.png
+            adb shell am start -n com.emy.tv/.MainActivity --ez rehat true
+            sleep 6
+            adb exec-out screencap -p > gambar/5-screensaver.png
+            sleep 21
+            adb exec-out screencap -p > gambar/6-screensaver.png
+            adb shell input keyevent KEYCODE_DPAD_LEFT
+            sleep 3
+            adb exec-out screencap -p > gambar/7-kembali.png
             adb logcat -d -s AndroidRuntime:E > gambar/ralat.txt || true
       - name: Simpan gambar dalam branch
         if: always()
