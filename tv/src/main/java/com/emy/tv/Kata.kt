@@ -3,8 +3,9 @@ package com.emy.tv
 // Kata-kata untuk screensaver (Bahasa Melayu dan English).
 object Kata {
     class Q(private val ms: String, private val en: String, private val dariMs: String, private val dariEn: String = dariMs) {
-        val teks get() = B.t(ms, en)
-        val sumber get() = B.t(dariMs, dariEn)
+        // Kata-kata sentiasa dalam Bahasa Melayu, walaupun bahasa app ditukar ke English
+        val teks get() = ms
+        val sumber get() = dariMs
     }
 
     private const val PM = "Peribahasa Melayu"

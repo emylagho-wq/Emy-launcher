@@ -4,6 +4,8 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Radio internet -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Baca lagu pengguna (folder Music / pendrive) untuk muzik screensaver -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
@@ -24,7 +26,8 @@
         android:banner="@drawable/banner"
         android:icon="@drawable/ikon"
         android:label="Emy TV"
-        android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+        android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+        android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
             android:clearTaskOnLaunch="true"

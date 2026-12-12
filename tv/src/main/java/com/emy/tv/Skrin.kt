@@ -159,6 +159,17 @@ class Skrin(private val act: MainActivity) : View(act) {
     private var masukMs = 0L
     private val rehat = Rehat(Galeri(act))
     private var perluHenti = false
+    private var namaRadio: String? = null
+    private var radioMemuat = false
+
+    // Butang atas dari kiri ke kanan: radio (2), wallpaper (0), tetapan (1)
+    private val urutanAtas = intArrayOf(2, 0, 1)
+
+    fun setRadio(nama: String?, memuat: Boolean) {
+        namaRadio = nama
+        radioMemuat = memuat
+        invalidate()
+    }
     private var rehatT = 0f
     private var rehatSasar = 0f
     private var rehatMuzik = false
@@ -383,7 +394,7 @@ class Skrin(private val act: MainActivity) : View(act) {
 
     /** Item di bawah penunjuk: (zon, indeks), atau null. */
     private fun kenaPada(x: Float, y: Float): Pair<Int, Int>? {
-        for (i in 0..1) {
+        for (i in 0..2) {
             rectAtas(i, k)
             if (k.contains(x, y)) return 0 to i
         }
@@ -502,7 +513,8 @@ class Skrin(private val act: MainActivity) : View(act) {
         when (zon) {
             0 -> {
                 if (dx != 0) {
-                    fAtas = (fAtas + dx).coerceIn(0, 1)
+                    val pos = (urutanAtas.indexOf(fAtas) + dx).coerceIn(0, urutanAtas.size - 1)
+                    fAtas = urutanAtas[pos]
                 } else if (dy > 0) {
                     rectAtas(fAtas, k)
                     if (n > 0) { zon = 1; fGrid = terdekatGrid(k.centerX(), false) }
@@ -575,7 +587,7 @@ class Skrin(private val act: MainActivity) : View(act) {
 
     private fun aktifkan() {
         when (zon) {
-            0 -> if (fAtas == 0) menuWallpaper() else menuTetapan()
+            0 -> when (fAtas) { 0 -> menuWallpaper(); 1 -> menuTetapan(); else -> menuRadio() }
             1 -> apps.getOrNull(fGrid)?.let { act.buka(it) }
             2 -> dok.getOrNull(fDok)?.let { act.buka(it) }
         }
@@ -622,6 +634,7 @@ class Skrin(private val act: MainActivity) : View(act) {
         val muzik = when (act.modMuzik()) {
             0 -> B.t("Mati", "Off")
             1 -> "Chiptune Emy"
+            3 -> "Radio"
             else -> B.t("Lagu saya", "My songs")
         }
         bukaMenu(B.t("Tetapan", "Settings") + " · Emy TV v" + act.versi(), listOf(
@@ -656,12 +669,34 @@ class Skrin(private val act: MainActivity) : View(act) {
         }, semasa)
     }
 
+    private fun menuRadio() {
+        val senarai = act.stesenRadio {
+            // Bila senarai siap dimuat, buka semula menu jika masih menunggu
+            if (menu != null && menuTajuk == "Radio") menuRadio()
+        }
+        val kini = act.radioSemasa()
+        val pilihan = ArrayList<Pilihan>()
+        if (kini != null) pilihan.add(Pilihan(B.t("■  Hentikan radio", "■  Stop radio")) { act.hentiRadio() })
+        if (senarai == null) {
+            pilihan.add(Pilihan(B.t("Memuat senarai stesen…", "Loading stations…")) { })
+        } else {
+            for (st in senarai) {
+                val n = if (kini?.url == st.url) "${st.nama}  ♪" else st.nama
+                pilihan.add(Pilihan(n) { act.mainRadio(st) })
+            }
+            if (senarai.isEmpty()) pilihan.add(Pilihan(B.t("Tiada stesen. Semak internet.", "No stations. Check internet.")) { })
+        }
+        val mula = senarai?.indexOfFirst { it.url == kini?.url }?.takeIf { it >= 0 }?.plus(if (kini != null) 1 else 0) ?: 0
+        bukaMenu("Radio", pilihan, mula)
+    }
+
     private fun menuMuzik() {
         val semasa = act.modMuzik()
         val pilihan = listOf(
             B.t("Mati", "Off"),
             B.t("Chiptune Emy (terbina)", "Chiptune Emy (built-in)"),
             B.t("Lagu saya (folder Music / pendrive)", "My songs (Music folder / USB)"),
+            B.t("Radio (stesen terakhir)", "Radio (last station)"),
         )
         bukaMenu(B.t("Muzik screensaver", "Screensaver music"), pilihan.mapIndexed { i, n ->
             Pilihan(if (i == semasa) "$n  ✓" else n) { act.tukarModMuzik(i) }
@@ -779,7 +814,7 @@ class Skrin(private val act: MainActivity) : View(act) {
     }
 
     private fun rectAtas(i: Int, out: RectF) {
-        val cx = if (i == 1) 1778f else 1654f
+        val cx = when (i) { 1 -> 1778f; 0 -> 1654f; else -> 1530f }
         out.set(cx - ATAS_R, ATAS_Y - ATAS_R, cx + ATAS_R, ATAS_Y + ATAS_R)
     }
 
@@ -1016,10 +1051,26 @@ class Skrin(private val act: MainActivity) : View(act) {
     }
 
     private fun lukisAtas(c: Canvas) {
-        for (i in 0..1) {
+        for (i in 0..2) {
             if (zon == 0 && i == fAtas && menu == null) continue
             lukisButang(c, i, skala["a$i"] ?: 1f)
         }
+        // Radio minimalis: nama stesen sebagai teks kecil di sebelah butang radio
+        val nama = namaRadio ?: return
+        rectAtas(2, k)
+        pTeks.textAlign = Paint.Align.RIGHT
+        pTeks.setShadowLayer(0f, 0f, 0f, 0)
+        pTeks.typeface = tfSedang
+        pTeks.textSize = 22f
+        pTeks.color = warnaTeks(0.85f)
+        val teks = TextUtils.ellipsize(nama, pTeks, 380f, TextUtils.TruncateAt.END).toString()
+        c.drawText(teks, k.left - 26f, ATAS_Y - 4f, pTeks)
+        pTeks.typeface = tfBiasa
+        pTeks.textSize = 18f
+        pTeks.color = warnaTeks(0.5f)
+        c.drawText(if (radioMemuat) B.t("Menyambung…", "Connecting…") else B.t("● Radio langsung", "● Live radio"),
+            k.left - 26f, ATAS_Y + 22f, pTeks)
+        pTeks.textAlign = Paint.Align.LEFT
     }
 
     private fun lukisButang(c: Canvas, i: Int, sk: Float) {
@@ -1029,7 +1080,11 @@ class Skrin(private val act: MainActivity) : View(act) {
         Bentuk.kapsul(path, k, ATAS_R)
         kaca.lukis(c, path, k, 1.1f, 0.1f, 1f, 0.8f)
         val warna = warnaTeks(0.95f)
-        if (i == 0) glifGambar(c, k.centerX(), k.centerY(), warna) else glifGear(c, k.centerX(), k.centerY(), warna)
+        when (i) {
+            0 -> glifGambar(c, k.centerX(), k.centerY(), warna)
+            1 -> glifGear(c, k.centerX(), k.centerY(), warna)
+            else -> glifRadio(c, k.centerX(), k.centerY(), warna)
+        }
         c.restore()
     }
 
@@ -1185,7 +1240,7 @@ class Skrin(private val act: MainActivity) : View(act) {
             0 -> {
                 lukisButang(c, fAtas, skala["a$fAtas"] ?: 1f)
                 rectAtas(fAtas, k2)
-                tip(c, if (fAtas == 0) "Wallpaper" else B.t("Tetapan", "Settings"), k2.centerX(), k2.bottom + 52f)
+                tip(c, when (fAtas) { 0 -> "Wallpaper"; 1 -> B.t("Tetapan", "Settings"); else -> "Radio" }, k2.centerX(), k2.bottom + 52f)
             }
             1 -> {
                 val a = apps.getOrNull(fGrid) ?: return
@@ -1273,6 +1328,18 @@ class Skrin(private val act: MainActivity) : View(act) {
             c.drawRoundRect(cx - 5f, cy - 25f, cx + 5f, cy - 14f, 2.5f, 2.5f, pGlif)
             c.restore()
         }
+    }
+
+    private fun glifRadio(c: Canvas, cx: Float, cy: Float, warna: Int) {
+        pGlif.color = warna
+        pGlif.style = Paint.Style.STROKE
+        pGlif.strokeWidth = 4.5f
+        c.drawRoundRect(cx - 24f, cy - 12f, cx + 24f, cy + 19f, 7f, 7f, pGlif)
+        c.drawLine(cx - 14f, cy - 13f, cx + 12f, cy - 26f, pGlif)
+        c.drawCircle(cx - 9f, cy + 4f, 7f, pGlif)
+        pGlif.style = Paint.Style.FILL
+        c.drawRect(cx + 6f, cy - 2f, cx + 17f, cy + 1.5f, pGlif)
+        c.drawRect(cx + 6f, cy + 7f, cx + 17f, cy + 10.5f, pGlif)
     }
 
     private fun glifGambar(c: Canvas, cx: Float, cy: Float, warna: Int) {

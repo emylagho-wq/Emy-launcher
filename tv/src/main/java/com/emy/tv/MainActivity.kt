@@ -125,12 +125,15 @@ class MainActivity : Activity() {
         utama.removeCallbacks(masaRehat)
         skrin.setRehat(false)
         hentiMuzik()
+        // Radio berhenti bila app lain dibuka (supaya bunyi tak bertindih dengan YouTube dll.)
+        hentiRadio()
         utama.removeCallbacks(jam)
         super.onPause()
     }
 
     override fun onDestroy() {
         hentiMuzik()
+        hentiRadio()
         runCatching { unregisterReceiver(penerima) }
         super.onDestroy()
     }
@@ -283,14 +286,95 @@ class MainActivity : Activity() {
 
     fun mulaRehat() {
         utama.removeCallbacks(masaRehat)
-        skrin.setRehat(true, modMuzik() != 0, gambarSaya() && adaIzin(izinGambar()))
-        mainMuzik()
+        val radioJalan = pemainRadio != null
+        skrin.setRehat(true, radioJalan || modMuzik() != 0, gambarSaya() && adaIzin(izinGambar()))
+        when {
+            radioJalan -> {} // radio yang sedang dimainkan diteruskan
+            modMuzik() == 3 -> stesenTerakhir()?.let { radioDariRehat = true; mainRadio(it) } ?: mainMuzik()
+            else -> mainMuzik()
+        }
     }
 
     fun hentiRehat() {
         skrin.setRehat(false)
         hentiMuzik()
+        if (radioDariRehat) hentiRadio()
         aktiviti()
+    }
+
+    // ----- Radio internet -----
+
+    private var pemainRadio: MediaPlayer? = null
+    private var radioKini: Radio.Stesen? = null
+    private var radioDariRehat = false
+    private var senaraiRadio: List<Radio.Stesen>? = null
+    private var memuatRadio = false
+
+    /** Senarai stesen, atau null jika sedang dimuat. */
+    fun stesenRadio(siap: () -> Unit): List<Radio.Stesen>? {
+        senaraiRadio?.let { return it }
+        val simpan = Radio.dariJson(pref.getString("radioSenarai", null))
+        if (simpan.isNotEmpty()) senaraiRadio = simpan
+        if (!memuatRadio) {
+            memuatRadio = true
+            thread {
+                val baru = Radio.cari()
+                runOnUiThread {
+                    memuatRadio = false
+                    if (baru.isNotEmpty()) {
+                        senaraiRadio = baru
+                        pref.edit().putString("radioSenarai", Radio.keJson(baru)).apply()
+                    } else if (senaraiRadio == null) {
+                        senaraiRadio = emptyList()
+                        toast(B.t("Tak dapat muat senarai radio. Semak sambungan internet.",
+                            "Couldn't load radio stations. Check the internet connection."))
+                    }
+                    siap()
+                }
+            }
+        }
+        return senaraiRadio
+    }
+
+    fun radioSemasa(): Radio.Stesen? = radioKini
+
+    private fun stesenTerakhir(): Radio.Stesen? =
+        runCatching { Radio.Stesen.dari(org.json.JSONObject(pref.getString("radioAkhir", null) ?: return null)) }.getOrNull()
+
+    fun mainRadio(st: Radio.Stesen) {
+        hentiRadio()
+        hentiMuzik()
+        radioKini = st
+        pref.edit().putString("radioAkhir", st.json().toString()).apply()
+        skrin.setRadio(st.nama, true)
+        thread { Radio.klik(st) }
+        val mp = MediaPlayer()
+        pemainRadio = mp
+        runCatching {
+            mp.setAudioAttributes(audio())
+            mp.setDataSource(st.url)
+            mp.setOnPreparedListener { if (pemainRadio === it) { it.setVolume(0.8f, 0.8f); it.start(); skrin.setRadio(st.nama, false) } }
+            mp.setOnErrorListener { p, apa, extra ->
+                android.util.Log.w("EmyRadio", "Ralat main ${st.nama}: $apa/$extra")
+                if (pemainRadio === p) {
+                    hentiRadio()
+                    toast(B.t("${st.nama} tak dapat dimainkan sekarang", "${st.nama} can't be played right now"))
+                }
+                true
+            }
+            mp.prepareAsync()
+        }.onFailure {
+            hentiRadio()
+            toast(B.t("${st.nama} tak dapat dimainkan sekarang", "${st.nama} can't be played right now"))
+        }
+    }
+
+    fun hentiRadio() {
+        pemainRadio?.let { runCatching { it.stop() }; runCatching { it.release() } }
+        pemainRadio = null
+        radioKini = null
+        radioDariRehat = false
+        if (::skrin.isInitialized) skrin.setRadio(null, false)
     }
 
     fun tukarMinitRehat(m: Int) {
@@ -376,13 +460,14 @@ class MainActivity : Activity() {
 
     fun modMuzik(): Int = pref.getInt("modMuzik", if (pref.getBoolean("muzik", true)) 1 else 0)
 
-    fun laguSemasa(): String? = laguKini
+    fun laguSemasa(): String? = radioKini?.let { "Radio: ${it.nama}" } ?: laguKini
 
     fun tukarModMuzik(m: Int) {
         pref.edit().putInt("modMuzik", m).apply()
         when (m) {
             0 -> toast(B.t("Muzik screensaver dimatikan", "Screensaver music off"))
             1 -> toast("Chiptune Emy")
+            3 -> toast(B.t("Radio: stesen terakhir yang dimainkan", "Radio: last played station"))
             else -> if (adaIzinLagu()) laporLagu() else requestPermissions(arrayOf(izinLagu()), 7)
         }
     }
