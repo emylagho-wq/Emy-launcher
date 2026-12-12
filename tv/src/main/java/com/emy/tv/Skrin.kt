@@ -671,7 +671,7 @@ class Skrin(private val act: MainActivity) : View(act) {
 
         if (!penuh) lukisMenu(c)
         if (rehatT > 0.01f) {
-            val solat = "${Solat.NAMA[solatSeterus]} ${Solat.format(waktuSolat[solatSeterus])}  ·  $teksBaki"
+            val solat = "$teksBaki  ·  ${Solat.format(waktuSolat[solatSeterus])}"
             rehat.lukis(c, rehatT, wall, cerah, teksMasa, teksTarikh, solat, rehatMuzik)
         }
         c.restore()
