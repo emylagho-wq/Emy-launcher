@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.SystemClock
 import android.text.TextPaint
 import android.text.TextUtils
 import android.text.format.DateFormat
@@ -22,6 +23,7 @@ import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 
 class App(val pakej: String, val label: String, val ikon: Bitmap, val penuh: Boolean) {
     val kunciGrid = "g$pakej"
@@ -142,9 +144,18 @@ class Skrin(private val act: MainActivity) : View(act) {
     private val pGlif = Paint(Paint.ANTI_ALIAS_FLAG)
     private val pBayang = Paint(Paint.ANTI_ALIAS_FLAG)
     private val pIsi = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val tfNipis: Typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-    private val tfSedang: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    private val tfBiasa: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+    private var tfNipis: Typeface = Huruf.nipis()
+    private var tfSedang: Typeface = Huruf.sedang()
+    private var tfBiasa: Typeface = Huruf.biasa()
+
+    // ===== Animasi ikon & screensaver =====
+    var animIkon = true
+    private var masukMs = 0L
+    private val rehat = Rehat()
+    private var rehatT = 0f
+    private var rehatSasar = 0f
+    private var rehatMuzik = false
+    private var telanUp = false
 
     init {
         isFocusable = true
@@ -184,7 +195,28 @@ class Skrin(private val act: MainActivity) : View(act) {
         invalidate()
     }
 
+    fun setFont(pixel: Boolean) {
+        Huruf.pixel = pixel
+        tfNipis = Huruf.nipis()
+        tfSedang = Huruf.sedang()
+        tfBiasa = Huruf.biasa()
+        pLabel.typeface = tfSedang
+        for (app in apps) app.pendek = TextUtils.ellipsize(app.label, pLabel, SEL_W - 24f, TextUtils.TruncateAt.END).toString()
+        invalidate()
+    }
+
+    fun setRehat(hidup: Boolean, muzik: Boolean = false) {
+        if (hidup && rehatSasar < 1f) { rehat.mula(); tutupMenu() }
+        rehatSasar = if (hidup) 1f else 0f
+        rehatMuzik = muzik
+        masaLepas = 0L
+        invalidate()
+    }
+
+    fun rehatAktif() = rehatSasar > 0f
+
     fun mulaMasuk() {
+        masukMs = SystemClock.uptimeMillis()
         masuk = 0f
         masaLepas = 0L
         invalidate()
@@ -242,6 +274,12 @@ class Skrin(private val act: MainActivity) : View(act) {
         kod == KeyEvent.KEYCODE_NUMPAD_ENTER || kod == KeyEvent.KEYCODE_BUTTON_A
 
     override fun onKeyDown(kod: Int, e: KeyEvent): Boolean {
+        act.aktiviti()
+        if (rehatAktif()) {
+            if (e.repeatCount == 0) act.hentiRehat()
+            telanUp = true
+            return true
+        }
         if (ok(kod)) {
             if (e.repeatCount == 0) {
                 e.startTracking()
@@ -276,6 +314,7 @@ class Skrin(private val act: MainActivity) : View(act) {
     }
 
     override fun onKeyLongPress(kod: Int, e: KeyEvent): Boolean {
+        if (telanUp) return true
         if (ok(kod) && menu == null) {
             tekanLama = true
             bukaMenuFokus()
@@ -285,6 +324,7 @@ class Skrin(private val act: MainActivity) : View(act) {
     }
 
     override fun onKeyUp(kod: Int, e: KeyEvent): Boolean {
+        if (telanUp) { telanUp = false; tekanLama = false; return true }
         if (ok(kod)) {
             if (!tekanLama && !e.isCanceled) {
                 if (menu != null) pilihMenu() else aktifkan()
@@ -419,9 +459,25 @@ class Skrin(private val act: MainActivity) : View(act) {
             Pilihan("Tetapan TV") { act.tetapan(android.provider.Settings.ACTION_SETTINGS) },
             Pilihan("Wi-Fi & rangkaian") { act.tetapan(android.provider.Settings.ACTION_WIFI_SETTINGS) },
             Pilihan("Lokasi waktu solat") { menuLokasiSolat() },
+            Pilihan("Mula screensaver") { act.mulaRehat() },
+            Pilihan("Screensaver: ${teksMinit(act.minitRehat())}") { menuMasaRehat() },
+            Pilihan("Muzik screensaver: ${if (act.muzikHidup()) "Hidup" else "Mati"}") { act.togolMuzik() },
+            Pilihan("Animasi ikon: ${if (animIkon) "Hidup" else "Mati"}") { act.togolAnim() },
+            Pilihan("Font: ${if (Huruf.pixel) "Pixel" else "Biasa"}") { act.togolFont() },
             Pilihan("Pilih launcher utama") { act.tetapan(android.provider.Settings.ACTION_HOME_SETTINGS) },
             Pilihan("Muat semula senarai app") { act.muatApps() },
         ))
+    }
+
+    private fun teksMinit(m: Int) = if (m <= 0) "Mati" else "selepas $m minit"
+
+    private fun menuMasaRehat() {
+        val pilihan = listOf(1, 3, 5, 10, 0)
+        val semasa = act.minitRehat()
+        bukaMenu("Screensaver", pilihan.map { m ->
+            val t = if (m <= 0) "Mati" else "$m minit"
+            Pilihan(if (m == semasa) "$t  ✓" else t) { act.tukarMinitRehat(m) }
+        }, pilihan.indexOf(semasa).coerceAtLeast(0))
     }
 
     private fun menuLokasiSolat() {
@@ -556,6 +612,11 @@ class Skrin(private val act: MainActivity) : View(act) {
         }
 
         if (masuk < 1f) { masuk = min(1f, masuk + dt / 0.7f); gerak = true }
+        if (SystemClock.uptimeMillis() - masukMs < 1600L) gerak = true
+        if (abs(rehatT - rehatSasar) > 0.002f) {
+            rehatT += (rehatSasar - rehatT) * (1f - exp(-dt * 5f))
+            gerak = true
+        } else rehatT = rehatSasar
 
         val sasarMenu = if (menu != null) 1f else 0f
         if (abs(menuT - sasarMenu) > 0.002f) {
@@ -587,7 +648,8 @@ class Skrin(private val act: MainActivity) : View(act) {
         c.scale(s, s)
         c.clipRect(0f, 0f, LEBAR, TINGGI)
 
-        lukisWall(c)
+        val penuh = rehatT >= 0.999f
+        if (!penuh) lukisWall(c)
 
         val ease = 1f - (1f - masuk) * (1f - masuk) * (1f - masuk)
         val lapis = masuk < 1f
@@ -595,20 +657,30 @@ class Skrin(private val act: MainActivity) : View(act) {
             c.saveLayerAlpha(0f, 0f, LEBAR, TINGGI, (255 * ease).toInt())
             c.scale(0.96f + 0.04f * ease, 0.96f + 0.04f * ease, LEBAR / 2, TINGGI / 2)
         }
-        lukisWidget(c)
-        lukisSolat(c)
-        lukisAtas(c)
-        lukisGrid(c)
-        lukisTitik(c)
-        lukisDok(c)
-        lukisLensa(c)
-        lukisFokus(c)
+        if (!penuh) {
+            lukisWidget(c)
+            lukisSolat(c)
+            lukisAtas(c)
+            lukisGrid(c)
+            lukisTitik(c)
+            lukisDok(c)
+            lukisLensa(c)
+            lukisFokus(c)
+        }
         if (lapis) c.restore()
 
-        lukisMenu(c)
+        if (!penuh) lukisMenu(c)
+        if (rehatT > 0.01f) {
+            val solat = "${Solat.NAMA[solatSeterus]} ${Solat.format(waktuSolat[solatSeterus])}  ·  $teksBaki"
+            rehat.lukis(c, rehatT, wall, cerah, teksMasa, teksTarikh, solat, rehatMuzik)
+        }
         c.restore()
 
-        if (gerak) postInvalidateOnAnimation() else masaLepas = 0L
+        when {
+            gerak -> postInvalidateOnAnimation()
+            penuh || animIkon -> postInvalidateDelayed(33)
+            else -> masaLepas = 0L
+        }
     }
 
     private fun warnaTeks(a: Float = 1f): Int =
@@ -725,11 +797,27 @@ class Skrin(private val act: MainActivity) : View(act) {
         c.restore()
     }
 
-    private fun lukisIkon(c: Canvas, a: App, kotak: RectF, sk: Float, label: Boolean, fokus: Boolean) {
+    private fun easeKeluar(p: Float): Float {
+        val c1 = 1.70158f
+        val q = p - 1f
+        return 1f + (c1 + 1f) * q * q * q + c1 * q * q
+    }
+
+    private fun lukisIkon(c: Canvas, a: App, kotak: RectF, sk: Float, label: Boolean, fokus: Boolean, no: Int = 0) {
         val cx = kotak.centerX()
         val cy = kotak.centerY()
+        val kini = SystemClock.uptimeMillis()
+        // Muncul satu demi satu (melantun) bila skrin dibuka
+        val p = ((kini - masukMs - no * 45L) / 460f).coerceIn(0f, 1f)
+        val pop = if (p >= 1f) 1f else 0.4f + 0.6f * easeKeluar(p)
+        // Terapung perlahan, setiap ikon ikut fasa sendiri
+        val terapung = if (animIkon && !fokus) sin((kini % 600_000L) / 1000f * 1.9f + no * 0.8f) * 5f else 0f
         c.save()
-        c.scale(sk, sk, cx, cy)
+        c.translate(0f, terapung)
+        if (p < 1f) c.saveLayerAlpha(kotak.left - 60f, kotak.top - 60f, kotak.right + 60f, kotak.bottom + 80f, (255 * p).toInt())
+        c.save()
+        c.scale(sk * pop, sk * pop, cx, cy)
+        if (animIkon && !fokus) c.rotate(sin((kini % 600_000L) / 1000f * 1.3f + no * 1.7f) * 1.5f, cx, cy)
         Bentuk.squircle(path, kotak)
         if (a.penuh) {
             pBayang.color = Color.BLACK
@@ -749,6 +837,8 @@ class Skrin(private val act: MainActivity) : View(act) {
             c.drawText(a.pendek, cx, cy + IKON / 2 * sk + 42f, pLabel)
             pLabel.typeface = tfSedang
         }
+        if (p < 1f) c.restore()
+        c.restore()
     }
 
     private fun lukisGrid(c: Canvas) {
@@ -769,7 +859,7 @@ class Skrin(private val act: MainActivity) : View(act) {
             rectGrid(i, k)
             if (k.right < -80f || k.left > LEBAR + 80f) continue
             val a = apps[i]
-            lukisIkon(c, a, k, skala[a.kunciGrid] ?: 1f, true, false)
+            lukisIkon(c, a, k, skala[a.kunciGrid] ?: 1f, true, false, i % SEHALAMAN)
         }
     }
 
@@ -806,7 +896,7 @@ class Skrin(private val act: MainActivity) : View(act) {
             if (zon == 2 && i == fDok && menu == null) continue
             rectDok(i, k)
             val a = dok[i]
-            lukisIkon(c, a, k, skala[a.kunciDok] ?: 1f, false, false)
+            lukisIkon(c, a, k, skala[a.kunciDok] ?: 1f, false, false, SEHALAMAN + i)
         }
     }
 

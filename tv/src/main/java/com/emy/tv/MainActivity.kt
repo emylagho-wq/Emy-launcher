@@ -16,6 +16,8 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -54,6 +56,21 @@ class MainActivity : Activity() {
         }
     }
 
+    private var dibuka = false
+    private var pemain: MediaPlayer? = null
+    private var kuatMuzik = 0f
+
+    private val masaRehat = Runnable { mulaRehat() }
+
+    private val pudar = object : Runnable {
+        override fun run() {
+            val p = pemain ?: return
+            kuatMuzik = (kuatMuzik + 0.04f).coerceAtMost(0.55f)
+            runCatching { p.setVolume(kuatMuzik, kuatMuzik) }
+            if (kuatMuzik < 0.55f) utama.postDelayed(this, 120)
+        }
+    }
+
     private val jam = object : Runnable {
         override fun run() {
             skrin.kemasJam()
@@ -63,7 +80,11 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Huruf.muat(this)
+        Huruf.pixel = pref.getBoolean("pixel", true)
         skrin = Skrin(this)
+        skrin.setFont(Huruf.pixel)
+        skrin.animIkon = pref.getBoolean("anim", true)
         val akar = FrameLayout(this)
         akar.setBackgroundColor(Color.BLACK)
         akar.addView(skrin, FrameLayout.LayoutParams(-1, -1))
@@ -89,14 +110,21 @@ class MainActivity : Activity() {
         if (perluMuat) muatApps()
         utama.removeCallbacks(jam)
         utama.post(jam)
+        dibuka = true
+        aktiviti()
     }
 
     override fun onPause() {
+        dibuka = false
+        utama.removeCallbacks(masaRehat)
+        skrin.setRehat(false)
+        hentiMuzik()
         utama.removeCallbacks(jam)
         super.onPause()
     }
 
     override fun onDestroy() {
+        hentiMuzik()
         runCatching { unregisterReceiver(penerima) }
         super.onDestroy()
     }
@@ -104,6 +132,8 @@ class MainActivity : Activity() {
     // Butang Home ditekan semasa sudah di launcher
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.getBooleanExtra("rehat", false)) { mulaRehat(); return }
+        if (skrin.rehatAktif()) hentiRehat()
         skrin.keHome()
     }
 
@@ -230,6 +260,80 @@ class MainActivity : Activity() {
                 if (aksi == Settings.ACTION_HOME_SETTINGS) toast("TV ini tak benarkan tukar launcher dari Tetapan. Lihat README.")
                 else runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
             }
+    }
+
+    // ================= Screensaver & muzik =================
+
+    fun minitRehat(): Int = pref.getInt("rehat", 3)
+    fun muzikHidup(): Boolean = pref.getBoolean("muzik", true)
+
+    /** Dipanggil setiap kali butang remote ditekan: mula semula kiraan masa senyap. */
+    fun aktiviti() {
+        utama.removeCallbacks(masaRehat)
+        val m = minitRehat()
+        if (dibuka && m > 0 && !skrin.rehatAktif()) utama.postDelayed(masaRehat, m * 60_000L)
+    }
+
+    fun mulaRehat() {
+        utama.removeCallbacks(masaRehat)
+        val muzik = muzikHidup()
+        skrin.setRehat(true, muzik)
+        if (muzik) mainMuzik()
+    }
+
+    fun hentiRehat() {
+        skrin.setRehat(false)
+        hentiMuzik()
+        aktiviti()
+    }
+
+    fun tukarMinitRehat(m: Int) {
+        pref.edit().putInt("rehat", m).apply()
+        aktiviti()
+        toast(if (m <= 0) "Screensaver dimatikan" else "Screensaver selepas $m minit")
+    }
+
+    fun togolMuzik() {
+        val baru = !muzikHidup()
+        pref.edit().putBoolean("muzik", baru).apply()
+        toast(if (baru) "Muzik screensaver dihidupkan" else "Muzik screensaver dimatikan")
+    }
+
+    fun togolAnim() {
+        val baru = !pref.getBoolean("anim", true)
+        pref.edit().putBoolean("anim", baru).apply()
+        skrin.animIkon = baru
+        skrin.invalidate()
+    }
+
+    fun togolFont() {
+        val baru = !Huruf.pixel
+        pref.edit().putBoolean("pixel", baru).apply()
+        skrin.setFont(baru)
+    }
+
+    private fun mainMuzik() {
+        if (pemain != null) return
+        pemain = runCatching {
+            MediaPlayer.create(this, R.raw.emy_muzik,
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build(), 0)
+        }.getOrNull()?.apply {
+            isLooping = true
+            setVolume(0f, 0f)
+            start()
+        }
+        kuatMuzik = 0f
+        utama.removeCallbacks(pudar)
+        utama.post(pudar)
+    }
+
+    private fun hentiMuzik() {
+        utama.removeCallbacks(pudar)
+        pemain?.let { runCatching { it.stop() }; it.release() }
+        pemain = null
     }
 
     // ================= Waktu solat =================
