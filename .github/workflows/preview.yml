@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/checkout@v6
         with:
-          ref: 44f36b43ba808ec2fded3619f6f0669c9a4d2130
+          ref: 2776402ad1ea02a94d55d560a23b84c565854e24
           path: src
       - uses: actions/setup-java@v5
         with:
@@ -42,19 +42,18 @@ jobs:
             adb install -r src/tv/build/outputs/apk/debug/tv-debug.apk
             adb shell am start -n com.emy.tv/.MainActivity
             sleep 20
-            adb exec-out screencap -p > gambar/1-utama.png
-            adb shell input mouse tap 1778 150
-            sleep 3
-            adb exec-out screencap -p > gambar/2-mouse-tetapan.png
-            adb shell input mouse tap 300 600
-            sleep 2
-            adb shell input mouse tap 1778 150
-            sleep 2
-            adb shell input keyevent KEYCODE_DPAD_DOWN; adb shell input keyevent KEYCODE_DPAD_DOWN; adb shell input keyevent KEYCODE_DPAD_DOWN; adb shell input keyevent KEYCODE_DPAD_DOWN; adb shell input keyevent KEYCODE_DPAD_DOWN; adb shell input keyevent KEYCODE_DPAD_DOWN; adb shell input keyevent KEYCODE_DPAD_DOWN; adb shell input keyevent KEYCODE_DPAD_DOWN; adb shell input keyevent KEYCODE_DPAD_DOWN; adb shell input keyevent KEYCODE_DPAD_DOWN
-            sleep 1
+            adb shell input keyevent KEYCODE_DPAD_UP; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_UP; sleep 0.5
+            adb shell input keyevent KEYCODE_DPAD_LEFT; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_LEFT; sleep 1
             adb shell input keyevent KEYCODE_DPAD_CENTER
-            sleep 3
-            adb exec-out screencap -p > gambar/3-panduan-home.png
+            sleep 15
+            adb exec-out screencap -p > gambar/1-radio-menu.png
+            adb shell input keyevent KEYCODE_DPAD_CENTER
+            sleep 15
+            adb exec-out screencap -p > gambar/2-radio-main.png
+            adb shell am start -n com.emy.tv/.MainActivity --ez rehat true
+            sleep 8
+            adb exec-out screencap -p > gambar/3-rehat-radio.png
+            adb logcat -d | grep -iE "EmyRadio|MediaPlayer|NuPlayer|AndroidRuntime" | tail -60 > gambar/radio-log.txt || true
             adb logcat -d -s AndroidRuntime:E > gambar/ralat.txt || true
       - name: Simpan dalam branch
         if: always()
