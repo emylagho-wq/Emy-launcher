@@ -9,19 +9,11 @@ jobs:
   gambar:
     runs-on: ubuntu-latest
     timeout-minutes: 50
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - versi: lama
-            ref: 862ddd25ba3f8ea1743659d9daadbb15c13c0972
-          - versi: baru
-            ref: 74b4fd37a8aaf19df1eeef0ccc176892ac5d3cd8
     steps:
       - uses: actions/checkout@v6
       - uses: actions/checkout@v6
         with:
-          ref: ${{ matrix.ref }}
+          ref: 431df4cb595059e68dcf023be37bf0decb9ac4ef
           path: src
       - uses: actions/setup-java@v5
         with:
@@ -41,32 +33,48 @@ jobs:
           api-level: 30
           target: android-tv
           arch: x86
-          profile: tv_4k
+          profile: tv_1080p
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             mkdir -p gambar
             adb shell service call alarm 3 s16 Asia/Kuala_Lumpur || true
-            adb shell wm size 3840x2160
-            adb shell wm density 640
-            sleep 5
-            adb shell wm size
             adb install -r src/tv/build/outputs/apk/debug/tv-debug.apk
             adb shell am start -n com.emy.tv/.MainActivity
             sleep 20
-            adb shell dumpsys gfxinfo com.emy.tv reset > /dev/null
-            for i in 1 2 3 4; do adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 0.4; done
-            adb shell input keyevent KEYCODE_DPAD_UP; sleep 0.5
-            for i in 1 2 3 4; do adb shell input keyevent KEYCODE_DPAD_LEFT; sleep 0.4; done
+            adb exec-out screencap -p > gambar/1-utama.png
+            adb shell input keyevent KEYCODE_DPAD_UP; sleep 1
+            adb shell input keyevent KEYCODE_DPAD_UP; sleep 1
+            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 3
+            adb exec-out screencap -p > gambar/2-tetapan.png
             adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.5
+            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.5
+            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 1
+            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 3
+            adb exec-out screencap -p > gambar/3-font.png
+            adb shell input keyevent KEYCODE_BACK; sleep 2
+            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.5
+            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.3
+            adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 0.25
+            adb exec-out screencap -p > gambar/4-lompat.png
+            sleep 2
+            adb shell am start -n com.emy.tv/.MainActivity --ez rehat true
             sleep 8
-            adb shell dumpsys gfxinfo com.emy.tv > gambar/gfx-${{ matrix.versi }}.txt
-            adb exec-out screencap -p > gambar/4k-${{ matrix.versi }}.png
+            adb exec-out screencap -p > gambar/5-screensaver.png
+            sleep 10.3
+            adb exec-out screencap -p > gambar/6-gugur-a.png
+            sleep 0.7
+            adb exec-out screencap -p > gambar/7-gugur-b.png
+            sleep 0.7
+            adb exec-out screencap -p > gambar/8-gugur-c.png
+            sleep 1.2
+            adb exec-out screencap -p > gambar/9-daun.png
+            adb logcat -d -s AndroidRuntime:E > gambar/ralat.txt || true
       - name: Simpan dalam branch
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f gambar/
-          git commit -m "Ukur 4K ${{ matrix.versi }} [skip ci]" || exit 0
+          git commit -m "Gambar skrin Emy TV [skip ci]" || exit 0
           for n in 1 2 3 4 5; do git pull --rebase -q && git push && break; sleep $((n*3)); done
