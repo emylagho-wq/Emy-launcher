@@ -1,0 +1,849 @@
+package com.emy.tv
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.text.TextPaint
+import android.text.TextUtils
+import android.text.format.DateFormat
+import android.view.KeyEvent
+import android.view.View
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.exp
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+
+class App(val pakej: String, val label: String, val ikon: Bitmap, val penuh: Boolean) {
+    val kunciGrid = "g$pakej"
+    val kunciDok = "d$pakej"
+    var pendek: String = label
+}
+
+class Pilihan(val teks: String, val buat: () -> Unit)
+
+// Spring kecil untuk gerakan "cecair" yang melantun sedikit.
+private class Pegas(var x: Float = 0f) {
+    var v = 0f
+    fun langkah(sasaran: Float, dt: Float, k: Float = 230f, d: Float = 24f): Boolean {
+        var t = dt
+        while (t > 0f) {
+            val h = min(t, 1f / 240f)
+            val a = k * (sasaran - x) - d * v
+            v += a * h
+            x += v * h
+            t -= h
+        }
+        val siap = abs(sasaran - x) < 0.05f && abs(v) < 0.5f
+        if (siap) { x = sasaran; v = 0f }
+        return !siap
+    }
+
+    fun lompat(n: Float) { x = n; v = 0f }
+}
+
+class Skrin(private val act: MainActivity) : View(act) {
+
+    companion object {
+        const val KOL = 7
+        const val BARIS = 2
+        const val SEHALAMAN = KOL * BARIS
+        const val GRID_X = 96f
+        const val GRID_W = 1728f
+        const val SEL_W = GRID_W / KOL
+        const val IKON = 136f
+        const val GRID_Y = 300f
+        const val BARIS_H = 214f
+        const val DOK_IKON = 116f
+        const val DOK_JARAK = 34f
+        const val DOK_PAD = 30f
+        const val DOK_TENGAH = 930f
+        const val DOK_H = 166f
+        const val TITIK_Y = 752f
+        const val FOKUS = 1.16f
+        const val ATAS_Y = 150f
+        const val ATAS_R = 46f
+    }
+
+    // ===== Data =====
+    private var apps: List<App> = emptyList()
+    private var dok: List<App> = emptyList()
+    private var sudahMuat = false
+
+    // ===== Wallpaper & kaca =====
+    private val kaca = Kaca()
+    private var wall: Bitmap? = null
+    private var wallLama: Bitmap? = null
+    private var tukarMula = 0L
+    private var cerah = false
+
+    // ===== Fokus =====
+    private var zon = 2 // 0 = butang atas, 1 = grid app, 2 = dok
+    private var fAtas = 1
+    private var fGrid = 0
+    private var fDok = 0
+    private var halaman = 0
+    private val halamanX = Pegas()
+    private val lx = Pegas()
+    private val ly = Pegas()
+    private val lw = Pegas()
+    private val lh = Pegas()
+    private val lr = Pegas()
+    private var lensaSedia = false
+    private var adaFokus = false
+    private val skala = HashMap<String, Float>()
+    private var masuk = 1f
+    private var masaLepas = 0L
+    private var tekanMasa = 0L
+    private var tekanLama = false
+
+    // ===== Menu =====
+    private var menu: List<Pilihan>? = null
+    private var menuPapar: List<Pilihan>? = null
+    private var menuTajuk = ""
+    private var menuIdx = 0
+    private var menuT = 0f
+    private var menuAtas = false
+    private val menuK = RectF()
+    private val menuSel = Pegas()
+
+    // ===== Jam =====
+    private var teksMasa = ""
+    private var teksTarikh = ""
+    private var teksSalam = ""
+    private var siang = true
+
+    // ===== Alat lukis =====
+    private var s = 1f
+    private var ox = 0f
+    private var oy = 0f
+    private val path = Path()
+    private val path2 = Path()
+    private val k = RectF()
+    private val k2 = RectF()
+    private val pBmp = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+    private val pTeks = TextPaint(Paint.ANTI_ALIAS_FLAG)
+    private val pLabel = TextPaint(Paint.ANTI_ALIAS_FLAG)
+    private val pGlif = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val pBayang = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val pIsi = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val tfNipis: Typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+    private val tfSedang: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    private val tfBiasa: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+
+    init {
+        isFocusable = true
+        isFocusableInTouchMode = true
+        pLabel.typeface = tfSedang
+        pLabel.textSize = 24f
+        pLabel.textAlign = Paint.Align.CENTER
+        kemasJam()
+    }
+
+    // ================= API untuk MainActivity =================
+
+    fun setWallpaper(w: Bitmap, kabur: Bitmap, cerah: Boolean) {
+        val pertama = wall == null
+        wallLama = wall
+        wall = w
+        kaca.tetapkan(kabur)
+        kaca.cerah = cerah
+        this.cerah = cerah
+        tukarMula = System.currentTimeMillis()
+        if (pertama) mulaMasuk()
+        invalidate()
+    }
+
+    fun setApps(a: List<App>, d: List<App>) {
+        val pg = apps.getOrNull(fGrid)?.pakej
+        val pd = dok.getOrNull(fDok)?.pakej
+        apps = a
+        dok = d
+        sudahMuat = true
+        for (app in a) app.pendek = TextUtils.ellipsize(app.label, pLabel, SEL_W - 24f, TextUtils.TruncateAt.END).toString()
+        fGrid = a.indexOfFirst { it.pakej == pg }.takeIf { it >= 0 } ?: fGrid.coerceIn(0, max(0, a.size - 1))
+        fDok = d.indexOfFirst { it.pakej == pd }.takeIf { it >= 0 } ?: fDok.coerceIn(0, max(0, d.size - 1))
+        if (zon == 2 && dok.isEmpty()) zon = if (apps.isNotEmpty()) 1 else 0
+        if (zon == 1 && apps.isEmpty()) zon = if (dok.isNotEmpty()) 2 else 0
+        halaman = fGrid / SEHALAMAN
+        invalidate()
+    }
+
+    fun mulaMasuk() {
+        masuk = 0f
+        masaLepas = 0L
+        invalidate()
+    }
+
+    fun keHome() {
+        tutupMenu()
+        halaman = 0
+        fGrid = 0
+        if (dok.isNotEmpty()) zon = 2 else if (apps.isNotEmpty()) zon = 1
+        invalidate()
+    }
+
+    fun kemasJam() {
+        val kini = Date()
+        val f24 = DateFormat.is24HourFormat(context)
+        teksMasa = SimpleDateFormat(if (f24) "HH:mm" else "h:mm", Locale.getDefault()).format(kini)
+        teksTarikh = SimpleDateFormat("EEEE, d MMMM", Locale("ms", "MY")).format(kini)
+        val jam = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        teksSalam = when (jam) {
+            in 5..11 -> "Selamat pagi"
+            in 12..13 -> "Selamat tengah hari"
+            in 14..18 -> "Selamat petang"
+            else -> "Selamat malam"
+        }
+        siang = jam in 7..18
+        invalidate()
+    }
+
+    // ================= Kekunci remote =================
+
+    private fun ok(kod: Int) = kod == KeyEvent.KEYCODE_DPAD_CENTER || kod == KeyEvent.KEYCODE_ENTER ||
+        kod == KeyEvent.KEYCODE_NUMPAD_ENTER || kod == KeyEvent.KEYCODE_BUTTON_A
+
+    override fun onKeyDown(kod: Int, e: KeyEvent): Boolean {
+        if (ok(kod)) {
+            if (e.repeatCount == 0) {
+                e.startTracking()
+                tekanLama = false
+                tekanMasa = System.currentTimeMillis()
+                invalidate()
+            }
+            return true
+        }
+        val m = menu
+        if (m != null) {
+            when (kod) {
+                KeyEvent.KEYCODE_DPAD_UP -> { menuIdx = (menuIdx - 1).coerceAtLeast(0) }
+                KeyEvent.KEYCODE_DPAD_DOWN -> { menuIdx = (menuIdx + 1).coerceAtMost(m.size - 1) }
+                KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_MENU -> tutupMenu()
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {}
+                else -> return super.onKeyDown(kod, e)
+            }
+            invalidate()
+            return true
+        }
+        when (kod) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> gerak(-1, 0)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> gerak(1, 0)
+            KeyEvent.KEYCODE_DPAD_UP -> gerak(0, -1)
+            KeyEvent.KEYCODE_DPAD_DOWN -> gerak(0, 1)
+            KeyEvent.KEYCODE_MENU -> bukaMenuFokus()
+            KeyEvent.KEYCODE_BACK -> keHome()
+            else -> return super.onKeyDown(kod, e)
+        }
+        return true
+    }
+
+    override fun onKeyLongPress(kod: Int, e: KeyEvent): Boolean {
+        if (ok(kod) && menu == null) {
+            tekanLama = true
+            bukaMenuFokus()
+            return true
+        }
+        return super.onKeyLongPress(kod, e)
+    }
+
+    override fun onKeyUp(kod: Int, e: KeyEvent): Boolean {
+        if (ok(kod)) {
+            if (!tekanLama && !e.isCanceled) {
+                if (menu != null) pilihMenu() else aktifkan()
+            }
+            tekanLama = false
+            return true
+        }
+        return super.onKeyUp(kod, e)
+    }
+
+    private fun gerak(dx: Int, dy: Int) {
+        val n = apps.size
+        when (zon) {
+            0 -> {
+                if (dx != 0) {
+                    fAtas = (fAtas + dx).coerceIn(0, 1)
+                } else if (dy > 0) {
+                    rectAtas(fAtas, k)
+                    if (n > 0) { zon = 1; fGrid = terdekatGrid(k.centerX(), false) }
+                    else if (dok.isNotEmpty()) { zon = 2; fDok = terdekatDok(k.centerX()) }
+                }
+            }
+            1 -> {
+                val p = fGrid / SEHALAMAN
+                val l = fGrid % SEHALAMAN
+                val r = l / KOL
+                val col = l % KOL
+                when {
+                    dx > 0 -> {
+                        if (col < KOL - 1 && fGrid + 1 < n) fGrid++
+                        else if ((p + 1) * SEHALAMAN < n) fGrid = min((p + 1) * SEHALAMAN + r * KOL, n - 1)
+                    }
+                    dx < 0 -> {
+                        if (col > 0) fGrid--
+                        else if (p > 0) fGrid = (p - 1) * SEHALAMAN + r * KOL + KOL - 1
+                    }
+                    dy < 0 -> { if (r > 0) fGrid -= KOL else zon = 0 }
+                    else -> {
+                        if (r < BARIS - 1 && p * SEHALAMAN + KOL < n) fGrid = min(fGrid + KOL, n - 1)
+                        else if (dok.isNotEmpty()) {
+                            rectGrid(fGrid, k)
+                            zon = 2
+                            fDok = terdekatDok(k.centerX())
+                        }
+                    }
+                }
+                halaman = fGrid / SEHALAMAN
+            }
+            2 -> {
+                if (dx != 0) {
+                    fDok = (fDok + dx).coerceIn(0, max(0, dok.size - 1))
+                } else if (dy < 0) {
+                    rectDok(fDok, k)
+                    if (n > 0) { zon = 1; fGrid = terdekatGrid(k.centerX(), true) } else zon = 0
+                }
+            }
+        }
+        invalidate()
+    }
+
+    private fun terdekatGrid(x: Float, bawah: Boolean): Int {
+        val n = apps.size
+        val p = halaman.coerceIn(0, max(0, (n - 1) / SEHALAMAN))
+        val baris = if (bawah && p * SEHALAMAN + KOL < n) 1 else 0
+        var terbaik = min(p * SEHALAMAN, n - 1)
+        var jarak = Float.MAX_VALUE
+        for (c in 0 until KOL) {
+            val i = p * SEHALAMAN + baris * KOL + c
+            if (i >= n) break
+            val d = abs(GRID_X + c * SEL_W + SEL_W / 2 - x)
+            if (d < jarak) { jarak = d; terbaik = i }
+        }
+        return terbaik
+    }
+
+    private fun terdekatDok(x: Float): Int {
+        var terbaik = 0
+        var jarak = Float.MAX_VALUE
+        for (i in dok.indices) {
+            rectDok(i, k2)
+            val d = abs(k2.centerX() - x)
+            if (d < jarak) { jarak = d; terbaik = i }
+        }
+        return terbaik
+    }
+
+    private fun aktifkan() {
+        when (zon) {
+            0 -> if (fAtas == 0) menuWallpaper() else menuTetapan()
+            1 -> apps.getOrNull(fGrid)?.let { act.buka(it) }
+            2 -> dok.getOrNull(fDok)?.let { act.buka(it) }
+        }
+    }
+
+    // ================= Menu =================
+
+    private fun bukaMenuFokus() {
+        when (zon) {
+            0 -> aktifkan()
+            1 -> {
+                val a = apps.getOrNull(fGrid) ?: return
+                val dalamDok = dok.any { it.pakej == a.pakej }
+                bukaMenu(a.label, listOf(
+                    Pilihan("Buka") { act.buka(a) },
+                    Pilihan(if (dalamDok) "Buang dari Dok" else "Tambah ke Dok") { act.togolDok(a) },
+                    Pilihan("Maklumat app") { act.info(a) },
+                    Pilihan("Nyahpasang") { act.nyahpasang(a) },
+                ))
+            }
+            2 -> {
+                val a = dok.getOrNull(fDok) ?: return
+                val senarai = ArrayList<Pilihan>()
+                senarai.add(Pilihan("Buka") { act.buka(a) })
+                if (fDok > 0) senarai.add(Pilihan("Gerak ke kiri") { act.gerakDok(a, -1); fDok-- })
+                if (fDok < dok.size - 1) senarai.add(Pilihan("Gerak ke kanan") { act.gerakDok(a, 1); fDok++ })
+                senarai.add(Pilihan("Buang dari Dok") { act.togolDok(a) })
+                senarai.add(Pilihan("Maklumat app") { act.info(a) })
+                bukaMenu(a.label, senarai)
+            }
+        }
+    }
+
+    private fun menuWallpaper() {
+        val semasa = act.wallpaperSemasa()
+        bukaMenu("Wallpaper", Wallpaper.SENARAI.mapIndexed { i, g ->
+            Pilihan(if (i == semasa) "${g.nama}  ✓" else g.nama) { act.tukarWallpaper(i) }
+        }, semasa)
+    }
+
+    private fun menuTetapan() {
+        bukaMenu("Tetapan", listOf(
+            Pilihan("Tetapan TV") { act.tetapan(android.provider.Settings.ACTION_SETTINGS) },
+            Pilihan("Wi-Fi & rangkaian") { act.tetapan(android.provider.Settings.ACTION_WIFI_SETTINGS) },
+            Pilihan("Pilih launcher utama") { act.tetapan(android.provider.Settings.ACTION_HOME_SETTINGS) },
+            Pilihan("Muat semula senarai app") { act.muatApps() },
+        ))
+    }
+
+    private fun bukaMenu(tajuk: String, senarai: List<Pilihan>, mula: Int = 0) {
+        if (!rectFokus(k2)) k2.set(LEBAR / 2 - 50, TINGGI / 2 - 50, LEBAR / 2 + 50, TINGGI / 2 + 50)
+        menu = senarai
+        menuPapar = senarai
+        menuTajuk = tajuk
+        menuIdx = mula.coerceIn(0, senarai.size - 1)
+        val lebar = 480f
+        val tinggi = 64f + senarai.size * 70f + 14f
+        val kiri = (k2.centerX() - lebar / 2).coerceIn(48f, LEBAR - 48f - lebar)
+        menuAtas = k2.centerY() > TINGGI / 2
+        val atas = if (menuAtas) k2.top - 28f - tinggi else k2.bottom + 28f
+        menuK.set(kiri, atas.coerceIn(36f, TINGGI - 36f - tinggi), kiri + lebar, 0f)
+        menuK.bottom = menuK.top + tinggi
+        menuSel.lompat(itemY(menuIdx))
+        invalidate()
+    }
+
+    private fun itemY(i: Int) = menuK.top + 64f + i * 70f
+
+    private fun tutupMenu() {
+        menu = null
+        invalidate()
+    }
+
+    private fun pilihMenu() {
+        val p = menu?.getOrNull(menuIdx) ?: return
+        tutupMenu()
+        p.buat()
+    }
+
+    // ================= Susun atur =================
+
+    private fun rectGrid(i: Int, out: RectF) {
+        val p = i / SEHALAMAN
+        val l = i % SEHALAMAN
+        val r = l / KOL
+        val c = l % KOL
+        val x = GRID_X + c * SEL_W + (SEL_W - IKON) / 2 + p * LEBAR - halamanX.x
+        val y = GRID_Y + r * BARIS_H
+        out.set(x, y, x + IKON, y + IKON)
+    }
+
+    private fun lebarDok(): Float {
+        val n = max(dok.size, 1)
+        return n * DOK_IKON + (n - 1) * DOK_JARAK + DOK_PAD * 2
+    }
+
+    private fun rectDok(i: Int, out: RectF) {
+        val kiri = (LEBAR - lebarDok()) / 2 + DOK_PAD + i * (DOK_IKON + DOK_JARAK)
+        out.set(kiri, DOK_TENGAH - DOK_IKON / 2, kiri + DOK_IKON, DOK_TENGAH + DOK_IKON / 2)
+    }
+
+    private fun rectAtas(i: Int, out: RectF) {
+        val cx = if (i == 1) 1778f else 1654f
+        out.set(cx - ATAS_R, ATAS_Y - ATAS_R, cx + ATAS_R, ATAS_Y + ATAS_R)
+    }
+
+    private fun rectFokus(out: RectF): Boolean {
+        when (zon) {
+            0 -> rectAtas(fAtas, out)
+            1 -> if (fGrid < apps.size) rectGrid(fGrid, out) else return false
+            2 -> if (fDok < dok.size) rectDok(fDok, out) else return false
+        }
+        return true
+    }
+
+    private fun kunciFokus(): String? = when (zon) {
+        0 -> "a$fAtas"
+        1 -> apps.getOrNull(fGrid)?.kunciGrid
+        else -> dok.getOrNull(fDok)?.kunciDok
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+        s = min(w / LEBAR, h / TINGGI)
+        ox = (w - LEBAR * s) / 2
+        oy = (h - TINGGI * s) / 2
+    }
+
+    // ================= Animasi =================
+
+    private fun kemaskiniAnim(dt: Float): Boolean {
+        var gerak = false
+        val kini = System.currentTimeMillis()
+        if (halamanX.langkah(halaman * LEBAR, dt, 150f, 24f)) gerak = true
+
+        val tekan = kini - tekanMasa < 140
+        if (tekan) gerak = true
+        adaFokus = rectFokus(k2) && menu == null
+        if (rectFokus(k2)) {
+            val sk = if (zon == 0) 1.12f else FOKUS
+            val pad = if (zon == 0) 10f else 16f
+            val w = k2.width() * sk + pad * 2
+            val h = k2.height() * sk + pad * 2
+            val r = if (zon == 0) w / 2 else w * 0.27f
+            if (!lensaSedia) {
+                lx.lompat(k2.centerX()); ly.lompat(k2.centerY())
+                lw.lompat(w); lh.lompat(h); lr.lompat(r)
+                lensaSedia = true
+            }
+            val a = lx.langkah(k2.centerX(), dt)
+            val b = ly.langkah(k2.centerY(), dt)
+            val c = lw.langkah(w, dt)
+            val d = lh.langkah(h, dt)
+            val e = lr.langkah(r, dt)
+            if (a || b || c || d || e) gerak = true
+        }
+
+        val kunci = if (menu == null) kunciFokus() else null
+        if (kunci != null && !skala.containsKey(kunci)) skala[kunci] = 1f
+        val faktor = 1f - exp(-dt * 14f)
+        val it = skala.entries.iterator()
+        while (it.hasNext()) {
+            val e = it.next()
+            val sasar = if (e.key == kunci) (if (e.key.startsWith("a")) 1.12f else FOKUS) * (if (tekan) 0.92f else 1f) else 1f
+            val v = e.value + (sasar - e.value) * faktor
+            if (abs(v - sasar) < 0.002f) {
+                if (e.key != kunci) { it.remove(); continue }
+                e.setValue(sasar)
+            } else {
+                e.setValue(v)
+                gerak = true
+            }
+        }
+
+        if (masuk < 1f) { masuk = min(1f, masuk + dt / 0.7f); gerak = true }
+
+        val sasarMenu = if (menu != null) 1f else 0f
+        if (abs(menuT - sasarMenu) > 0.002f) {
+            menuT += (sasarMenu - menuT) * (1f - exp(-dt * 16f))
+            gerak = true
+        } else {
+            menuT = sasarMenu
+            if (menu == null) menuPapar = null
+        }
+        if (menuPapar != null && menuSel.langkah(itemY(menuIdx), dt, 420f, 34f)) gerak = true
+
+        if (wallLama != null) {
+            if (kini - tukarMula > 700) wallLama = null else gerak = true
+        }
+        return gerak
+    }
+
+    // ================= Lukis =================
+
+    override fun onDraw(c: Canvas) {
+        val kini = System.nanoTime()
+        val dt = if (masaLepas == 0L) 0.016f else ((kini - masaLepas) / 1e9f).coerceIn(0.001f, 0.05f)
+        masaLepas = kini
+        val gerak = kemaskiniAnim(dt)
+
+        c.drawColor(Color.BLACK)
+        c.save()
+        c.translate(ox, oy)
+        c.scale(s, s)
+        c.clipRect(0f, 0f, LEBAR, TINGGI)
+
+        lukisWall(c)
+
+        val ease = 1f - (1f - masuk) * (1f - masuk) * (1f - masuk)
+        val lapis = masuk < 1f
+        if (lapis) {
+            c.saveLayerAlpha(0f, 0f, LEBAR, TINGGI, (255 * ease).toInt())
+            c.scale(0.96f + 0.04f * ease, 0.96f + 0.04f * ease, LEBAR / 2, TINGGI / 2)
+        }
+        lukisWidget(c)
+        lukisAtas(c)
+        lukisGrid(c)
+        lukisTitik(c)
+        lukisDok(c)
+        lukisLensa(c)
+        lukisFokus(c)
+        if (lapis) c.restore()
+
+        lukisMenu(c)
+        c.restore()
+
+        if (gerak) postInvalidateOnAnimation() else masaLepas = 0L
+    }
+
+    private fun warnaTeks(a: Float = 1f): Int =
+        if (cerah) Color.argb((255 * a).toInt(), 28, 28, 30) else putih(a)
+
+    private fun lukisWall(c: Canvas) {
+        val w = wall ?: return
+        pBmp.alpha = 255
+        c.drawBitmap(w, null, k.apply { set(0f, 0f, LEBAR, TINGGI) }, pBmp)
+        val lama = wallLama
+        if (lama != null) {
+            val t = ((System.currentTimeMillis() - tukarMula) / 700f).coerceIn(0f, 1f)
+            pBmp.alpha = (255 * (1f - t)).toInt()
+            c.drawBitmap(lama, null, k, pBmp)
+            pBmp.alpha = 255
+        }
+    }
+
+    private fun lukisWidget(c: Canvas) {
+        k.set(96f, 52f, 660f, 248f)
+        Bentuk.kapsul(path, k, 48f)
+        kaca.lukis(c, path, k, 1.05f, 0.08f, 1f, 1f)
+
+        pTeks.textAlign = Paint.Align.LEFT
+        pTeks.setShadowLayer(0f, 0f, 0f, 0)
+        pTeks.typeface = tfSedang
+        pTeks.textSize = 26f
+        pTeks.color = warnaTeks(0.72f)
+        c.drawText(teksSalam, 140f, 100f, pTeks)
+
+        pTeks.typeface = tfNipis
+        pTeks.textSize = 84f
+        pTeks.color = warnaTeks(1f)
+        c.drawText(teksMasa, 134f, 188f, pTeks)
+
+        pTeks.typeface = tfBiasa
+        pTeks.textSize = 28f
+        pTeks.color = warnaTeks(0.85f)
+        c.drawText(teksTarikh, 140f, 228f, pTeks)
+
+        // Matahari / bulan
+        val cx = 590f
+        val cy = 110f
+        if (siang) {
+            pIsi.color = alfa(0xFFFFD60A.toInt(), 0.25f)
+            c.drawCircle(cx, cy, 30f, pIsi)
+            pIsi.color = 0xFFFFD60A.toInt()
+            c.drawCircle(cx, cy, 19f, pIsi)
+        } else {
+            path2.reset()
+            path2.addCircle(cx, cy, 20f, Path.Direction.CW)
+            val potong = Path().apply { addCircle(cx + 11f, cy - 8f, 17f, Path.Direction.CW) }
+            path2.op(potong, Path.Op.DIFFERENCE)
+            pIsi.color = 0xFFF2F2F7.toInt()
+            c.drawPath(path2, pIsi)
+        }
+    }
+
+    private fun lukisAtas(c: Canvas) {
+        for (i in 0..1) {
+            if (zon == 0 && i == fAtas && menu == null) continue
+            lukisButang(c, i, skala["a$i"] ?: 1f)
+        }
+    }
+
+    private fun lukisButang(c: Canvas, i: Int, sk: Float) {
+        rectAtas(i, k)
+        c.save()
+        c.scale(sk, sk, k.centerX(), k.centerY())
+        Bentuk.kapsul(path, k, ATAS_R)
+        kaca.lukis(c, path, k, 1.1f, 0.1f, 1f, 0.8f)
+        val warna = warnaTeks(0.95f)
+        if (i == 0) glifGambar(c, k.centerX(), k.centerY(), warna) else glifGear(c, k.centerX(), k.centerY(), warna)
+        c.restore()
+    }
+
+    private fun lukisIkon(c: Canvas, a: App, kotak: RectF, sk: Float, label: Boolean, fokus: Boolean) {
+        val cx = kotak.centerX()
+        val cy = kotak.centerY()
+        c.save()
+        c.scale(sk, sk, cx, cy)
+        Bentuk.squircle(path, kotak)
+        if (a.penuh) {
+            pBayang.color = Color.BLACK
+            pBayang.setShadowLayer(18f, 0f, 8f, hitam(0.3f))
+            c.drawPath(path, pBayang)
+        } else {
+            kaca.lukis(c, path, kotak, 1.06f, 0.14f, 1f, 0.6f)
+        }
+        c.drawBitmap(a.ikon, null, kotak, pBmp)
+        kaca.rim(c, path, kotak, if (fokus) 1.2f else 0.75f)
+        c.restore()
+
+        if (label) {
+            pLabel.color = warnaTeks(if (fokus) 1f else 0.86f)
+            pLabel.typeface = if (fokus) tfSedang else tfBiasa
+            pLabel.setShadowLayer(6f, 0f, 2f, if (cerah) putih(0.5f) else hitam(0.5f))
+            c.drawText(a.pendek, cx, cy + IKON / 2 * sk + 42f, pLabel)
+            pLabel.typeface = tfSedang
+        }
+    }
+
+    private fun lukisGrid(c: Canvas) {
+        if (!sudahMuat) {
+            pTeks.textAlign = Paint.Align.CENTER
+            pTeks.typeface = tfSedang
+            pTeks.textSize = 30f
+            pTeks.color = warnaTeks(0.8f)
+            c.drawText("Memuat aplikasi…", LEBAR / 2, 470f, pTeks)
+            return
+        }
+        if (apps.isEmpty()) return
+        val p0 = floor(halamanX.x / LEBAR).toInt()
+        val dari = max(0, p0 * SEHALAMAN)
+        val ke = min(apps.size, (p0 + 2) * SEHALAMAN)
+        for (i in dari until ke) {
+            if (zon == 1 && i == fGrid && menu == null) continue
+            rectGrid(i, k)
+            if (k.right < -80f || k.left > LEBAR + 80f) continue
+            val a = apps[i]
+            lukisIkon(c, a, k, skala[a.kunciGrid] ?: 1f, true, false)
+        }
+    }
+
+    private fun lukisTitik(c: Canvas) {
+        val n = ceil(apps.size / SEHALAMAN.toFloat()).toInt()
+        if (n <= 1) return
+        val w = n * 26f + 30f
+        k.set(LEBAR / 2 - w / 2, TITIK_Y - 18f, LEBAR / 2 + w / 2, TITIK_Y + 18f)
+        Bentuk.kapsul(path, k, 18f)
+        kaca.lukis(c, path, k, 1.05f, 0.08f, 0.8f, 0.3f)
+        val pos = halamanX.x / LEBAR
+        for (i in 0 until n) {
+            val dekat = 1f - min(1f, abs(i - pos))
+            pIsi.color = warnaTeks(0.35f + 0.65f * dekat)
+            c.drawCircle(k.left + 28f + i * 26f, TITIK_Y, 6f + 1.5f * dekat, pIsi)
+        }
+    }
+
+    private fun lukisDok(c: Canvas) {
+        val kosong = dok.isEmpty()
+        val w = if (kosong) 760f else lebarDok()
+        k.set((LEBAR - w) / 2, DOK_TENGAH - DOK_H / 2, (LEBAR + w) / 2, DOK_TENGAH + DOK_H / 2)
+        Bentuk.kapsul(path, k, 56f)
+        kaca.lukis(c, path, k, 1.03f, 0.1f, 1f, 1f)
+        if (kosong) {
+            pTeks.textAlign = Paint.Align.CENTER
+            pTeks.typeface = tfSedang
+            pTeks.textSize = 26f
+            pTeks.color = warnaTeks(0.8f)
+            c.drawText("Tekan lama OK pada app untuk tambah ke Dok", LEBAR / 2, DOK_TENGAH + 9f, pTeks)
+            return
+        }
+        for (i in dok.indices) {
+            if (zon == 2 && i == fDok && menu == null) continue
+            rectDok(i, k)
+            val a = dok[i]
+            lukisIkon(c, a, k, skala[a.kunciDok] ?: 1f, false, false)
+        }
+    }
+
+    private fun lukisLensa(c: Canvas) {
+        if (!lensaSedia || !adaFokus) return
+        val w = lw.x + min(abs(lx.v) * 0.035f, 60f)
+        val h = lh.x + min(abs(ly.v) * 0.035f, 60f)
+        k.set(lx.x - w / 2, ly.x - h / 2, lx.x + w / 2, ly.x + h / 2)
+        val r = min(lr.x, min(w, h) / 2)
+        Bentuk.kapsul(path, k, r)
+        kaca.lukis(c, path, k, 1.22f, 0.16f, 1.4f, 1f)
+    }
+
+    private fun lukisFokus(c: Canvas) {
+        if (menu != null) return
+        when (zon) {
+            0 -> {
+                lukisButang(c, fAtas, skala["a$fAtas"] ?: 1f)
+                rectAtas(fAtas, k2)
+                tip(c, if (fAtas == 0) "Wallpaper" else "Tetapan", k2.centerX(), k2.bottom + 52f)
+            }
+            1 -> {
+                val a = apps.getOrNull(fGrid) ?: return
+                rectGrid(fGrid, k2)
+                lukisIkon(c, a, k2, skala[a.kunciGrid] ?: 1f, true, true)
+            }
+            2 -> {
+                val a = dok.getOrNull(fDok) ?: return
+                rectDok(fDok, k2)
+                lukisIkon(c, a, k2, skala[a.kunciDok] ?: 1f, false, true)
+                tip(c, a.label, k2.centerX(), DOK_TENGAH - DOK_H / 2 - 44f)
+            }
+        }
+    }
+
+    // Label kecil berkaca (tooltip)
+    private fun tip(c: Canvas, teks: String, cx: Float, cy: Float) {
+        pTeks.textAlign = Paint.Align.CENTER
+        pTeks.typeface = tfSedang
+        pTeks.textSize = 26f
+        val t = TextUtils.ellipsize(teks, pTeks, 420f, TextUtils.TruncateAt.END).toString()
+        val w = pTeks.measureText(t) + 48f
+        val kiri = (cx - w / 2).coerceIn(24f, LEBAR - 24f - w)
+        k.set(kiri, cy - 26f, kiri + w, cy + 26f)
+        Bentuk.kapsul(path, k, 26f)
+        kaca.lukis(c, path, k, 1.08f, 0.18f, 1f, 0.6f)
+        pTeks.color = warnaTeks(1f)
+        c.drawText(t, k.centerX(), cy + 9f, pTeks)
+    }
+
+    private fun lukisMenu(c: Canvas) {
+        val m = menuPapar ?: return
+        val t = menuT
+        if (t < 0.01f) return
+        c.drawColor(hitam(0.35f * t))
+        c.save()
+        val sk = 0.86f + 0.14f * t
+        c.scale(sk, sk, menuK.centerX(), if (menuAtas) menuK.bottom else menuK.top)
+        c.saveLayerAlpha(menuK.left - 80f, menuK.top - 80f, menuK.right + 80f, menuK.bottom + 80f, (255 * t).toInt())
+
+        Bentuk.kapsul(path, menuK, 40f)
+        kaca.lukis(c, path, menuK, 1.05f, if (cerah) 0.3f else 0.2f, 1.2f, 1f)
+
+        pTeks.textAlign = Paint.Align.LEFT
+        pTeks.typeface = tfSedang
+        pTeks.textSize = 22f
+        pTeks.color = warnaTeks(0.6f)
+        val tajuk = TextUtils.ellipsize(menuTajuk, pTeks, menuK.width() - 72f, TextUtils.TruncateAt.END)
+        c.drawText(tajuk.toString(), menuK.left + 38f, menuK.top + 46f, pTeks)
+
+        k2.set(menuK.left + 12f, menuSel.x, menuK.right - 12f, menuSel.x + 66f)
+        Bentuk.kapsul(path2, k2, 33f)
+        kaca.lukis(c, path2, k2, 1.15f, 0.22f, 1.2f, 0f)
+
+        pTeks.textSize = 30f
+        for (i in m.indices) {
+            pTeks.typeface = if (i == menuIdx) tfSedang else tfBiasa
+            pTeks.color = warnaTeks(if (i == menuIdx) 1f else 0.85f)
+            c.drawText(m[i].teks, menuK.left + 40f, itemY(i) + 44f, pTeks)
+        }
+        c.restore()
+        c.restore()
+    }
+
+    // ================= Glif =================
+
+    private fun glifGear(c: Canvas, cx: Float, cy: Float, warna: Int) {
+        pGlif.color = warna
+        pGlif.style = Paint.Style.STROKE
+        pGlif.strokeWidth = 7f
+        c.drawCircle(cx, cy, 13f, pGlif)
+        pGlif.style = Paint.Style.FILL
+        for (i in 0 until 8) {
+            c.save()
+            c.rotate(i * 45f, cx, cy)
+            c.drawRoundRect(cx - 5f, cy - 25f, cx + 5f, cy - 14f, 2.5f, 2.5f, pGlif)
+            c.restore()
+        }
+    }
+
+    private fun glifGambar(c: Canvas, cx: Float, cy: Float, warna: Int) {
+        pGlif.color = warna
+        pGlif.style = Paint.Style.STROKE
+        pGlif.strokeWidth = 4.5f
+        c.drawRoundRect(cx - 24f, cy - 19f, cx + 24f, cy + 19f, 8f, 8f, pGlif)
+        pGlif.style = Paint.Style.FILL
+        c.drawCircle(cx + 10f, cy - 7f, 5f, pGlif)
+        path2.reset()
+        path2.moveTo(cx - 19f, cy + 15f)
+        path2.lineTo(cx - 6f, cy - 2f)
+        path2.lineTo(cx + 4f, cy + 8f)
+        path2.lineTo(cx + 10f, cy + 3f)
+        path2.lineTo(cx + 19f, cy + 15f)
+        path2.close()
+        c.drawPath(path2, pGlif)
+    }
+}

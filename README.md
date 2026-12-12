@@ -1,1 +1,55 @@
 # Emy-launcher
+
+Repo ni ada dua app:
+
+| Modul | App | Untuk |
+|---|---|---|
+| `app` | Launcher Aku | Skrin kereta (head unit) |
+| `tv`  | **Emy TV** | Google TV / Android TV (Mi TV) — gaya iOS dengan *liquid glass* |
+
+## Emy TV
+
+Launcher TV gaya iOS / tvOS dengan kesan kaca cecair (liquid glass) lutsinar:
+
+- Widget jam berkaca (salam, jam, tarikh, matahari/bulan)
+- Grid app 7 × 2 dengan ikon squircle gaya iOS, berhalaman (kiri/kanan), titik halaman berkaca
+- Dok berkaca di bawah untuk app kegemaran
+- Kanta fokus "cecair" yang meluncur dan meregang ikut D-pad, membesarkan latar di bawahnya
+- 6 wallpaper (Aurora, Senja, Lautan, Malam, Hutan, Pagi)
+- Menu berkaca: tekan lama **OK** pada app → Buka / Tambah ke Dok / Maklumat app / Nyahpasang
+- Butang **Back** atau **Home** kembali ke halaman pertama
+
+### Dapatkan APK
+
+1. Buka tab **Actions** di GitHub → run terbaru "Bina APK".
+2. Muat turun artifact **emy-tv-apk** (fail zip, dalamnya `tv-debug.apk`).
+3. Pasang ke TV: salin melalui pendrive dan buka dengan app fail (cth. *File Commander*),
+   atau guna app **Send Files to TV**, atau `adb install tv-debug.apk`.
+
+### Jadikan launcher utama di Mi TV (Google TV)
+
+Google TV tak bagi tukar launcher dari Tetapan. Emy TV tetap muncul dalam senarai app dan boleh dibuka bila-bila masa.
+Supaya butang Home terus ke Emy TV, pilih satu:
+
+**Cara A — app pemeta butang (tak perlu komputer):** pasang *Button Mapper* / *Home Button Launcher*
+dari Play Store, set butang Home buka **Emy TV**.
+
+**Cara B — ADB (dari komputer):** hidupkan *Developer options* → *USB/Network debugging* di TV, kemudian:
+
+```sh
+adb connect <IP-TV>
+adb install tv-debug.apk
+# matikan launcher Google TV (boleh dipulihkan)
+adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
+adb shell pm disable-user --user 0 com.google.android.tungsten.setupwraith
+```
+
+Untuk pulihkan launcher asal:
+
+```sh
+adb shell pm enable com.google.android.apps.tv.launcherx
+adb shell pm enable com.google.android.tungsten.setupwraith
+```
+
+> Pada sesetengah firmware Mi TV, mematikan launcher asal boleh menjejaskan ciri seperti
+> cadangan kandungan atau Google Assistant pada skrin utama. Cara A lebih selamat.
