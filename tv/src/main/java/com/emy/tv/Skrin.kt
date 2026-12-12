@@ -218,7 +218,7 @@ class Skrin(private val act: MainActivity) : View(act) {
     private fun kiraSolat() {
         val lok = Solat.LOKASI[act.lokasiSolat().coerceIn(0, Solat.LOKASI.size - 1)]
         namaLokasi = lok.nama
-        val kal = Calendar.getInstance()
+        val kal = Solat.kalendar()
         waktuSolat = Solat.kira(lok, kal)
         val kini = kal.get(Calendar.HOUR_OF_DAY) * 60 + kal.get(Calendar.MINUTE)
         // Syuruk (indeks 1) bukan waktu solat, jadi tak dijadikan "seterusnya"

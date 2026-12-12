@@ -33,17 +33,23 @@ object Solat {
         Lokasi("Kuching", 1.5533, 110.3592),
     )
 
+    // Semua lokasi dalam Malaysia (UTC+8). Waktu solat sentiasa ikut zon ini,
+    // walaupun zon waktu TV ditetapkan lain.
+    val ZON: TimeZone = TimeZone.getTimeZone("Asia/Kuala_Lumpur")
+
+    fun kalendar(): Calendar = Calendar.getInstance(ZON)
+
     val NAMA = listOf("Subuh", "Syuruk", "Zohor", "Asar", "Maghrib", "Isyak")
 
     // Minit ihtiyati (berjaga-jaga) yang ditambah selepas kiraan astronomi
     private val IHTIYATI = doubleArrayOf(2.0, -2.0, 2.0, 2.0, 2.0, 2.0)
 
-    /** Waktu hari ini dalam minit sejak tengah malam (masa tempatan peranti). */
-    fun kira(lok: Lokasi, tarikh: Calendar = Calendar.getInstance()): IntArray {
+    /** Waktu hari ini dalam minit sejak tengah malam, waktu Malaysia. */
+    fun kira(lok: Lokasi, tarikh: Calendar = kalendar()): IntArray {
         val y = tarikh.get(Calendar.YEAR)
         val m = tarikh.get(Calendar.MONTH) + 1
         val d = tarikh.get(Calendar.DAY_OF_MONTH)
-        val zon = TimeZone.getDefault().getOffset(tarikh.timeInMillis) / 3_600_000.0
+        val zon = ZON.getOffset(tarikh.timeInMillis) / 3_600_000.0
         val jd = julian(y, m, d) - lok.lng / (15 * 24)
         val lat = lok.lat
 
