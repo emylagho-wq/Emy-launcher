@@ -31,7 +31,7 @@ class App(val pakej: String, val label: String, val ikon: Bitmap, val penuh: Boo
     var pendek: String = label
 }
 
-class Pilihan(val teks: String, val buat: () -> Unit)
+class Pilihan(val teks: String, val tf: Typeface? = null, val buat: () -> Unit)
 
 // Spring kecil untuk gerakan "cecair" yang melantun sedikit.
 private class Pegas(var x: Float = 0f) {
@@ -75,6 +75,9 @@ class Skrin(private val act: MainActivity) : View(act) {
         const val ATAS_Y = 150f
         const val ATAS_R = 46f
         const val M_IKON = 52f
+        const val LOMPAT_MS = 900L
+        const val SOLAT_KIRI = 700f
+        const val SOLAT_KANAN = 1440f
     }
 
     // ===== Data =====
@@ -157,6 +160,8 @@ class Skrin(private val act: MainActivity) : View(act) {
     private var rehatSasar = 0f
     private var rehatMuzik = false
     private var telanUp = false
+    private var kunciLepas: String? = null
+    private var fokusMs = 0L
 
     // ===== Cache lukisan (supaya lancar di TV 4K) =====
     // Bahagian yang jarang berubah dilukis sekali ke bitmap, kemudian hanya disalin setiap bingkai.
@@ -213,8 +218,7 @@ class Skrin(private val act: MainActivity) : View(act) {
         invalidate()
     }
 
-    fun setFont(pixel: Boolean) {
-        Huruf.pixel = pixel
+    fun setFont() {
         tfNipis = Huruf.nipis()
         tfSedang = Huruf.sedang()
         tfBiasa = Huruf.biasa()
@@ -253,13 +257,13 @@ class Skrin(private val act: MainActivity) : View(act) {
         val kini = Date()
         val f24 = DateFormat.is24HourFormat(context)
         teksMasa = SimpleDateFormat(if (f24) "HH:mm" else "h:mm", Locale.getDefault()).format(kini)
-        teksTarikh = SimpleDateFormat("EEEE, d MMMM", Locale("ms", "MY")).format(kini)
+        teksTarikh = SimpleDateFormat("EEEE, d MMMM", B.locale).format(kini)
         val jam = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         teksSalam = when (jam) {
-            in 5..11 -> "Selamat pagi"
-            in 12..13 -> "Selamat tengah hari"
-            in 14..18 -> "Selamat petang"
-            else -> "Selamat malam"
+            in 5..11 -> B.t("Selamat pagi", "Good morning")
+            in 12..13 -> B.t("Selamat tengah hari", "Good afternoon")
+            in 14..18 -> B.t("Selamat petang", "Good evening")
+            else -> B.t("Selamat malam", "Good night")
         }
         siang = jam in 7..18
         kiraSolat()
@@ -280,11 +284,13 @@ class Skrin(private val act: MainActivity) : View(act) {
         val baki = if (i != null) waktuSolat[i] - kini else waktuSolat[0] + 1440 - kini
         val j = baki / 60
         val m = baki % 60
-        teksBaki = "${Solat.NAMA[solatSeterus]} dalam " + (if (j > 0) "${j}j ${m}m" else "${m} minit")
+        val nama = Solat.nama(solatSeterus)
+        teksBaki = if (B.en) "$nama in " + (if (j > 0) "${j}h ${m}m" else "$m min")
+        else "$nama dalam " + (if (j > 0) "${j}j ${m}m" else "$m minit")
     }
 
     private fun semakLatar() {
-        val t = "$teksMasa|$teksTarikh|$teksSalam|$siang|$teksBaki|$namaLokasi|$solatSeterus"
+        val t = "$teksMasa|$teksTarikh|$teksSalam|$siang|$teksBaki|$namaLokasi|$solatSeterus|${B.en}|${Huruf.pilih}"
         if (t != tandaLatar) { tandaLatar = t; latarKotor = true }
     }
 
@@ -454,20 +460,20 @@ class Skrin(private val act: MainActivity) : View(act) {
                 val a = apps.getOrNull(fGrid) ?: return
                 val dalamDok = dok.any { it.pakej == a.pakej }
                 bukaMenu(a.label, listOf(
-                    Pilihan("Buka") { act.buka(a) },
-                    Pilihan(if (dalamDok) "Buang dari Dok" else "Tambah ke Dok") { act.togolDok(a) },
-                    Pilihan("Maklumat app") { act.info(a) },
-                    Pilihan("Nyahpasang") { act.nyahpasang(a) },
+                    Pilihan(B.t("Buka", "Open")) { act.buka(a) },
+                    Pilihan(if (dalamDok) B.t("Buang dari Dok", "Remove from Dock") else B.t("Tambah ke Dok", "Add to Dock")) { act.togolDok(a) },
+                    Pilihan(B.t("Maklumat app", "App info")) { act.info(a) },
+                    Pilihan(B.t("Nyahpasang", "Uninstall")) { act.nyahpasang(a) },
                 ))
             }
             2 -> {
                 val a = dok.getOrNull(fDok) ?: return
                 val senarai = ArrayList<Pilihan>()
-                senarai.add(Pilihan("Buka") { act.buka(a) })
-                if (fDok > 0) senarai.add(Pilihan("Gerak ke kiri") { act.gerakDok(a, -1); fDok-- })
-                if (fDok < dok.size - 1) senarai.add(Pilihan("Gerak ke kanan") { act.gerakDok(a, 1); fDok++ })
-                senarai.add(Pilihan("Buang dari Dok") { act.togolDok(a) })
-                senarai.add(Pilihan("Maklumat app") { act.info(a) })
+                senarai.add(Pilihan(B.t("Buka", "Open")) { act.buka(a) })
+                if (fDok > 0) senarai.add(Pilihan(B.t("Gerak ke kiri", "Move left")) { act.gerakDok(a, -1); fDok-- })
+                if (fDok < dok.size - 1) senarai.add(Pilihan(B.t("Gerak ke kanan", "Move right")) { act.gerakDok(a, 1); fDok++ })
+                senarai.add(Pilihan(B.t("Buang dari Dok", "Remove from Dock")) { act.togolDok(a) })
+                senarai.add(Pilihan(B.t("Maklumat app", "App info")) { act.info(a) })
                 bukaMenu(a.label, senarai)
             }
         }
@@ -475,40 +481,75 @@ class Skrin(private val act: MainActivity) : View(act) {
 
     private fun menuWallpaper() {
         val semasa = act.wallpaperSemasa()
+        val namaEn = listOf("White", "Aurora", "Sunset", "Ocean", "Night", "Forest", "Morning")
         bukaMenu("Wallpaper", Wallpaper.SENARAI.mapIndexed { i, g ->
-            Pilihan(if (i == semasa) "${g.nama}  ✓" else g.nama) { act.tukarWallpaper(i) }
+            val n = if (B.en) namaEn.getOrElse(i) { g.nama } else g.nama
+            Pilihan(if (i == semasa) "$n  ✓" else n) { act.tukarWallpaper(i) }
         }, semasa)
     }
 
     private fun menuTetapan() {
-        bukaMenu("Tetapan", listOf(
-            Pilihan("Tetapan TV") { act.tetapan(android.provider.Settings.ACTION_SETTINGS) },
-            Pilihan("Wi-Fi & rangkaian") { act.tetapan(android.provider.Settings.ACTION_WIFI_SETTINGS) },
-            Pilihan("Lokasi waktu solat") { menuLokasiSolat() },
-            Pilihan("Mula screensaver") { act.mulaRehat() },
+        val muzik = when (act.modMuzik()) {
+            0 -> B.t("Mati", "Off")
+            1 -> "Chiptune Emy"
+            else -> B.t("Lagu saya", "My songs")
+        }
+        bukaMenu(B.t("Tetapan", "Settings"), listOf(
+            Pilihan(B.t("Tetapan TV", "TV settings")) { act.tetapan(android.provider.Settings.ACTION_SETTINGS) },
+            Pilihan(B.t("Wi-Fi & rangkaian", "Wi-Fi & network")) { act.tetapan(android.provider.Settings.ACTION_WIFI_SETTINGS) },
+            Pilihan(B.t("Bahasa: Melayu", "Language: English")) { menuBahasa() },
+            Pilihan("Font: ${Huruf.nama(Huruf.pilih)}") { menuFont() },
+            Pilihan(B.t("Lokasi waktu solat", "Prayer times location")) { menuLokasiSolat() },
+            Pilihan(B.t("Mula screensaver", "Start screensaver")) { act.mulaRehat() },
             Pilihan("Screensaver: ${teksMinit(act.minitRehat())}") { menuMasaRehat() },
-            Pilihan("Muzik screensaver: ${if (act.muzikHidup()) "Hidup" else "Mati"}") { act.togolMuzik() },
-            Pilihan("Animasi ikon: ${if (animIkon) "Hidup" else "Mati"}") { act.togolAnim() },
-            Pilihan("Font: ${if (Huruf.pixel) "Pixel" else "Biasa"}") { act.togolFont() },
-            Pilihan("Pilih launcher utama") { act.tetapan(android.provider.Settings.ACTION_HOME_SETTINGS) },
-            Pilihan("Muat semula senarai app") { act.muatApps() },
+            Pilihan(B.t("Muzik: ", "Music: ") + muzik) { menuMuzik() },
+            Pilihan(B.t("Animasi ikon: ", "Icon animation: ") + if (animIkon) B.t("Hidup", "On") else B.t("Mati", "Off")) { act.togolAnim() },
+            Pilihan(B.t("Pilih launcher utama", "Choose home app")) { act.tetapan(android.provider.Settings.ACTION_HOME_SETTINGS) },
+            Pilihan(B.t("Muat semula senarai app", "Reload app list")) { act.muatApps() },
         ))
     }
 
-    private fun teksMinit(m: Int) = if (m <= 0) "Mati" else "selepas $m minit"
+    private fun menuBahasa() {
+        val semasa = if (B.en) 1 else 0
+        bukaMenu("Bahasa / Language", listOf("Bahasa Melayu", "English").mapIndexed { i, n ->
+            Pilihan(if (i == semasa) "$n  ✓" else n) { act.tukarBahasa(i == 1) }
+        }, semasa)
+    }
+
+    private fun menuFont() {
+        val semasa = Huruf.pilih
+        bukaMenu("Font", Huruf.SENARAI.indices.map { i ->
+            val n = Huruf.nama(i)
+            Pilihan(if (i == semasa) "$n  ✓" else n, Huruf.ambil(i, 1)) { act.tukarFont(i) }
+        }, semasa)
+    }
+
+    private fun menuMuzik() {
+        val semasa = act.modMuzik()
+        val pilihan = listOf(
+            B.t("Mati", "Off"),
+            B.t("Chiptune Emy (terbina)", "Chiptune Emy (built-in)"),
+            B.t("Lagu saya (folder Music / pendrive)", "My songs (Music folder / USB)"),
+        )
+        bukaMenu(B.t("Muzik screensaver", "Screensaver music"), pilihan.mapIndexed { i, n ->
+            Pilihan(if (i == semasa) "$n  ✓" else n) { act.tukarModMuzik(i) }
+        }, semasa)
+    }
+
+    private fun teksMinit(m: Int) = if (m <= 0) B.t("Mati", "Off") else B.t("selepas $m minit", "after $m min")
 
     private fun menuMasaRehat() {
         val pilihan = listOf(1, 3, 5, 10, 0)
         val semasa = act.minitRehat()
         bukaMenu("Screensaver", pilihan.map { m ->
-            val t = if (m <= 0) "Mati" else "$m minit"
+            val t = if (m <= 0) B.t("Mati", "Off") else B.t("$m minit", "$m min")
             Pilihan(if (m == semasa) "$t  ✓" else t) { act.tukarMinitRehat(m) }
         }, pilihan.indexOf(semasa).coerceAtLeast(0))
     }
 
     private fun menuLokasiSolat() {
         val semasa = act.lokasiSolat()
-        bukaMenu("Lokasi waktu solat", Solat.LOKASI.mapIndexed { i, l ->
+        bukaMenu(B.t("Lokasi waktu solat", "Prayer times location"), Solat.LOKASI.mapIndexed { i, l ->
             Pilihan(if (i == semasa) "${l.nama}  ✓" else l.nama) { act.tukarLokasiSolat(i) }
         }, semasa)
     }
@@ -519,7 +560,13 @@ class Skrin(private val act: MainActivity) : View(act) {
         menuPapar = senarai
         menuTajuk = tajuk
         menuIdx = mula.coerceIn(0, senarai.size - 1)
-        val lebar = 480f
+        pTeks.textSize = 30f
+        var panjang = 0f
+        for (p in senarai) {
+            pTeks.typeface = p.tf ?: tfSedang
+            panjang = max(panjang, pTeks.measureText(p.teks))
+        }
+        val lebar = (panjang + 90f).coerceIn(480f, 1100f)
         val tinggi = 64f + senarai.size * 70f + 14f
         val kiri = (k2.centerX() - lebar / 2).coerceIn(48f, LEBAR - 48f - lebar)
         menuAtas = k2.centerY() > TINGGI / 2
@@ -623,6 +670,8 @@ class Skrin(private val act: MainActivity) : View(act) {
         }
 
         val kunci = if (menu == null) kunciFokus() else null
+        if (kunci != kunciLepas) { kunciLepas = kunci; fokusMs = SystemClock.uptimeMillis() }
+        if (animIkon && SystemClock.uptimeMillis() - fokusMs < LOMPAT_MS) gerak = true
         if (kunci != null && !skala.containsKey(kunci)) skala[kunci] = 1f
         val faktor = 1f - exp(-dt * 14f)
         val it = skala.entries.iterator()
@@ -706,13 +755,13 @@ class Skrin(private val act: MainActivity) : View(act) {
         if (!penuh) lukisMenu(c)
         if (rehatT > 0.01f) {
             val solat = "$teksBaki  ·  ${Solat.format(waktuSolat[solatSeterus])}"
-            rehat.lukis(c, rehatT, wall, cerah, teksMasa, teksTarikh, solat, rehatMuzik)
+            rehat.lukis(c, rehatT, wall, cerah, teksMasa, teksTarikh, solat, if (rehatMuzik) act.laguSemasa() else null)
         }
         c.restore()
 
         when {
             gerak -> postInvalidateOnAnimation()
-            penuh || animIkon -> postInvalidateDelayed(33)
+            penuh -> postInvalidateDelayed(33)
             else -> masaLepas = 0L
         }
     }
@@ -793,43 +842,131 @@ class Skrin(private val act: MainActivity) : View(act) {
     }
 
     private fun lukisSolat(c: Canvas) {
-        k.set(700f, 52f, 1560f, 248f)
-        Bentuk.kapsul(path, k, 48f)
+        k.set(SOLAT_KIRI, 52f, SOLAT_KANAN, 196f)
+        Bentuk.kapsul(path, k, 40f)
         kaca.lukis(c, path, k, 1.05f, 0.08f, 1f, 1f)
+        c.save()
+        c.clipPath(path)
+        lukisMekahMadinah(c, k)
+        c.restore()
 
         pTeks.setShadowLayer(0f, 0f, 0f, 0)
         pTeks.typeface = tfSedang
-        pTeks.textSize = 26f
         pTeks.textAlign = Paint.Align.LEFT
         pTeks.color = warnaTeks(0.72f)
-        c.drawText("Waktu Solat · $namaLokasi", 744f, 100f, pTeks)
+        muat(B.t("Waktu Solat", "Prayer Times") + " · $namaLokasi", 21f, 330f)
+        c.drawText(B.t("Waktu Solat", "Prayer Times") + " · $namaLokasi", SOLAT_KIRI + 34f, 88f, pTeks)
         pTeks.textAlign = Paint.Align.RIGHT
         pTeks.color = warnaTeks(0.9f)
-        c.drawText(teksBaki, 1516f, 100f, pTeks)
+        muat(teksBaki, 21f, 300f)
+        c.drawText(teksBaki, SOLAT_KANAN - 34f, 88f, pTeks)
 
-        val kiri = 724f
-        val lebar = (1536f - kiri) / 6
+        val kiri = SOLAT_KIRI + 16f
+        val lebar = (SOLAT_KANAN - 16f - kiri) / 6
         pTeks.textAlign = Paint.Align.CENTER
         for (i in 0 until 6) {
             val cx = kiri + lebar * (i + 0.5f)
             val seterus = i == solatSeterus
             if (seterus) {
-                k2.set(cx - lebar / 2 + 6f, 124f, cx + lebar / 2 - 6f, 232f)
-                Bentuk.kapsul(path2, k2, 30f)
-                pIsi.color = if (cerah) alfa(0xFF34C759.toInt(), 0.16f) else alfa(0xFF30D158.toInt(), 0.28f)
+                k2.set(cx - lebar / 2 + 5f, 106f, cx + lebar / 2 - 5f, 186f)
+                Bentuk.kapsul(path2, k2, 24f)
+                pIsi.color = if (cerah) alfa(0xFF34C759.toInt(), 0.18f) else alfa(0xFF30D158.toInt(), 0.3f)
                 c.drawPath(path2, pIsi)
                 kaca.rim(c, path2, k2, 0.8f)
             }
             pTeks.typeface = if (seterus) tfSedang else tfBiasa
-            pTeks.textSize = 24f
-            pTeks.color = warnaTeks(if (seterus) 0.95f else 0.7f)
-            c.drawText(Solat.NAMA[i], cx, 162f, pTeks)
+            pTeks.color = warnaTeks(if (seterus) 0.95f else 0.72f)
+            muat(Solat.nama(i), 19f, lebar - 12f)
+            c.drawText(Solat.nama(i), cx, 133f, pTeks)
             pTeks.typeface = if (seterus) tfSedang else tfNipis
-            pTeks.textSize = 40f
             pTeks.color = warnaTeks(1f)
-            c.drawText(Solat.format(waktuSolat[i]), cx, 212f, pTeks)
+            muat(Solat.format(waktuSolat[i]), 30f, lebar - 14f)
+            c.drawText(Solat.format(waktuSolat[i]), cx, 173f, pTeks)
         }
         pTeks.textAlign = Paint.Align.LEFT
+    }
+
+    // Set saiz teks, dikecilkan jika teks lebih lebar daripada ruang (font lebar macam Arked)
+    private fun muat(teks: String, saiz: Float, ruang: Float) {
+        pTeks.textSize = saiz
+        val w = pTeks.measureText(teks)
+        if (w > ruang) pTeks.textSize = saiz * ruang / w
+    }
+
+    // Siluet Kaabah & Masjidil Haram (kiri) serta Masjid Nabawi (kanan), samar di belakang teks
+    private fun lukisMekahMadinah(c: Canvas, k: RectF) {
+        val yb = k.bottom
+        val bangunan = if (cerah) 0xFF8E8E93.toInt() else 0xFFE5E5EA.toInt()
+        val emas = 0xFFD4AF37.toInt()
+        c.saveLayerAlpha(k.left, k.top, k.right, k.bottom, if (cerah) 70 else 60)
+        pIsi.style = Paint.Style.FILL
+
+        // --- Mekah ---
+        val x0 = k.left + 150f
+        // menara-menara Masjidil Haram
+        for ((dx, h) in listOf(-104f to 104f, -74f to 88f, 92f to 88f, 122f to 104f)) menara(c, x0 + dx, yb, h, bangunan)
+        // serambi
+        pIsi.color = bangunan
+        c.drawRect(x0 - 130f, yb - 24f, x0 + 150f, yb, pIsi)
+        // Kaabah (kubus 3D)
+        val p = path2
+        p.reset()
+        p.moveTo(x0 - 30f, yb - 64f); p.lineTo(x0 + 18f, yb - 64f); p.lineTo(x0 + 18f, yb); p.lineTo(x0 - 30f, yb); p.close()
+        pIsi.color = 0xFF1C1C1E.toInt()
+        c.drawPath(p, pIsi)
+        p.reset()
+        p.moveTo(x0 + 18f, yb - 64f); p.lineTo(x0 + 36f, yb - 72f); p.lineTo(x0 + 36f, yb - 8f); p.lineTo(x0 + 18f, yb); p.close()
+        pIsi.color = 0xFF2C2C2E.toInt()
+        c.drawPath(p, pIsi)
+        p.reset()
+        p.moveTo(x0 - 30f, yb - 64f); p.lineTo(x0 - 12f, yb - 72f); p.lineTo(x0 + 36f, yb - 72f); p.lineTo(x0 + 18f, yb - 64f); p.close()
+        pIsi.color = 0xFF3A3A3C.toInt()
+        c.drawPath(p, pIsi)
+        // jalur emas (hizam) dan pintu
+        pIsi.color = emas
+        c.drawRect(x0 - 30f, yb - 50f, x0 + 18f, yb - 44f, pIsi)
+        p.reset()
+        p.moveTo(x0 + 18f, yb - 50f); p.lineTo(x0 + 36f, yb - 58f); p.lineTo(x0 + 36f, yb - 52f); p.lineTo(x0 + 18f, yb - 44f); p.close()
+        c.drawPath(p, pIsi)
+        c.drawRect(x0 + 2f, yb - 34f, x0 + 12f, yb - 12f, pIsi)
+
+        // --- Madinah: Masjid Nabawi ---
+        val x1 = k.right - 170f
+        for ((dx, h) in listOf(-118f to 122f, -70f to 100f, 70f to 100f, 118f to 122f)) menara(c, x1 + dx, yb, h, bangunan)
+        pIsi.color = bangunan
+        c.drawRect(x1 - 140f, yb - 34f, x1 + 140f, yb, pIsi)
+        // gerbang-gerbang
+        pIsi.color = if (cerah) 0xFFF2F2F7.toInt() else 0xFF636366.toInt()
+        var gx = x1 - 126f
+        while (gx < x1 + 120f) {
+            c.drawRect(gx, yb - 20f, gx + 10f, yb, pIsi)
+            c.drawCircle(gx + 5f, yb - 20f, 5f, pIsi)
+            gx += 20f
+        }
+        // Kubah Hijau
+        pIsi.color = bangunan
+        c.drawRect(x1 - 26f, yb - 48f, x1 + 26f, yb - 34f, pIsi)
+        p.reset()
+        p.moveTo(x1 - 30f, yb - 48f)
+        p.cubicTo(x1 - 32f, yb - 84f, x1 - 8f, yb - 94f, x1, yb - 102f)
+        p.cubicTo(x1 + 8f, yb - 94f, x1 + 32f, yb - 84f, x1 + 30f, yb - 48f)
+        p.close()
+        pIsi.color = 0xFF1F8A4C.toInt()
+        c.drawPath(p, pIsi)
+        pIsi.color = emas
+        c.drawRect(x1 - 1.5f, yb - 116f, x1 + 1.5f, yb - 100f, pIsi)
+        c.drawCircle(x1, yb - 119f, 4f, pIsi)
+        c.restore()
+    }
+
+    private fun menara(c: Canvas, x: Float, yb: Float, h: Float, warna: Int) {
+        pIsi.color = warna
+        c.drawRect(x - 4f, yb - h, x + 4f, yb, pIsi)
+        c.drawRect(x - 7f, yb - h * 0.62f, x + 7f, yb - h * 0.62f + 5f, pIsi)
+        c.drawRect(x - 6f, yb - h * 0.86f, x + 6f, yb - h * 0.86f + 4f, pIsi)
+        path.reset()
+        path.moveTo(x - 4f, yb - h); path.lineTo(x, yb - h - 14f); path.lineTo(x + 4f, yb - h); path.close()
+        c.drawPath(path, pIsi)
     }
 
     private fun lukisAtas(c: Canvas) {
@@ -863,8 +1000,10 @@ class Skrin(private val act: MainActivity) : View(act) {
         // Muncul satu demi satu (melantun) bila skrin dibuka
         val p = ((kini - masukMs - no * 45L) / 460f).coerceIn(0f, 1f)
         val pop = if (p >= 1f) 1f else 0.4f + 0.6f * easeKeluar(p)
-        // Terapung perlahan, setiap ikon ikut fasa sendiri
-        val terapung = if (animIkon && !fokus) sin((kini % 600_000L) / 1000f * 1.9f + no * 0.8f) * 5f else 0f
+        // Animasi hanya bila ikon dipilih: melompat sekali dan bergoyang sedikit
+        val f = if (animIkon && fokus) ((kini - fokusMs) / LOMPAT_MS.toFloat()).coerceIn(0f, 1f) else 1f
+        val terapung = if (f < 1f) -sin(f * 3.1416f) * 22f * (1f - f * 0.5f) else 0f
+        val goyang = if (f < 1f) sin(f * 3.1416f * 4f) * 7f * (1f - f) else 0f
         val bmp = if (fokus) null else cacheUntuk(a, kotak)
         val lapisan = p < 1f && bmp == null
         c.save()
@@ -872,7 +1011,7 @@ class Skrin(private val act: MainActivity) : View(act) {
         if (lapisan) c.saveLayerAlpha(kotak.left - 60f, kotak.top - 60f, kotak.right + 60f, kotak.bottom + 80f, (255 * p).toInt())
         c.save()
         c.scale(sk * pop, sk * pop, cx, cy)
-        if (animIkon && !fokus) c.rotate(sin((kini % 600_000L) / 1000f * 1.3f + no * 1.7f) * 1.5f, cx, cy)
+        if (goyang != 0f) c.rotate(goyang, cx, cy)
         if (bmp != null) {
             kCache.set(kotak.left - M_IKON, kotak.top - M_IKON, kotak.right + M_IKON, kotak.bottom + M_IKON)
             pCache.alpha = (255 * p).toInt()
@@ -929,7 +1068,7 @@ class Skrin(private val act: MainActivity) : View(act) {
             pTeks.typeface = tfSedang
             pTeks.textSize = 30f
             pTeks.color = warnaTeks(0.8f)
-            c.drawText("Memuat aplikasi…", LEBAR / 2, 470f, pTeks)
+            c.drawText(B.t("Memuat aplikasi…", "Loading apps…"), LEBAR / 2, 470f, pTeks)
             return
         }
         if (apps.isEmpty()) return
@@ -971,7 +1110,7 @@ class Skrin(private val act: MainActivity) : View(act) {
             pTeks.typeface = tfSedang
             pTeks.textSize = 26f
             pTeks.color = warnaTeks(0.8f)
-            c.drawText("Tekan lama OK pada app untuk tambah ke Dok", LEBAR / 2, DOK_TENGAH + 9f, pTeks)
+            c.drawText(B.t("Tekan lama OK pada app untuk tambah ke Dok", "Long-press OK on an app to add it to the Dock"), LEBAR / 2, DOK_TENGAH + 9f, pTeks)
         }
     }
 
@@ -1000,7 +1139,7 @@ class Skrin(private val act: MainActivity) : View(act) {
             0 -> {
                 lukisButang(c, fAtas, skala["a$fAtas"] ?: 1f)
                 rectAtas(fAtas, k2)
-                tip(c, if (fAtas == 0) "Wallpaper" else "Tetapan", k2.centerX(), k2.bottom + 52f)
+                tip(c, if (fAtas == 0) "Wallpaper" else B.t("Tetapan", "Settings"), k2.centerX(), k2.bottom + 52f)
             }
             1 -> {
                 val a = apps.getOrNull(fGrid) ?: return
@@ -1057,9 +1196,10 @@ class Skrin(private val act: MainActivity) : View(act) {
 
         pTeks.textSize = 30f
         for (i in m.indices) {
-            pTeks.typeface = if (i == menuIdx) tfSedang else tfBiasa
+            pTeks.typeface = m[i].tf ?: if (i == menuIdx) tfSedang else tfBiasa
             pTeks.color = warnaTeks(if (i == menuIdx) 1f else 0.85f)
-            c.drawText(m[i].teks, menuK.left + 40f, itemY(i) + 44f, pTeks)
+            val teks = TextUtils.ellipsize(m[i].teks, pTeks, menuK.width() - 70f, TextUtils.TruncateAt.END)
+            c.drawText(teks.toString(), menuK.left + 40f, itemY(i) + 44f, pTeks)
         }
         c.restore()
         c.restore()

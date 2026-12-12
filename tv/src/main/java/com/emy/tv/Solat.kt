@@ -39,7 +39,9 @@ object Solat {
 
     fun kalendar(): Calendar = Calendar.getInstance(ZON)
 
-    val NAMA = listOf("Subuh", "Syuruk", "Zohor", "Asar", "Maghrib", "Isyak")
+    private val NAMA_MS = listOf("Subuh", "Syuruk", "Zohor", "Asar", "Maghrib", "Isyak")
+    private val NAMA_EN = listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")
+    fun nama(i: Int) = if (B.en) NAMA_EN[i] else NAMA_MS[i]
 
     // Minit ihtiyati (berjaga-jaga) yang ditambah selepas kiraan astronomi
     private val IHTIYATI = doubleArrayOf(2.0, -2.0, 2.0, 2.0, 2.0, 2.0)

@@ -19,6 +19,10 @@ import android.graphics.drawable.Drawable
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
+import android.Manifest
+import android.content.ContentUris
+import android.os.Build
+import android.provider.MediaStore
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -64,9 +68,10 @@ class MainActivity : Activity() {
 
     private val pudar = object : Runnable {
         override fun run() {
-            val p = pemain ?: return
+            val p = pemain
+            if (p == null) { if (skrin.rehatAktif()) utama.postDelayed(this, 120); return }
             kuatMuzik = (kuatMuzik + 0.04f).coerceAtMost(0.55f)
-            runCatching { p.setVolume(kuatMuzik, kuatMuzik) }
+            if (sedia) runCatching { p.setVolume(kuatMuzik, kuatMuzik) }
             if (kuatMuzik < 0.55f) utama.postDelayed(this, 120)
         }
     }
@@ -81,9 +86,10 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Huruf.muat(this)
-        Huruf.pixel = pref.getBoolean("pixel", true)
+        Huruf.tetapkan(pref.getInt("font", if (pref.getBoolean("pixel", true)) 1 else 0))
+        B.en = pref.getBoolean("en", false)
         skrin = Skrin(this)
-        skrin.setFont(Huruf.pixel)
+        skrin.setFont()
         skrin.animIkon = pref.getBoolean("anim", true)
         val akar = FrameLayout(this)
         akar.setBackgroundColor(Color.BLACK)
@@ -215,11 +221,11 @@ class MainActivity : Activity() {
         val d = senaraiDok()
         if (a.pakej in d) {
             d.remove(a.pakej)
-            toast("${a.label} dibuang dari Dok")
+            toast(B.t("${a.label} dibuang dari Dok", "${a.label} removed from Dock"))
         } else {
-            if (d.size >= 8) { toast("Dok penuh (maksimum 8)"); return }
+            if (d.size >= 8) { toast(B.t("Dok penuh (maksimum 8)", "Dock is full (max 8)")); return }
             d.add(a.pakej)
-            toast("${a.label} ditambah ke Dok")
+            toast(B.t("${a.label} ditambah ke Dok", "${a.label} added to Dock"))
         }
         simpanDok(d)
     }
@@ -237,27 +243,27 @@ class MainActivity : Activity() {
     fun buka(a: App) {
         val pm = packageManager
         val niat = pm.getLeanbackLaunchIntentForPackage(a.pakej) ?: pm.getLaunchIntentForPackage(a.pakej)
-        if (niat == null) { toast("Tak dapat buka ${a.label}"); return }
+        if (niat == null) { toast(B.t("Tak dapat buka ${a.label}", "Can't open ${a.label}")); return }
         runCatching { startActivity(niat.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { toast("Tak dapat buka ${a.label}") }
+            .onFailure { toast(B.t("Tak dapat buka ${a.label}", "Can't open ${a.label}")) }
     }
 
     fun info(a: App) {
         runCatching {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", a.pakej, null)))
-        }.onFailure { toast("Tetapan app tak tersedia") }
+        }.onFailure { toast(B.t("Tetapan app tak tersedia", "App settings unavailable")) }
     }
 
     fun nyahpasang(a: App) {
         runCatching {
             startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${a.pakej}")))
-        }.onFailure { toast("Tak dapat nyahpasang") }
+        }.onFailure { toast(B.t("Tak dapat nyahpasang", "Can't uninstall")) }
     }
 
     fun tetapan(aksi: String) {
         runCatching { startActivity(Intent(aksi)) }
             .onFailure {
-                if (aksi == Settings.ACTION_HOME_SETTINGS) toast("TV ini tak benarkan tukar launcher dari Tetapan. Lihat README.")
+                if (aksi == Settings.ACTION_HOME_SETTINGS) toast(B.t("TV ini tak benarkan tukar launcher dari Tetapan. Lihat README.", "This TV doesn't allow changing the launcher from Settings. See README."))
                 else runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
             }
     }
@@ -276,9 +282,8 @@ class MainActivity : Activity() {
 
     fun mulaRehat() {
         utama.removeCallbacks(masaRehat)
-        val muzik = muzikHidup()
-        skrin.setRehat(true, muzik)
-        if (muzik) mainMuzik()
+        skrin.setRehat(true, modMuzik() != 0)
+        mainMuzik()
     }
 
     fun hentiRehat() {
@@ -290,13 +295,8 @@ class MainActivity : Activity() {
     fun tukarMinitRehat(m: Int) {
         pref.edit().putInt("rehat", m).apply()
         aktiviti()
-        toast(if (m <= 0) "Screensaver dimatikan" else "Screensaver selepas $m minit")
-    }
-
-    fun togolMuzik() {
-        val baru = !muzikHidup()
-        pref.edit().putBoolean("muzik", baru).apply()
-        toast(if (baru) "Muzik screensaver dihidupkan" else "Muzik screensaver dimatikan")
+        toast(if (m <= 0) B.t("Screensaver dimatikan", "Screensaver off")
+        else B.t("Screensaver selepas $m minit", "Screensaver after $m min"))
     }
 
     fun togolAnim() {
@@ -306,34 +306,164 @@ class MainActivity : Activity() {
         skrin.invalidate()
     }
 
-    fun togolFont() {
-        val baru = !Huruf.pixel
-        pref.edit().putBoolean("pixel", baru).apply()
-        skrin.setFont(baru)
+    fun tukarFont(i: Int) {
+        pref.edit().putInt("font", i).apply()
+        Huruf.tetapkan(i)
+        skrin.setFont()
     }
+
+    fun tukarBahasa(en: Boolean) {
+        pref.edit().putBoolean("en", en).apply()
+        B.en = en
+        skrin.setFont()
+        skrin.kemasJam()
+    }
+
+    // ----- Muzik: 0 = mati, 1 = chiptune terbina, 2 = lagu pengguna (folder Music / pendrive) -----
+
+    private class Lagu(val uri: Uri, val nama: String)
+
+    private var senaraiLagu: List<Lagu> = emptyList()
+    private var noLagu = 0
+    private var gagalLagu = 0
+    private var laguKini: String? = null
+    private var sedia = false
+
+    fun modMuzik(): Int = pref.getInt("modMuzik", if (pref.getBoolean("muzik", true)) 1 else 0)
+
+    fun laguSemasa(): String? = laguKini
+
+    fun tukarModMuzik(m: Int) {
+        pref.edit().putInt("modMuzik", m).apply()
+        when (m) {
+            0 -> toast(B.t("Muzik screensaver dimatikan", "Screensaver music off"))
+            1 -> toast("Chiptune Emy")
+            else -> if (adaIzinLagu()) laporLagu() else requestPermissions(arrayOf(izinLagu()), 7)
+        }
+    }
+
+    override fun onRequestPermissionsResult(kod: Int, izin: Array<out String>, hasil: IntArray) {
+        super.onRequestPermissionsResult(kod, izin, hasil)
+        if (kod != 7) return
+        if (hasil.firstOrNull() == PackageManager.PERMISSION_GRANTED) laporLagu()
+        else toast(B.t("Tanpa kebenaran, Chiptune Emy akan dimainkan", "Without permission, Chiptune Emy will play"))
+    }
+
+    private fun izinLagu() =
+        if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    private fun adaIzinLagu() = checkSelfPermission(izinLagu()) == PackageManager.PERMISSION_GRANTED
+
+    private fun laporLagu() {
+        thread {
+            val n = runCatching { cariLagu().size }.getOrDefault(0)
+            runOnUiThread {
+                toast(if (n == 0) B.t("Tiada lagu dijumpai dalam folder Music atau pendrive. Chiptune Emy akan dimainkan.",
+                    "No songs found in the Music folder or USB drive. Chiptune Emy will play.")
+                else B.t("$n lagu dijumpai. Akan dimainkan secara rawak.", "$n songs found. They will play in shuffle."))
+            }
+        }
+    }
+
+    // Cari semua lagu dalam storan TV dan pendrive (USB) melalui MediaStore
+    private fun cariLagu(): List<Lagu> {
+        val hasil = ArrayList<Lagu>()
+        val jilid: Collection<String> =
+            if (Build.VERSION.SDK_INT >= 29) MediaStore.getExternalVolumeNames(this) else listOf("external")
+        val kolum = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST)
+        for (v in jilid) {
+            val asas = if (Build.VERSION.SDK_INT >= 29) MediaStore.Audio.Media.getContentUri(v)
+            else MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+            runCatching {
+                contentResolver.query(asas, kolum, "${MediaStore.Audio.Media.IS_MUSIC} != 0", null, null)?.use { k ->
+                    while (k.moveToNext()) {
+                        val id = k.getLong(0)
+                        val tajuk = k.getString(1) ?: continue
+                        val artis = k.getString(2)?.takeIf { it.isNotBlank() && it != "<unknown>" }
+                        hasil.add(Lagu(ContentUris.withAppendedId(asas, id), if (artis != null) "$tajuk — $artis" else tajuk))
+                    }
+                }
+            }
+        }
+        return hasil
+    }
+
+    private fun audio() = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+        .build()
 
     private fun mainMuzik() {
         if (pemain != null) return
-        pemain = runCatching {
-            MediaPlayer.create(this, R.raw.emy_muzik,
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build(), 0)
-        }.getOrNull()?.apply {
-            isLooping = true
-            setVolume(0f, 0f)
-            start()
-        }
+        val mod = modMuzik()
+        if (mod == 0) return
         kuatMuzik = 0f
+        if (mod == 2 && adaIzinLagu()) {
+            thread {
+                val s = runCatching { cariLagu() }.getOrDefault(emptyList()).shuffled()
+                runOnUiThread {
+                    if (!skrin.rehatAktif() || pemain != null) return@runOnUiThread
+                    senaraiLagu = s
+                    noLagu = 0
+                    gagalLagu = 0
+                    if (s.isNotEmpty()) mainLagu() else mainChiptune()
+                }
+            }
+        } else mainChiptune()
         utama.removeCallbacks(pudar)
         utama.post(pudar)
     }
 
+    private fun mainChiptune() {
+        sedia = false
+        pemain = runCatching { MediaPlayer.create(this, R.raw.emy_muzik, audio(), 0) }.getOrNull()?.apply {
+            isLooping = true
+            setVolume(kuatMuzik, kuatMuzik)
+            start()
+        }
+        sedia = pemain != null
+        laguKini = if (pemain != null) "Chiptune Emy" else null
+    }
+
+    private fun mainLagu() {
+        val l = senaraiLagu[noLagu % senaraiLagu.size]
+        sedia = false
+        laguKini = l.nama
+        val mp = MediaPlayer()
+        pemain = mp
+        runCatching {
+            mp.setAudioAttributes(audio())
+            mp.setDataSource(this, l.uri)
+            mp.setOnPreparedListener {
+                if (pemain !== it) return@setOnPreparedListener
+                sedia = true
+                gagalLagu = 0
+                it.setVolume(kuatMuzik, kuatMuzik)
+                it.start()
+            }
+            mp.setOnCompletionListener { if (pemain === it) laguSeterusnya() }
+            mp.setOnErrorListener { p, _, _ -> if (pemain === p) { gagalLagu++; laguSeterusnya() }; true }
+            mp.prepareAsync()
+        }.onFailure { gagalLagu++; utama.post { if (pemain === mp) laguSeterusnya() } }
+    }
+
+    private fun laguSeterusnya() {
+        pemain?.let { runCatching { it.release() } }
+        pemain = null
+        sedia = false
+        if (!skrin.rehatAktif()) return
+        // Jika semua lagu gagal dimainkan, guna chiptune
+        if (gagalLagu >= senaraiLagu.size) { mainChiptune(); return }
+        noLagu = (noLagu + 1) % senaraiLagu.size
+        mainLagu()
+    }
+
     private fun hentiMuzik() {
         utama.removeCallbacks(pudar)
-        pemain?.let { runCatching { it.stop() }; it.release() }
+        pemain?.let { runCatching { it.stop() }; runCatching { it.release() } }
         pemain = null
+        sedia = false
+        laguKini = null
     }
 
     // ================= Waktu solat =================
@@ -343,7 +473,7 @@ class MainActivity : Activity() {
     fun tukarLokasiSolat(i: Int) {
         pref.edit().putInt("solat", i).apply()
         skrin.kemasSolat()
-        toast("Waktu solat: ${Solat.LOKASI[i].nama}")
+        toast(B.t("Waktu solat: ", "Prayer times: ") + Solat.LOKASI[i].nama)
     }
 
     // ================= Wallpaper =================

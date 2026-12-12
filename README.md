@@ -16,11 +16,17 @@ Launcher TV gaya iOS / tvOS dengan kesan kaca cecair (liquid glass) lutsinar:
 - Dok berkaca di bawah untuk app kegemaran
 - Kanta fokus "cecair" yang meluncur dan meregang ikut D-pad, membesarkan latar di bawahnya
 - Widget waktu solat (kiraan JAKIM, tanpa internet). Tukar lokasi di Tetapan → Lokasi waktu solat
-- Font pixel (Pixelify Sans, lesen SIL OFL). Tukar ke font biasa di Tetapan → Font
-- Ikon beranimasi: muncul melantun satu demi satu dan terapung perlahan (boleh dimatikan di Tetapan)
+- 10 pilihan font (Pixel, Arked retro, Terminal, Silkscreen, Moden, Bulat, Comel, Klasik,
+  Tulisan tangan, atau font sistem). Semua font lesen SIL OFL, lihat `tv/src/main/assets/fonts/*-OFL.txt`
+- Pilihan bahasa: Bahasa Melayu atau English (Tetapan → Bahasa)
+- Ikon beranimasi bila dipilih: melompat sekali dan bergoyang sedikit (boleh dimatikan di Tetapan)
+- Kad waktu solat dengan siluet Kaabah dan Masjid Nabawi
 - Screensaver dengan jam besar, kata-kata (Al-Quran, hadis, peribahasa) dan piksel terapung.
+  Bila kata-kata bertukar, huruf-hurufnya gugur dan bertaburan ditiup angin bersama daun-daun.
   Mula selepas 3 minit tanpa sentuhan remote (boleh ubah di Tetapan)
-- Muzik chiptune tenang semasa screensaver (gubahan asal, dijana oleh `tools/cipta_muzik.py`)
+- Muzik screensaver: Chiptune Emy (gubahan asal, dijana oleh `tools/cipta_muzik.py`), atau
+  **lagu sendiri**: salin MP3 ke folder Music di TV atau ke pendrive, kemudian pilih
+  Tetapan → Muzik → Lagu saya. Lagu dimainkan secara rawak.
 - 7 wallpaper: Putih (asal), Aurora, Senja, Lautan, Malam, Hutan, Pagi
 - Menu berkaca: tekan lama **OK** pada app → Buka / Tambah ke Dok / Maklumat app / Nyahpasang
 - Butang **Back** atau **Home** kembali ke halaman pertama
