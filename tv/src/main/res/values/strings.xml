@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="penjaga_nama">Emy TV: butang Home</string>
+    <string name="penjaga_keterangan">Bila skrin utama asal TV muncul (contohnya selepas butang Home ditekan), Emy TV akan dibuka. Servis ini hanya melihat nama app yang dibuka, bukan kandungan skrin. / When the TV\'s original home screen appears (e.g. after pressing Home), Emy TV opens instead. This service only sees which app opened, not screen content.</string>
+</resources>

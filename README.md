@@ -15,12 +15,11 @@ Launcher TV gaya iOS / tvOS dengan kesan kaca cecair (liquid glass) lutsinar:
 - Grid app 7 × 2 dengan ikon squircle gaya iOS, berhalaman (kiri/kanan), titik halaman berkaca
 - Dok berkaca di bawah untuk app kegemaran
 - Kanta fokus "cecair" yang meluncur dan meregang ikut D-pad, membesarkan latar di bawahnya
-- Widget waktu solat (kiraan JAKIM, tanpa internet). Tukar lokasi di Tetapan → Lokasi waktu solat
+- Jam dan waktu solat minimalis (kiraan JAKIM, tanpa internet). Tukar lokasi di Tetapan → Lokasi waktu solat
 - 10 pilihan font (Pixel, Arked retro, Terminal, Silkscreen, Moden, Bulat, Comel, Klasik,
   Tulisan tangan, atau font sistem). Semua font lesen SIL OFL, lihat `tv/src/main/assets/fonts/*-OFL.txt`
 - Pilihan bahasa: Bahasa Melayu atau English (Tetapan → Bahasa)
 - Ikon beranimasi bila dipilih: melompat sekali dan bergoyang sedikit (boleh dimatikan di Tetapan)
-- Kad waktu solat dengan siluet Kaabah dan Masjid Nabawi
 - Screensaver minimalis: jam di kiri, kata-kata (Al-Quran, hadis, peribahasa) dan tayangan gambar
   tenang yang bergerak perlahan. Gambar: 6 pemandangan yang dilukis oleh app (gunung berkabus, senja
   di tasik, laut, bukit pasir, hutan pain, bukit hijau), atau **gambar sendiri** dari folder Pictures
@@ -43,8 +42,15 @@ Launcher TV gaya iOS / tvOS dengan kesan kaca cecair (liquid glass) lutsinar:
 
 ### Jadikan launcher utama di Mi TV (Google TV)
 
-Google TV tak bagi tukar launcher dari Tetapan. Emy TV tetap muncul dalam senarai app dan boleh dibuka bila-bila masa.
-Supaya butang Home terus ke Emy TV, pilih satu:
+Google TV tak bagi tukar launcher dari Tetapan. Emy TV ada "penjaga" butang Home terbina:
+
+1. Buka Emy TV → ⚙️ → **Butang Home → Emy TV**. Tetapan Kebolehcapaian (Accessibility) TV akan terbuka.
+2. Pilih **Emy TV: butang Home**, kemudian hidupkan dan tekan **OK / Allow**.
+3. Sekarang bila butang Home ditekan, Emy TV akan dibuka (skrin utama asal mungkin terpapar sekejap).
+
+Servis ini hanya melihat nama app yang dibuka, bukan kandungan skrin. Kalau TV tak benarkan
+servis ini dihidupkan, guna salah satu cara di bawah:
+
 
 **Cara A — app pemeta butang (tak perlu komputer):** pasang *Button Mapper* / *Home Button Launcher*
 dari Play Store, set butang Home buka **Emy TV**.

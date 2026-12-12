@@ -355,6 +355,18 @@ class MainActivity : Activity() {
         }
     }
 
+    // Buka Tetapan Kebolehcapaian supaya pengguna boleh hidupkan PenjagaHome
+    fun aturHome() {
+        if (PenjagaHome.hidup(this)) {
+            toast(B.t("Sudah hidup. Untuk matikan: Tetapan TV → Kebolehcapaian → Emy TV: butang Home",
+                "Already on. To turn off: TV Settings → Accessibility → Emy TV: Home button"))
+        } else {
+            toast(B.t("Pilih \"Emy TV: butang Home\", kemudian hidupkan", "Choose \"Emy TV: Home button\", then turn it on"))
+        }
+        runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            .onFailure { tetapan(Settings.ACTION_SETTINGS) }
+    }
+
     fun versi(): String = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
 
     fun modMuzik(): Int = pref.getInt("modMuzik", if (pref.getBoolean("muzik", true)) 1 else 0)

@@ -76,8 +76,6 @@ class Skrin(private val act: MainActivity) : View(act) {
         const val ATAS_R = 46f
         const val M_IKON = 52f
         const val LOMPAT_MS = 900L
-        const val SOLAT_KIRI = 700f
-        const val SOLAT_KANAN = 1440f
     }
 
     // ===== Data =====
@@ -507,7 +505,8 @@ class Skrin(private val act: MainActivity) : View(act) {
             Pilihan(B.t("Muzik: ", "Music: ") + muzik) { menuMuzik() },
             Pilihan(B.t("Gambar: ", "Pictures: ") + if (act.gambarSaya()) B.t("Gambar saya", "My pictures") else B.t("Pemandangan Emy", "Emy scenery")) { menuGambar() },
             Pilihan(B.t("Animasi ikon: ", "Icon animation: ") + if (animIkon) B.t("Hidup", "On") else B.t("Mati", "Off")) { act.togolAnim() },
-            Pilihan(B.t("Pilih launcher utama", "Choose home app")) { act.tetapan(android.provider.Settings.ACTION_HOME_SETTINGS) },
+            Pilihan(B.t("Butang Home → Emy TV: ", "Home button → Emy TV: ") +
+                if (PenjagaHome.hidup(act)) B.t("Hidup", "On") else B.t("Mati", "Off")) { act.aturHome() },
             Pilihan(B.t("Muat semula senarai app", "Reload app list")) { act.muatApps() },
         ))
     }
@@ -816,89 +815,41 @@ class Skrin(private val act: MainActivity) : View(act) {
         }
     }
 
+    // Jam & waktu solat minimalis: tulisan sahaja, tiada kad atau gambar
     private fun lukisWidget(c: Canvas) {
-        k.set(96f, 52f, 660f, 248f)
-        Bentuk.kapsul(path, k, 48f)
-        kaca.lukis(c, path, k, 1.05f, 0.08f, 1f, 1f)
-
         pTeks.textAlign = Paint.Align.LEFT
         pTeks.setShadowLayer(0f, 0f, 0f, 0)
-        pTeks.typeface = tfSedang
-        pTeks.textSize = 26f
-        pTeks.color = warnaTeks(0.72f)
-        c.drawText(teksSalam, 140f, 100f, pTeks)
-
         pTeks.typeface = tfNipis
-        pTeks.textSize = 84f
+        muat(teksMasa, 92f, 560f)
         pTeks.color = warnaTeks(1f)
-        c.drawText(teksMasa, 134f, 188f, pTeks)
+        c.drawText(teksMasa, GRID_X + 4f, 142f, pTeks)
 
         pTeks.typeface = tfBiasa
-        pTeks.textSize = 28f
-        pTeks.color = warnaTeks(0.85f)
-        c.drawText(teksTarikh, 140f, 228f, pTeks)
-
-        // Matahari / bulan
-        val cx = 590f
-        val cy = 110f
-        if (siang) {
-            pIsi.color = alfa(0xFFFFD60A.toInt(), 0.25f)
-            c.drawCircle(cx, cy, 30f, pIsi)
-            pIsi.color = 0xFFFFD60A.toInt()
-            c.drawCircle(cx, cy, 19f, pIsi)
-        } else {
-            path2.reset()
-            path2.addCircle(cx, cy, 20f, Path.Direction.CW)
-            val potong = Path().apply { addCircle(cx + 11f, cy - 8f, 17f, Path.Direction.CW) }
-            path2.op(potong, Path.Op.DIFFERENCE)
-            pIsi.color = if (cerah) 0xFF8E8E93.toInt() else 0xFFF2F2F7.toInt()
-            c.drawPath(path2, pIsi)
-        }
+        muat(teksTarikh, 26f, 700f)
+        pTeks.color = warnaTeks(0.6f)
+        c.drawText(teksTarikh, GRID_X + 8f, 184f, pTeks)
     }
 
     private fun lukisSolat(c: Canvas) {
-        k.set(SOLAT_KIRI, 52f, SOLAT_KANAN, 196f)
-        Bentuk.kapsul(path, k, 40f)
-        kaca.lukis(c, path, k, 1.05f, 0.08f, 1f, 1f)
-        c.save()
-        c.clipPath(path)
-        lukisMekahMadinah(c, k)
-        c.restore()
-
-        pTeks.setShadowLayer(0f, 0f, 0f, 0)
-        pTeks.typeface = tfSedang
+        // Satu baris: waktu seterusnya lebih jelas, yang lain samar
+        var x = GRID_X + 8f
+        val y = 228f
         pTeks.textAlign = Paint.Align.LEFT
-        pTeks.color = warnaTeks(0.72f)
-        muat(B.t("Waktu Solat", "Prayer Times") + " · $namaLokasi", 21f, 330f)
-        c.drawText(B.t("Waktu Solat", "Prayer Times") + " · $namaLokasi", SOLAT_KIRI + 34f, 88f, pTeks)
-        pTeks.textAlign = Paint.Align.RIGHT
-        pTeks.color = warnaTeks(0.9f)
-        muat(teksBaki, 21f, 300f)
-        c.drawText(teksBaki, SOLAT_KANAN - 34f, 88f, pTeks)
-
-        val kiri = SOLAT_KIRI + 16f
-        val lebar = (SOLAT_KANAN - 16f - kiri) / 6
-        pTeks.textAlign = Paint.Align.CENTER
         for (i in 0 until 6) {
-            val cx = kiri + lebar * (i + 0.5f)
             val seterus = i == solatSeterus
-            if (seterus) {
-                k2.set(cx - lebar / 2 + 5f, 106f, cx + lebar / 2 - 5f, 186f)
-                Bentuk.kapsul(path2, k2, 24f)
-                pIsi.color = if (cerah) alfa(0xFF34C759.toInt(), 0.18f) else alfa(0xFF30D158.toInt(), 0.3f)
-                c.drawPath(path2, pIsi)
-                kaca.rim(c, path2, k2, 0.8f)
-            }
             pTeks.typeface = if (seterus) tfSedang else tfBiasa
-            pTeks.color = warnaTeks(if (seterus) 0.95f else 0.72f)
-            muat(Solat.nama(i), 19f, lebar - 12f)
-            c.drawText(Solat.nama(i), cx, 133f, pTeks)
-            pTeks.typeface = if (seterus) tfSedang else tfNipis
-            pTeks.color = warnaTeks(1f)
-            muat(Solat.format(waktuSolat[i]), 30f, lebar - 14f)
-            c.drawText(Solat.format(waktuSolat[i]), cx, 173f, pTeks)
+            muat(Solat.nama(i), 21f, 160f)
+            pTeks.color = warnaTeks(if (seterus) 0.95f else 0.45f)
+            c.drawText(Solat.nama(i), x, y, pTeks)
+            x += pTeks.measureText(Solat.nama(i)) + 9f
+            val w = Solat.format(waktuSolat[i])
+            c.drawText(w, x, y, pTeks)
+            x += pTeks.measureText(w) + 30f
         }
-        pTeks.textAlign = Paint.Align.LEFT
+        pTeks.typeface = tfBiasa
+        pTeks.color = warnaTeks(0.45f)
+        muat(teksBaki, 21f, 360f)
+        c.drawText("·  $teksBaki", x - 8f, y, pTeks)
     }
 
     // Set saiz teks, dikecilkan jika teks lebih lebar daripada ruang (font lebar macam Arked)
@@ -906,82 +857,6 @@ class Skrin(private val act: MainActivity) : View(act) {
         pTeks.textSize = saiz
         val w = pTeks.measureText(teks)
         if (w > ruang) pTeks.textSize = saiz * ruang / w
-    }
-
-    // Siluet Kaabah & Masjidil Haram (kiri) serta Masjid Nabawi (kanan), samar di belakang teks
-    private fun lukisMekahMadinah(c: Canvas, k: RectF) {
-        val yb = k.bottom
-        val bangunan = if (cerah) 0xFF8E8E93.toInt() else 0xFFE5E5EA.toInt()
-        val emas = 0xFFD4AF37.toInt()
-        c.saveLayerAlpha(k.left, k.top, k.right, k.bottom, if (cerah) 70 else 60)
-        pIsi.style = Paint.Style.FILL
-
-        // --- Mekah ---
-        val x0 = k.left + 150f
-        // menara-menara Masjidil Haram
-        for ((dx, h) in listOf(-104f to 104f, -74f to 88f, 92f to 88f, 122f to 104f)) menara(c, x0 + dx, yb, h, bangunan)
-        // serambi
-        pIsi.color = bangunan
-        c.drawRect(x0 - 130f, yb - 24f, x0 + 150f, yb, pIsi)
-        // Kaabah (kubus 3D)
-        val p = path2
-        p.reset()
-        p.moveTo(x0 - 30f, yb - 64f); p.lineTo(x0 + 18f, yb - 64f); p.lineTo(x0 + 18f, yb); p.lineTo(x0 - 30f, yb); p.close()
-        pIsi.color = 0xFF1C1C1E.toInt()
-        c.drawPath(p, pIsi)
-        p.reset()
-        p.moveTo(x0 + 18f, yb - 64f); p.lineTo(x0 + 36f, yb - 72f); p.lineTo(x0 + 36f, yb - 8f); p.lineTo(x0 + 18f, yb); p.close()
-        pIsi.color = 0xFF2C2C2E.toInt()
-        c.drawPath(p, pIsi)
-        p.reset()
-        p.moveTo(x0 - 30f, yb - 64f); p.lineTo(x0 - 12f, yb - 72f); p.lineTo(x0 + 36f, yb - 72f); p.lineTo(x0 + 18f, yb - 64f); p.close()
-        pIsi.color = 0xFF3A3A3C.toInt()
-        c.drawPath(p, pIsi)
-        // jalur emas (hizam) dan pintu
-        pIsi.color = emas
-        c.drawRect(x0 - 30f, yb - 50f, x0 + 18f, yb - 44f, pIsi)
-        p.reset()
-        p.moveTo(x0 + 18f, yb - 50f); p.lineTo(x0 + 36f, yb - 58f); p.lineTo(x0 + 36f, yb - 52f); p.lineTo(x0 + 18f, yb - 44f); p.close()
-        c.drawPath(p, pIsi)
-        c.drawRect(x0 + 2f, yb - 34f, x0 + 12f, yb - 12f, pIsi)
-
-        // --- Madinah: Masjid Nabawi ---
-        val x1 = k.right - 170f
-        for ((dx, h) in listOf(-118f to 122f, -70f to 100f, 70f to 100f, 118f to 122f)) menara(c, x1 + dx, yb, h, bangunan)
-        pIsi.color = bangunan
-        c.drawRect(x1 - 140f, yb - 34f, x1 + 140f, yb, pIsi)
-        // gerbang-gerbang
-        pIsi.color = if (cerah) 0xFFF2F2F7.toInt() else 0xFF636366.toInt()
-        var gx = x1 - 126f
-        while (gx < x1 + 120f) {
-            c.drawRect(gx, yb - 20f, gx + 10f, yb, pIsi)
-            c.drawCircle(gx + 5f, yb - 20f, 5f, pIsi)
-            gx += 20f
-        }
-        // Kubah Hijau
-        pIsi.color = bangunan
-        c.drawRect(x1 - 26f, yb - 48f, x1 + 26f, yb - 34f, pIsi)
-        p.reset()
-        p.moveTo(x1 - 30f, yb - 48f)
-        p.cubicTo(x1 - 32f, yb - 84f, x1 - 8f, yb - 94f, x1, yb - 102f)
-        p.cubicTo(x1 + 8f, yb - 94f, x1 + 32f, yb - 84f, x1 + 30f, yb - 48f)
-        p.close()
-        pIsi.color = 0xFF1F8A4C.toInt()
-        c.drawPath(p, pIsi)
-        pIsi.color = emas
-        c.drawRect(x1 - 1.5f, yb - 116f, x1 + 1.5f, yb - 100f, pIsi)
-        c.drawCircle(x1, yb - 119f, 4f, pIsi)
-        c.restore()
-    }
-
-    private fun menara(c: Canvas, x: Float, yb: Float, h: Float, warna: Int) {
-        pIsi.color = warna
-        c.drawRect(x - 4f, yb - h, x + 4f, yb, pIsi)
-        c.drawRect(x - 7f, yb - h * 0.62f, x + 7f, yb - h * 0.62f + 5f, pIsi)
-        c.drawRect(x - 6f, yb - h * 0.86f, x + 6f, yb - h * 0.86f + 4f, pIsi)
-        path.reset()
-        path.moveTo(x - 4f, yb - h); path.lineTo(x, yb - h - 14f); path.lineTo(x + 4f, yb - h); path.close()
-        c.drawPath(path, pIsi)
     }
 
     private fun lukisAtas(c: Canvas) {
