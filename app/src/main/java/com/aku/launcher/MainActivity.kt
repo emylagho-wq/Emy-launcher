@@ -3,20 +3,12 @@ package com.aku.launcher
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.view.Gravity
-import android.view.View
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextClock
-import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
@@ -32,13 +24,11 @@ import kotlin.concurrent.thread
 class MainActivity : Activity() {
 
     private val simpanan by lazy { getSharedPreferences("butang", MODE_PRIVATE) }
-    private val hitam = Color.parseColor("#111827")
-    private val kelabu = Color.parseColor("#6B7280")
-    private val cerah = Color.parseColor("#F3F4F6")
-    private val aksen = Color.parseColor("#0F766E")
     private val zonMasa = TimeZone.getTimeZone("Asia/Kuala_Lumpur")
+    private lateinit var papan: Kereta
 
     // Nama butang dan pakej asal. Kosong = pilih sendiri.
+    // Urutan sama dengan dok: Waze, Maps, Muzik, Radio, Bluetooth. (Semua App ialah butang ke-6.)
     private val butang = listOf(
         "Waze" to "com.waze",
         "Maps" to "com.google.android.apps.maps",
@@ -48,9 +38,6 @@ class MainActivity : Activity() {
     )
 
     private val kunciSolat = listOf("fajr", "syuruk", "dhuhr", "asr", "maghrib", "isha")
-    private val namaSolat = listOf("Subuh", "Syuruk", "Zohor", "Asar", "Maghrib", "Isyak")
-    private lateinit var kotakSolat: List<TextView>
-    private lateinit var labelZon: TextView
     private var sedangMuat = false
 
     private val pemasa = Handler(Looper.getMainLooper())
@@ -63,53 +50,19 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.WHITE
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        window.statusBarColor = Color.parseColor("#0B1020")
+        window.decorView.systemUiVisibility = 0
 
-        val skrin = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.WHITE)
-            setPadding(dp(16), dp(8), dp(16), dp(16))
-        }
-        skrin.addView(jam("HH:mm", 52f, hitam))
-        skrin.addView(jam("EEEE, d MMMM", 18f, kelabu))
-        skrin.addView(Kereta(this), LinearLayout.LayoutParams(-1, 0, 1.3f))
-
-        val barisSolat = LinearLayout(this)
-        barisSolat.setOnClickListener { pilihZon() }
-        kotakSolat = namaSolat.map {
-            val t = TextView(this)
-            t.textSize = 20f
-            t.gravity = Gravity.CENTER
-            t.setPadding(0, dp(8), 0, dp(8))
-            barisSolat.addView(t, jarak(0, -2, 1f))
-            t
-        }
-        skrin.addView(barisSolat)
-
-        labelZon = TextView(this).apply {
-            textSize = 14f
-            gravity = Gravity.CENTER
-            setTextColor(kelabu)
-            setPadding(0, dp(4), 0, dp(8))
-            setOnClickListener { pilihZon() }
-        }
-        skrin.addView(labelZon)
-
-        val semua = butang.map { (nama, asal) ->
-            kotak(nama, { bukaButang(nama, asal) }, { pilihApp { simpan(nama, it) } })
-        } + kotak("Semua App", { pilihApp { buka(it) } }, { startActivity(Intent(Settings.ACTION_SETTINGS)) })
-
-        semua.chunked(3).forEach { kumpulan ->
-            val baris = LinearLayout(this)
-            kumpulan.forEach { b -> baris.addView(b, jarak(0, -1, 1f)) }
-            skrin.addView(baris, LinearLayout.LayoutParams(-1, 0, 1f))
-        }
-        setContentView(skrin)
+        papan = Kereta(this)
+        papan.bilaZon = { pilihZon() }
+        papan.bilaSlot = { i, lama -> ketikSlot(i, lama) }
+        muatIkon()
+        setContentView(papan)
     }
 
     override fun onResume() {
         super.onResume()
+        muatIkon()
         pemasa.post(kemaskini)
     }
 
@@ -117,6 +70,62 @@ class MainActivity : Activity() {
         pemasa.removeCallbacks(kemaskini)
         super.onPause()
     }
+
+    // ===== Dok app =====
+
+    private fun ketikSlot(i: Int, lama: Boolean) {
+        if (i == 5) {
+            if (lama) runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+            else pilihApp { buka(it) }
+            return
+        }
+        val nama = butang[i].first
+        val asal = butang[i].second
+        if (lama) pilihApp { simpan(nama, it) } else bukaButang(nama, asal)
+    }
+
+    private fun muatIkon() {
+        val senarai = arrayOfNulls<Drawable>(6)
+        for (i in butang.indices) {
+            val pakej = simpanan.getString(butang[i].first, butang[i].second) ?: butang[i].second
+            if (pakej.isNotEmpty() && packageManager.getLaunchIntentForPackage(pakej) != null) {
+                senarai[i] = runCatching { packageManager.getApplicationIcon(pakej) }.getOrNull()
+            }
+        }
+        papan.ikon = senarai
+        papan.invalidate()
+    }
+
+    private fun bukaButang(nama: String, asal: String) {
+        val pakej = simpanan.getString(nama, asal) ?: asal
+        if (!buka(pakej)) pilihApp { simpan(nama, it) }
+    }
+
+    private fun buka(pakej: String): Boolean {
+        val niat = packageManager.getLaunchIntentForPackage(pakej) ?: return false
+        startActivity(niat)
+        return true
+    }
+
+    private fun simpan(nama: String, pakej: String) {
+        simpanan.edit().putString(nama, pakej).apply()
+        Toast.makeText(this, "$nama disimpan. Tekan lagi untuk buka.", Toast.LENGTH_SHORT).show()
+        muatIkon()
+    }
+
+    private fun pilihApp(bila: (String) -> Unit) {
+        val cari = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = packageManager.queryIntentActivities(cari, 0)
+            .filter { it.activityInfo.packageName != packageName }
+            .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
+        val nama = apps.map { it.loadLabel(packageManager).toString() }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Pilih app")
+            .setItems(nama) { _, i -> bila(apps[i].activityInfo.packageName) }
+            .show()
+    }
+
+    // ===== Waktu solat =====
 
     private fun paparSolat(bolehMuat: Boolean = true) {
         val zon = simpanan.getString("zon", null)
@@ -132,22 +141,28 @@ class MainActivity : Activity() {
             (0 until senarai.length()).map { senarai.getJSONObject(it) }.first { it.getInt("day") == tarikh }
         }.getOrNull()
 
-        val seterusnya = if (data == null) -1 else
-            kunciSolat.indexOfFirst { data.getLong(it) * 1000 > System.currentTimeMillis() }.coerceAtLeast(0)
-        val format = SimpleDateFormat("HH:mm", Locale.US)
-        format.timeZone = zonMasa
-
-        kotakSolat.forEachIndexed { i, t ->
-            val masa = if (data == null) "--:--" else format.format(Date(data.getLong(kunciSolat[i]) * 1000))
-            t.text = "${namaSolat[i]}\n$masa"
-            t.setTextColor(if (i == seterusnya) Color.WHITE else hitam)
-            t.background = bulat(if (i == seterusnya) aksen else cerah)
+        val sekarang = System.currentTimeMillis()
+        papan.zon = zon
+        if (data == null) {
+            papan.solat = Array(6) { "--:--" }
+            papan.seterusnya = -1
+            papan.minit = 0
+            papan.siang = kini.get(Calendar.HOUR_OF_DAY) in 7..18
+        } else {
+            val format = SimpleDateFormat("HH:mm", Locale.US)
+            format.timeZone = zonMasa
+            papan.solat = Array(6) { format.format(Date(data.getLong(kunciSolat[it]) * 1000L)) }
+            val idx = kunciSolat.indexOfFirst { data.getLong(it) * 1000L > sekarang }
+            if (idx >= 0) {
+                papan.seterusnya = idx
+                papan.minit = ((data.getLong(kunciSolat[idx]) * 1000L - sekarang + 59_999L) / 60_000L).toInt()
+            } else {
+                papan.seterusnya = 0
+                papan.minit = -1
+            }
+            papan.siang = sekarang >= data.getLong("syuruk") * 1000L && sekarang < data.getLong("maghrib") * 1000L
         }
-        labelZon.text = when {
-            zon == null -> "Tekan di sini untuk pilih zon waktu solat"
-            data == null -> "Zon $zon: menunggu jadual (perlu internet)"
-            else -> "Zon $zon, data JAKIM. Tekan untuk tukar."
-        }
+        papan.invalidate()
         if (bolehMuat && zon != null && data == null) muatJadual(zon, tahun, bulan)
     }
 
@@ -198,63 +213,6 @@ class MainActivity : Activity() {
             }
         }
     }
-
-    private fun jam(corak: String, besar: Float, warna: Int) = TextClock(this).apply {
-        format12Hour = corak
-        format24Hour = corak
-        textSize = besar
-        setTextColor(warna)
-        gravity = Gravity.CENTER
-    }
-
-    private fun bulat(warna: Int) = GradientDrawable().apply {
-        setColor(warna)
-        cornerRadius = dp(16).toFloat()
-    }
-
-    private fun jarak(lebar: Int, tinggi: Int, berat: Float) =
-        LinearLayout.LayoutParams(lebar, tinggi, berat).apply { setMargins(dp(5), dp(5), dp(5), dp(5)) }
-
-    private fun kotak(nama: String, tekan: () -> Unit, tahan: () -> Unit) = Button(this).apply {
-        text = nama
-        textSize = 24f
-        isAllCaps = false
-        setTextColor(if (nama == "Semua App") aksen else hitam)
-        background = RippleDrawable(ColorStateList.valueOf(Color.LTGRAY), bulat(cerah), null)
-        stateListAnimator = null
-        setOnClickListener { tekan() }
-        setOnLongClickListener { tahan(); true }
-    }
-
-    private fun bukaButang(nama: String, asal: String) {
-        val pakej = simpanan.getString(nama, asal) ?: asal
-        if (!buka(pakej)) pilihApp { simpan(nama, it) }
-    }
-
-    private fun buka(pakej: String): Boolean {
-        val niat = packageManager.getLaunchIntentForPackage(pakej) ?: return false
-        startActivity(niat)
-        return true
-    }
-
-    private fun simpan(nama: String, pakej: String) {
-        simpanan.edit().putString(nama, pakej).apply()
-        Toast.makeText(this, "$nama disimpan. Tekan lagi untuk buka.", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun pilihApp(bila: (String) -> Unit) {
-        val cari = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = packageManager.queryIntentActivities(cari, 0)
-            .filter { it.activityInfo.packageName != packageName }
-            .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
-        val nama = apps.map { it.loadLabel(packageManager).toString() }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Pilih app")
-            .setItems(nama) { _, i -> bila(apps[i].activityInfo.packageName) }
-            .show()
-    }
-
-    private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
 
     // Ini skrin Home, jadi butang back tak buat apa-apa
     @Deprecated("Deprecated in Java")
