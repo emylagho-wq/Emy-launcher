@@ -79,7 +79,9 @@ class Rehat {
         val dalam = (kini - mulaKata).toFloat()
         val aKata = minOf(1f, dalam / 1200f, (TEMPOH - dalam) / 1200f).coerceIn(0f, 1f)
 
-        c.saveLayerAlpha(0f, 0f, LEBAR, TINGGI, (255 * t).toInt())
+        // Lapisan lutsinar hanya semasa pudar masuk/keluar; bila penuh lukis terus (lebih ringan)
+        val lapis = t < 0.999f
+        if (lapis) c.saveLayerAlpha(0f, 0f, LEBAR, TINGGI, (255 * t).toInt())
         // Latar: wallpaper + lapisan lembut supaya teks jelas
         if (wall != null) c.drawBitmap(wall, null, k.apply { set(0f, 0f, LEBAR, TINGGI) }, pBmp)
         else c.drawColor(if (cerah) Color.WHITE else Color.BLACK)
@@ -150,7 +152,7 @@ class Rehat {
             val lompat = if ((kini / 500) % 2 == 0L) 0f else -4f
             c.drawText("♪ Muzik Emy", LEBAR - 70f, 1010f + lompat, pTeks)
         }
-        c.restore()
+        if (lapis) c.restore()
     }
 
     companion object {

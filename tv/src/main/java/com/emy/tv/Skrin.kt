@@ -74,6 +74,7 @@ class Skrin(private val act: MainActivity) : View(act) {
         const val FOKUS = 1.16f
         const val ATAS_Y = 150f
         const val ATAS_R = 46f
+        const val M_IKON = 52f
     }
 
     // ===== Data =====
@@ -157,6 +158,21 @@ class Skrin(private val act: MainActivity) : View(act) {
     private var rehatMuzik = false
     private var telanUp = false
 
+    // ===== Cache lukisan (supaya lancar di TV 4K) =====
+    // Bahagian yang jarang berubah dilukis sekali ke bitmap, kemudian hanya disalin setiap bingkai.
+    private var latar: Bitmap? = null
+    private var latarKotor = true
+    private var tandaLatar = ""
+    private val cacheIkon = HashMap<String, Bitmap>()
+    private val pCache = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val kCache = RectF()
+    private val pathCache = Path()
+
+    private fun kotorSemua() {
+        latarKotor = true
+        cacheIkon.clear()
+    }
+
     init {
         isFocusable = true
         isFocusableInTouchMode = true
@@ -175,6 +191,7 @@ class Skrin(private val act: MainActivity) : View(act) {
         kaca.tetapkan(kabur)
         kaca.cerah = cerah
         this.cerah = cerah
+        kotorSemua()
         tukarMula = System.currentTimeMillis()
         if (pertama) mulaMasuk()
         invalidate()
@@ -186,6 +203,7 @@ class Skrin(private val act: MainActivity) : View(act) {
         apps = a
         dok = d
         sudahMuat = true
+        kotorSemua()
         for (app in a) app.pendek = TextUtils.ellipsize(app.label, pLabel, SEL_W - 24f, TextUtils.TruncateAt.END).toString()
         fGrid = a.indexOfFirst { it.pakej == pg }.takeIf { it >= 0 } ?: fGrid.coerceIn(0, max(0, a.size - 1))
         fDok = d.indexOfFirst { it.pakej == pd }.takeIf { it >= 0 } ?: fDok.coerceIn(0, max(0, d.size - 1))
@@ -202,6 +220,7 @@ class Skrin(private val act: MainActivity) : View(act) {
         tfBiasa = Huruf.biasa()
         pLabel.typeface = tfSedang
         for (app in apps) app.pendek = TextUtils.ellipsize(app.label, pLabel, SEL_W - 24f, TextUtils.TruncateAt.END).toString()
+        latarKotor = true
         invalidate()
     }
 
@@ -244,6 +263,7 @@ class Skrin(private val act: MainActivity) : View(act) {
         }
         siang = jam in 7..18
         kiraSolat()
+        semakLatar()
         invalidate()
     }
 
@@ -263,8 +283,14 @@ class Skrin(private val act: MainActivity) : View(act) {
         teksBaki = "${Solat.NAMA[solatSeterus]} dalam " + (if (j > 0) "${j}j ${m}m" else "${m} minit")
     }
 
+    private fun semakLatar() {
+        val t = "$teksMasa|$teksTarikh|$teksSalam|$siang|$teksBaki|$namaLokasi|$solatSeterus"
+        if (t != tandaLatar) { tandaLatar = t; latarKotor = true }
+    }
+
     fun kemasSolat() {
         kiraSolat()
+        semakLatar()
         invalidate()
     }
 
@@ -563,6 +589,8 @@ class Skrin(private val act: MainActivity) : View(act) {
         s = min(w / LEBAR, h / TINGGI)
         ox = (w - LEBAR * s) / 2
         oy = (h - TINGGI * s) / 2
+        latar = null
+        kotorSemua()
     }
 
     // ================= Animasi =================
@@ -643,23 +671,29 @@ class Skrin(private val act: MainActivity) : View(act) {
         val gerak = kemaskiniAnim(dt)
 
         c.drawColor(Color.BLACK)
+        val penuh = rehatT >= 0.999f
+        // Guna latar dari cache bila tiada peralihan wallpaper atau animasi masuk
+        val cache = !penuh && wallLama == null && wall != null
+        if (cache) {
+            if (latarKotor || latar == null) binaLatar()
+            latar?.let { c.drawBitmap(it, 0f, 0f, null) }
+        }
         c.save()
         c.translate(ox, oy)
         c.scale(s, s)
         c.clipRect(0f, 0f, LEBAR, TINGGI)
 
-        val penuh = rehatT >= 0.999f
-        if (!penuh) lukisWall(c)
+        if (!penuh && !cache) lukisWall(c)
 
-        val ease = 1f - (1f - masuk) * (1f - masuk) * (1f - masuk)
-        val lapis = masuk < 1f
-        if (lapis) {
-            c.saveLayerAlpha(0f, 0f, LEBAR, TINGGI, (255 * ease).toInt())
-            c.scale(0.96f + 0.04f * ease, 0.96f + 0.04f * ease, LEBAR / 2, TINGGI / 2)
-        }
+        // Animasi masuk kini hanya pada ikon (melantun satu demi satu); lapisan
+        // lutsinar skrin penuh dibuang kerana terlalu berat pada TV 4K.
+        val lapis = false
         if (!penuh) {
-            lukisWidget(c)
-            lukisSolat(c)
+            if (!cache) {
+                lukisWidget(c)
+                lukisSolat(c)
+                lukisDokLatar(c)
+            }
             lukisAtas(c)
             lukisGrid(c)
             lukisTitik(c)
@@ -681,6 +715,25 @@ class Skrin(private val act: MainActivity) : View(act) {
             penuh || animIkon -> postInvalidateDelayed(33)
             else -> masaLepas = 0L
         }
+    }
+
+    private fun binaLatar() {
+        if (width <= 0 || height <= 0) return
+        var b = latar
+        if (b == null || b.width != width || b.height != height) {
+            b = runCatching { Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888) }.getOrNull() ?: return
+            latar = b
+        }
+        b.eraseColor(Color.BLACK)
+        val c = Canvas(b)
+        c.translate(ox, oy)
+        c.scale(s, s)
+        c.clipRect(0f, 0f, LEBAR, TINGGI)
+        lukisWall(c)
+        lukisWidget(c)
+        lukisSolat(c)
+        lukisDokLatar(c)
+        latarKotor = false
     }
 
     private fun warnaTeks(a: Float = 1f): Int =
@@ -812,33 +865,62 @@ class Skrin(private val act: MainActivity) : View(act) {
         val pop = if (p >= 1f) 1f else 0.4f + 0.6f * easeKeluar(p)
         // Terapung perlahan, setiap ikon ikut fasa sendiri
         val terapung = if (animIkon && !fokus) sin((kini % 600_000L) / 1000f * 1.9f + no * 0.8f) * 5f else 0f
+        val bmp = if (fokus) null else cacheUntuk(a, kotak)
+        val lapisan = p < 1f && bmp == null
         c.save()
         c.translate(0f, terapung)
-        if (p < 1f) c.saveLayerAlpha(kotak.left - 60f, kotak.top - 60f, kotak.right + 60f, kotak.bottom + 80f, (255 * p).toInt())
+        if (lapisan) c.saveLayerAlpha(kotak.left - 60f, kotak.top - 60f, kotak.right + 60f, kotak.bottom + 80f, (255 * p).toInt())
         c.save()
         c.scale(sk * pop, sk * pop, cx, cy)
         if (animIkon && !fokus) c.rotate(sin((kini % 600_000L) / 1000f * 1.3f + no * 1.7f) * 1.5f, cx, cy)
-        Bentuk.squircle(path, kotak)
-        if (a.penuh) {
-            pBayang.color = Color.BLACK
-            pBayang.setShadowLayer(18f, 0f, 8f, hitam(0.3f))
-            c.drawPath(path, pBayang)
+        if (bmp != null) {
+            kCache.set(kotak.left - M_IKON, kotak.top - M_IKON, kotak.right + M_IKON, kotak.bottom + M_IKON)
+            pCache.alpha = (255 * p).toInt()
+            c.drawBitmap(bmp, null, kCache, pCache)
         } else {
-            kaca.lukis(c, path, kotak, 1.06f, 0.14f, 1f, 0.6f)
+            Bentuk.squircle(path, kotak)
+            lukisBadanIkon(c, a, path, kotak, fokus)
         }
-        c.drawBitmap(a.ikon, null, kotak, pBmp)
-        kaca.rim(c, path, kotak, if (fokus) 1.2f else 0.75f)
         c.restore()
 
         if (label) {
-            pLabel.color = warnaTeks(if (fokus) 1f else 0.86f)
+            pLabel.color = warnaTeks((if (fokus) 1f else 0.86f) * (if (lapisan) 1f else p))
             pLabel.typeface = if (fokus) tfSedang else tfBiasa
             pLabel.setShadowLayer(6f, 0f, 2f, if (cerah) putih(0.5f) else hitam(0.5f))
             c.drawText(a.pendek, cx, cy + IKON / 2 * sk + 42f, pLabel)
             pLabel.typeface = tfSedang
         }
-        if (p < 1f) c.restore()
+        if (lapisan) c.restore()
         c.restore()
+    }
+
+    private fun lukisBadanIkon(c: Canvas, a: App, laluan: Path, kotak: RectF, fokus: Boolean) {
+        if (a.penuh) {
+            pBayang.color = Color.BLACK
+            pBayang.setShadowLayer(18f, 0f, 8f, hitam(0.3f))
+            c.drawPath(laluan, pBayang)
+        } else {
+            kaca.lukis(c, laluan, kotak, 1.06f, 0.14f, 1f, 0.6f)
+        }
+        c.drawBitmap(a.ikon, null, kotak, pBmp)
+        kaca.rim(c, laluan, kotak, if (fokus) 1.2f else 0.75f)
+    }
+
+    // Ikon (bayang + kaca + gambar + bingkai) dilukis sekali ke bitmap pada resolusi skrin sebenar.
+    private fun cacheUntuk(a: App, kotak: RectF): Bitmap? {
+        if (s <= 0f) return null
+        val kunci = a.pakej + ":" + kotak.width().toInt()
+        cacheIkon[kunci]?.let { return it }
+        val saiz = ((kotak.width() + 2 * M_IKON) * s).toInt()
+        if (saiz <= 0) return null
+        val b = runCatching { Bitmap.createBitmap(saiz, saiz, Bitmap.Config.ARGB_8888) }.getOrNull() ?: return null
+        val c = Canvas(b)
+        c.scale(s, s)
+        c.translate(M_IKON - kotak.left, M_IKON - kotak.top)
+        Bentuk.squircle(pathCache, kotak)
+        lukisBadanIkon(c, a, pathCache, kotak, false)
+        cacheIkon[kunci] = b
+        return b
     }
 
     private fun lukisGrid(c: Canvas) {
@@ -878,7 +960,7 @@ class Skrin(private val act: MainActivity) : View(act) {
         }
     }
 
-    private fun lukisDok(c: Canvas) {
+    private fun lukisDokLatar(c: Canvas) {
         val kosong = dok.isEmpty()
         val w = if (kosong) 760f else lebarDok()
         k.set((LEBAR - w) / 2, DOK_TENGAH - DOK_H / 2, (LEBAR + w) / 2, DOK_TENGAH + DOK_H / 2)
@@ -890,8 +972,10 @@ class Skrin(private val act: MainActivity) : View(act) {
             pTeks.textSize = 26f
             pTeks.color = warnaTeks(0.8f)
             c.drawText("Tekan lama OK pada app untuk tambah ke Dok", LEBAR / 2, DOK_TENGAH + 9f, pTeks)
-            return
         }
+    }
+
+    private fun lukisDok(c: Canvas) {
         for (i in dok.indices) {
             if (zon == 2 && i == fDok && menu == null) continue
             rectDok(i, k)
