@@ -15,6 +15,16 @@ android {
         versionCode = 100 + binaan
         versionName = "2.$binaan"
     }
+    // Kunci tandatangan tetap (debug, bukan rahsia) supaya setiap APK dari GitHub boleh
+    // dipasang terus di atas versi sebelumnya. Tanpanya setiap binaan dapat kunci berbeza.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("emy-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
