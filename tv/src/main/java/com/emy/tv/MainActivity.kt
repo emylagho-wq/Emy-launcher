@@ -363,8 +363,24 @@ class MainActivity : Activity() {
         } else {
             toast(B.t("Pilih \"Emy TV: butang Home\", kemudian hidupkan", "Choose \"Emy TV: Home button\", then turn it on"))
         }
-        runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-            .onFailure { tetapan(Settings.ACTION_SETTINGS) }
+        // Setiap TV letak halaman Accessibility di tempat berbeza: cuba satu demi satu
+        val calon = listOf(
+            Intent().setClassName("com.android.tv.settings", "com.android.tv.settings.accessibility.AccessibilityActivity"),
+            Intent().setClassName("com.android.tv.settings", "com.android.tv.settings.system.AccessibilityActivity"),
+            Intent().setClassName("com.android.tv.settings", "com.android.tv.settings.accessories.AccessibilityActivity"),
+            Intent().setClassName("com.android.settings", "com.android.settings.Settings\$AccessibilitySettingsActivity"),
+            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+        )
+        for (niat in calon) {
+            // Abaikan "pemilih app" sistem (pakej android) yang hanya kata tiada app boleh buat ini
+            val ada = packageManager.queryIntentActivities(niat, 0)
+                .any { it.activityInfo.exported && it.activityInfo.packageName != "android" }
+            if (ada && runCatching { startActivity(niat.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
+        }
+        // Tak jumpa: buka Tetapan biasa dan beri jalan
+        toast(B.t("Buka: Tetapan → Pilihan Peranti / Sistem → Kebolehcapaian (Accessibility) → Emy TV: butang Home",
+            "Go to: Settings → Device Preferences / System → Accessibility → Emy TV: Home button"))
+        runCatching { startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     fun versi(): String = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
@@ -514,7 +530,7 @@ class MainActivity : Activity() {
 
     // ================= Waktu solat =================
 
-    fun lokasiSolat(): Int = pref.getInt("solat", 0)
+    fun lokasiSolat(): Int = pref.getInt("solat", Solat.ASAL)
 
     fun tukarLokasiSolat(i: Int) {
         pref.edit().putInt("solat", i).apply()

@@ -31,6 +31,8 @@ object Solat {
         Lokasi("Kuantan", 3.8077, 103.3260),
         Lokasi("Kota Kinabalu", 5.9804, 116.0735),
         Lokasi("Kuching", 1.5533, 110.3592),
+        Lokasi("Simpang Renggam", 1.8270, 103.3080),
+        Lokasi("Kluang", 2.0251, 103.3328),
     )
 
     // Semua lokasi dalam Malaysia (UTC+8). Waktu solat sentiasa ikut zon ini,
@@ -38,6 +40,9 @@ object Solat {
     val ZON: TimeZone = TimeZone.getTimeZone("Asia/Kuala_Lumpur")
 
     fun kalendar(): Calendar = Calendar.getInstance(ZON)
+
+    // Lokasi asal untuk pemasangan baru (Simpang Renggam)
+    const val ASAL = 13
 
     private val NAMA_MS = listOf("Subuh", "Syuruk", "Zohor", "Asar", "Maghrib", "Isyak")
     private val NAMA_EN = listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")

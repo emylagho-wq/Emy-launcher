@@ -45,11 +45,19 @@ Launcher TV gaya iOS / tvOS dengan kesan kaca cecair (liquid glass) lutsinar:
 Google TV tak bagi tukar launcher dari Tetapan. Emy TV ada "penjaga" butang Home terbina:
 
 1. Buka Emy TV → ⚙️ → **Butang Home → Emy TV**. Tetapan Kebolehcapaian (Accessibility) TV akan terbuka.
+   Jika tidak, buka sendiri: Tetapan TV → Pilihan Peranti (Device Preferences) / Sistem → Kebolehcapaian.
 2. Pilih **Emy TV: butang Home**, kemudian hidupkan dan tekan **OK / Allow**.
 3. Sekarang bila butang Home ditekan, Emy TV akan dibuka (skrin utama asal mungkin terpapar sekejap).
 
 Servis ini hanya melihat nama app yang dibuka, bukan kandungan skrin. Kalau TV tak benarkan
-servis ini dihidupkan, guna salah satu cara di bawah:
+servis ini dihidupkan, ia boleh dihidupkan dari komputer dengan ADB:
+
+```sh
+adb shell settings put secure enabled_accessibility_services com.emy.tv/com.emy.tv.PenjagaHome
+adb shell settings put secure accessibility_enabled 1
+```
+
+Atau guna salah satu cara di bawah:
 
 
 **Cara A — app pemeta butang (tak perlu komputer):** pasang *Button Mapper* / *Home Button Launcher*

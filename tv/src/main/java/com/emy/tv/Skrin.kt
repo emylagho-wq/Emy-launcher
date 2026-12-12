@@ -76,6 +76,7 @@ class Skrin(private val act: MainActivity) : View(act) {
         const val ATAS_R = 46f
         const val M_IKON = 52f
         const val LOMPAT_MS = 900L
+        const val MENU_MAKS = 12
     }
 
     // ===== Data =====
@@ -115,6 +116,7 @@ class Skrin(private val act: MainActivity) : View(act) {
     private var menuPapar: List<Pilihan>? = null
     private var menuTajuk = ""
     private var menuIdx = 0
+    private var menuMula = 0 // item pertama yang kelihatan (menu boleh skrol)
     private var menuT = 0f
     private var menuAtas = false
     private val menuK = RectF()
@@ -324,8 +326,8 @@ class Skrin(private val act: MainActivity) : View(act) {
         val m = menu
         if (m != null) {
             when (kod) {
-                KeyEvent.KEYCODE_DPAD_UP -> { menuIdx = (menuIdx - 1).coerceAtLeast(0) }
-                KeyEvent.KEYCODE_DPAD_DOWN -> { menuIdx = (menuIdx + 1).coerceAtMost(m.size - 1) }
+                KeyEvent.KEYCODE_DPAD_UP -> { menuIdx = (menuIdx - 1).coerceAtLeast(0); skrolMenu(m.size) }
+                KeyEvent.KEYCODE_DPAD_DOWN -> { menuIdx = (menuIdx + 1).coerceAtMost(m.size - 1); skrolMenu(m.size) }
                 KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_MENU -> tutupMenu()
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {}
                 else -> return super.onKeyDown(kod, e)
@@ -577,7 +579,9 @@ class Skrin(private val act: MainActivity) : View(act) {
             panjang = max(panjang, pTeks.measureText(p.teks))
         }
         val lebar = (panjang + 90f).coerceIn(480f, 1100f)
-        val tinggi = 64f + senarai.size * 70f + 14f
+        menuMula = 0
+        skrolMenu(senarai.size)
+        val tinggi = 64f + min(senarai.size, MENU_MAKS) * 70f + 14f
         val kiri = (k2.centerX() - lebar / 2).coerceIn(48f, LEBAR - 48f - lebar)
         menuAtas = k2.centerY() > TINGGI / 2
         val atas = if (menuAtas) k2.top - 28f - tinggi else k2.bottom + 28f
@@ -587,7 +591,13 @@ class Skrin(private val act: MainActivity) : View(act) {
         invalidate()
     }
 
-    private fun itemY(i: Int) = menuK.top + 64f + i * 70f
+    private fun itemY(i: Int) = menuK.top + 64f + (i - menuMula) * 70f
+
+    private fun skrolMenu(n: Int) {
+        if (menuIdx < menuMula) menuMula = menuIdx
+        if (menuIdx >= menuMula + MENU_MAKS) menuMula = menuIdx - MENU_MAKS + 1
+        menuMula = menuMula.coerceIn(0, max(0, n - MENU_MAKS))
+    }
 
     private fun tutupMenu() {
         menu = null
@@ -1085,12 +1095,20 @@ class Skrin(private val act: MainActivity) : View(act) {
         kaca.lukis(c, path2, k2, 1.15f, 0.22f, 1.2f, 0f)
 
         pTeks.textSize = 30f
-        for (i in m.indices) {
+        val akhir = min(m.size, menuMula + MENU_MAKS)
+        for (i in menuMula until akhir) {
             pTeks.typeface = m[i].tf ?: if (i == menuIdx) tfSedang else tfBiasa
             pTeks.color = warnaTeks(if (i == menuIdx) 1f else 0.85f)
             val teks = TextUtils.ellipsize(m[i].teks, pTeks, menuK.width() - 70f, TextUtils.TruncateAt.END)
             c.drawText(teks.toString(), menuK.left + 40f, itemY(i) + 44f, pTeks)
         }
+        // Anak panah kecil jika ada item lagi di atas / bawah
+        pTeks.textAlign = Paint.Align.RIGHT
+        pTeks.textSize = 24f
+        pTeks.color = warnaTeks(0.5f)
+        if (menuMula > 0) c.drawText("▲", menuK.right - 30f, menuK.top + 46f, pTeks)
+        if (akhir < m.size) c.drawText("▼", menuK.right - 30f, menuK.bottom - 12f, pTeks)
+        pTeks.textAlign = Paint.Align.LEFT
         c.restore()
         c.restore()
     }
