@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.widget.FrameLayout
 import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
@@ -26,6 +27,7 @@ class MainActivity : Activity() {
     private val simpanan by lazy { getSharedPreferences("butang", MODE_PRIVATE) }
     private val zonMasa = TimeZone.getTimeZone("Asia/Kuala_Lumpur")
     private lateinit var papan: Kereta
+    private lateinit var adegan: Adegan3D
 
     // Nama butang dan pakej asal. Kosong = pilih sendiri.
     // Urutan sama dengan dok: Waze, Maps, Muzik, Radio, Bluetooth. (Semua App ialah butang ke-6.)
@@ -50,24 +52,31 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.parseColor("#0B1020")
+        window.statusBarColor = Color.BLACK
         window.decorView.systemUiVisibility = 0
 
+        adegan = Adegan3D(this)
         papan = Kereta(this)
+        papan.adegan = adegan
         papan.bilaZon = { pilihZon() }
         papan.bilaSlot = { i, lama -> ketikSlot(i, lama) }
         muatIkon()
-        setContentView(papan)
+        val skrin = FrameLayout(this)
+        skrin.addView(adegan, FrameLayout.LayoutParams(-1, -1))
+        skrin.addView(papan, FrameLayout.LayoutParams(-1, -1))
+        setContentView(skrin)
     }
 
     override fun onResume() {
         super.onResume()
+        adegan.onResume()
         muatIkon()
         pemasa.post(kemaskini)
     }
 
     override fun onPause() {
         pemasa.removeCallbacks(kemaskini)
+        adegan.onPause()
         super.onPause()
     }
 
