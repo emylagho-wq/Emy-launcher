@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/checkout@v6
         with:
-          ref: 431df4cb595059e68dcf023be37bf0decb9ac4ef
+          ref: fed1d8c80d0c1061cf75c49a5799edf8d791610f
           path: src
       - uses: actions/setup-java@v5
         with:
@@ -59,16 +59,14 @@ jobs:
             adb exec-out screencap -p > gambar/4-lompat.png
             sleep 2
             adb shell am start -n com.emy.tv/.MainActivity --ez rehat true
-            sleep 8
-            adb exec-out screencap -p > gambar/5-screensaver.png
-            sleep 10.3
-            adb exec-out screencap -p > gambar/6-gugur-a.png
-            sleep 0.7
-            adb exec-out screencap -p > gambar/7-gugur-b.png
-            sleep 0.7
-            adb exec-out screencap -p > gambar/8-gugur-c.png
-            sleep 1.2
-            adb exec-out screencap -p > gambar/9-daun.png
+            sleep 9
+            adb exec-out screencap -p > gambar/5-rehat-1.png
+            sleep 9.6
+            adb exec-out screencap -p > gambar/6-gugur.png
+            for i in 2 3 4 5 6; do
+              sleep 38
+              adb exec-out screencap -p > gambar/7-rehat-$i.png
+            done
             adb logcat -d -s AndroidRuntime:E > gambar/ralat.txt || true
       - name: Simpan dalam branch
         if: always()
