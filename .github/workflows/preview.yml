@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/checkout@v6
         with:
-          ref: 0415eb92b5296b0d820f708a3d11b2aef5073f69
+          ref: 44f36b43ba808ec2fded3619f6f0669c9a4d2130
           path: src
       - uses: actions/setup-java@v5
         with:
@@ -43,27 +43,18 @@ jobs:
             adb shell am start -n com.emy.tv/.MainActivity
             sleep 20
             adb exec-out screencap -p > gambar/1-utama.png
-            adb shell input keyevent KEYCODE_DPAD_UP; sleep 1
-            adb shell input keyevent KEYCODE_DPAD_UP; sleep 1
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 3
-            adb exec-out screencap -p > gambar/2-tetapan.png
-            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.5
-            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.5
-            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 1
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 3
-            adb exec-out screencap -p > gambar/3-font.png
-            adb shell input keyevent KEYCODE_BACK; sleep 2
-            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.5
-            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.3
-            adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 0.25
-            adb exec-out screencap -p > gambar/4-lompat.png
+            adb shell input mouse tap 1778 150
+            sleep 3
+            adb exec-out screencap -p > gambar/2-mouse-tetapan.png
+            adb shell input mouse tap 300 600
             sleep 2
-            adb shell am start -n com.emy.tv/.MainActivity --ez rehat true
-            sleep 9
-            adb exec-out screencap -p > gambar/5-rehat-1.png
-            sleep 9.6
-            adb exec-out screencap -p > gambar/6-gugur.png
-            for i in 2 3 4 5 6; do sleep 38; adb exec-out screencap -p > gambar/7-rehat-$i.png; done
+            adb shell input mouse tap 1778 150
+            sleep 2
+            adb shell input keyevent KEYCODE_DPAD_DOWN; adb shell input keyevent KEYCODE_DPAD_DOWN; adb shell input keyevent KEYCODE_DPAD_DOWN; adb shell input keyevent KEYCODE_DPAD_DOWN; adb shell input keyevent KEYCODE_DPAD_DOWN; adb shell input keyevent KEYCODE_DPAD_DOWN; adb shell input keyevent KEYCODE_DPAD_DOWN; adb shell input keyevent KEYCODE_DPAD_DOWN; adb shell input keyevent KEYCODE_DPAD_DOWN; adb shell input keyevent KEYCODE_DPAD_DOWN
+            sleep 1
+            adb shell input keyevent KEYCODE_DPAD_CENTER
+            sleep 3
+            adb exec-out screencap -p > gambar/3-panduan-home.png
             adb logcat -d -s AndroidRuntime:E > gambar/ralat.txt || true
       - name: Simpan dalam branch
         if: always()
