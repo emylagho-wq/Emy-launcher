@@ -47,6 +47,9 @@ jobs:
           script: |
             mkdir -p gambar
             adb shell service call alarm 3 s16 Asia/Kuala_Lumpur || true
+            adb shell wm size 3840x2160
+            adb shell wm density 640
+            sleep 5
             adb shell wm size
             adb install -r src/tv/build/outputs/apk/debug/tv-debug.apk
             adb shell am start -n com.emy.tv/.MainActivity
