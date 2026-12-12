@@ -39,7 +39,7 @@ jobs:
           script: |
             mkdir -p gambar
             adb shell service call alarm 3 s16 Asia/Kuala_Lumpur || true
-            adb install -r src/tv/build/outputs/apk/ringan/debug/tv-ringan-debug.apk
+            adb install -r src/tv/build/outputs/apk/debug/tv-debug.apk
             adb shell am start -n com.emy.tv/.MainActivity
             sleep 20
             adb shell input keyevent KEYCODE_DPAD_UP; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_UP; sleep 0.5
