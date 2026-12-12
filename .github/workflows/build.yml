@@ -19,14 +19,8 @@ jobs:
         with:
           name: launcher-apk
           path: app/build/outputs/apk/debug/app-debug.apk
-      - run: |
-          cp tv/build/outputs/apk/penuh/debug/tv-penuh-debug.apk "emy-tv-v2.${GITHUB_RUN_NUMBER}.apk"
-          cp tv/build/outputs/apk/ringan/debug/tv-ringan-debug.apk "emy-tv-ringan-v2.${GITHUB_RUN_NUMBER}.apk"
+      - run: cp tv/build/outputs/apk/debug/tv-debug.apk "emy-tv-v2.${GITHUB_RUN_NUMBER}.apk"
       - uses: actions/upload-artifact@v6
         with:
           name: emy-tv-apk
           path: emy-tv-v2.*.apk
-      - uses: actions/upload-artifact@v6
-        with:
-          name: emy-tv-ringan-apk
-          path: emy-tv-ringan-v2.*.apk

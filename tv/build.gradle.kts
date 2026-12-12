@@ -15,16 +15,6 @@ android {
         versionCode = 100 + binaan
         versionName = "2.$binaan"
     }
-    // Dua versi: "penuh" (dengan penjaga butang Home) dan "ringan" (tanpa servis kebolehcapaian,
-    // supaya tidak disekat Google Play Protect pada TV yang ketat). Pakej dan tandatangan sama.
-    flavorDimensions += "jenis"
-    productFlavors {
-        create("penuh") { dimension = "jenis" }
-        create("ringan") {
-            dimension = "jenis"
-            versionNameSuffix = "-ringan"
-        }
-    }
     // Kunci tandatangan tetap (debug, bukan rahsia) supaya setiap APK dari GitHub boleh
     // dipasang terus di atas versi sebelumnya. Tanpanya setiap binaan dapat kunci berbeza.
     signingConfigs {
