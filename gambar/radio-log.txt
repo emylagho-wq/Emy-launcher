@@ -1,0 +1,60 @@
+12-13 00:51:29.434   664   664 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-13 00:51:29.434   664   664 D AvrcpMediaPlayerList: Name of package changed: com.android.systemui
+12-13 00:51:30.256   664   664 I AvrcpMediaPlayerList: init: Browsable Player list size is 0
+12-13 00:51:30.256   664   664 D AvrcpMediaPlayerList: Initializing list of current media players
+12-13 00:51:32.527   664   664 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_ADDED
+12-13 00:51:32.527   664   664 D AvrcpMediaPlayerList: Name of package changed: com.emy.tv
+12-13 00:51:39.032   664   664 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-13 00:51:39.032   664   664 D AvrcpMediaPlayerList: Name of package changed: com.google.android.tv
+12-13 00:51:40.959   664   664 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-13 00:51:40.959   664   664 D AvrcpMediaPlayerList: Name of package changed: com.google.android.gms
+12-13 00:51:52.756  3499  3499 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-13 00:51:52.761  3499  3499 I AndroidRuntime: Using default boot image
+12-13 00:51:52.761  3499  3499 I AndroidRuntime: Leaving lock profiling enabled
+12-13 00:51:52.868  3499  3499 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-13 00:51:52.873  3499  3499 D AndroidRuntime: Shutting down VM
+12-13 00:51:53.978  3513  3513 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-13 00:51:53.994  3513  3513 I AndroidRuntime: Using default boot image
+12-13 00:51:53.994  3513  3513 I AndroidRuntime: Leaving lock profiling enabled
+12-13 00:51:54.212  3513  3513 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-13 00:51:54.226  3513  3513 D AndroidRuntime: Shutting down VM
+12-13 00:51:54.368   664   664 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-13 00:51:54.368   664   664 D AvrcpMediaPlayerList: Name of package changed: com.google.android.gms
+12-13 00:51:55.298  3547  3547 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-13 00:51:55.309  3547  3547 I AndroidRuntime: Using default boot image
+12-13 00:51:55.309  3547  3547 I AndroidRuntime: Leaving lock profiling enabled
+12-13 00:51:55.360  3547  3547 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-13 00:51:55.388  3547  3547 D AndroidRuntime: Shutting down VM
+12-13 00:51:56.484  3562  3562 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-13 00:51:56.485  3562  3562 I AndroidRuntime: Using default boot image
+12-13 00:51:56.485  3562  3562 I AndroidRuntime: Leaving lock profiling enabled
+12-13 00:51:56.546  3562  3562 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-13 00:51:56.566  3562  3562 D AndroidRuntime: Shutting down VM
+12-13 00:51:58.116  3610  3610 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-13 00:51:58.118  3610  3610 I AndroidRuntime: Using default boot image
+12-13 00:51:58.118  3610  3610 I AndroidRuntime: Leaving lock profiling enabled
+12-13 00:51:58.247  3610  3610 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-13 00:51:58.253  3610  3610 D AndroidRuntime: Shutting down VM
+12-13 00:51:59.989   664   664 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_REMOVED
+12-13 00:51:59.995   664   664 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_ADDED
+12-13 00:51:59.995   664   664 D AvrcpMediaPlayerList: Name of package changed: com.android.vending
+12-13 00:52:00.267  2926  3633 I EmyRadio: Dapat 40 stesen dari https://de1.api.radio-browser.info
+12-13 00:52:07.956   664   664 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-13 00:52:07.956   664   664 D AvrcpMediaPlayerList: Name of package changed: com.android.vending
+12-13 00:52:07.981   664   664 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-13 00:52:07.981   664   664 D AvrcpMediaPlayerList: Name of package changed: com.google.android.gms
+12-13 00:52:14.069  4061  4061 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-13 00:52:14.071  4061  4061 I AndroidRuntime: Using default boot image
+12-13 00:52:14.071  4061  4061 I AndroidRuntime: Leaving lock profiling enabled
+12-13 00:52:14.122  4061  4061 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-13 00:52:14.131   403  2435 D NuPlayerDriver: NuPlayerDriver(0xf5a410f0) created, clientPid(2926)
+12-13 00:52:14.139  4061  4061 D AndroidRuntime: Shutting down VM
+12-13 00:52:25.599   664   664 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_REMOVED
+12-13 00:52:25.649   664   664 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_ADDED
+12-13 00:52:25.649   664   664 D AvrcpMediaPlayerList: Name of package changed: com.android.vending
+12-13 00:52:29.777   403  2434 D NuPlayerDriver: stop(0xf5a410f0)
+12-13 00:52:29.778  2926  2926 V MediaPlayer: resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-13 00:52:29.778  2926  2926 V MediaPlayer: cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-13 00:52:29.778   403  2434 D NuPlayerDriver: reset(0xf5a410f0) at state 8
+12-13 00:52:29.783   403  4077 D NuPlayerDriver: notifyResetComplete(0xf5a410f0)
+12-13 00:52:29.785   403   419 D NuPlayerDriver: NuPlayerDriver(0xf5a41f00) created, clientPid(2926)
