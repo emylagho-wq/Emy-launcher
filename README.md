@@ -40,6 +40,15 @@ Launcher TV gaya iOS / tvOS dengan kesan kaca cecair (liquid glass) lutsinar:
 3. Pasang ke TV: salin melalui pendrive dan buka dengan app fail (cth. *File Commander*),
    atau guna app **Send Files to TV**, atau `adb install tv-debug.apk`.
 
+### Dua versi APK
+
+- **emy-tv-apk**: versi penuh, termasuk penjaga butang Home (servis kebolehcapaian).
+- **emy-tv-ringan-apk**: sama, tetapi tanpa penjaga butang Home. Gunakan versi ini jika Google
+  Play Protect menyekat pemasangan ("App blocked to protect your device"), kerana Play Protect
+  menyekat app dari luar Play Store yang menggunakan kebenaran Accessibility.
+
+Kedua-dua versi berkongsi pakej dan tandatangan yang sama, jadi boleh dikemas kini antara satu sama lain.
+
 ### Jadikan launcher utama di Mi TV (Google TV)
 
 Google TV tak bagi tukar launcher dari Tetapan. Emy TV ada "penjaga" butang Home terbina:

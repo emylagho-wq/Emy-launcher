@@ -637,7 +637,10 @@ class Skrin(private val act: MainActivity) : View(act) {
             3 -> "Radio"
             else -> B.t("Lagu saya", "My songs")
         }
-        bukaMenu(B.t("Tetapan", "Settings") + " · Emy TV v" + act.versi(), listOf(
+        val home = if (!act.adaPenjaga()) null else
+            Pilihan(B.t("Butang Home → Emy TV: ", "Home button → Emy TV: ") +
+                if (PenjagaHome.hidup(act)) B.t("Hidup", "On") else B.t("Mati", "Off")) { menuHome() }
+        bukaMenu(B.t("Tetapan", "Settings") + " · Emy TV v" + act.versi(), listOfNotNull(
             Pilihan(B.t("Tetapan TV", "TV settings")) { act.tetapan(android.provider.Settings.ACTION_SETTINGS) },
             Pilihan(B.t("Wi-Fi & rangkaian", "Wi-Fi & network")) { act.tetapan(android.provider.Settings.ACTION_WIFI_SETTINGS) },
             Pilihan(B.t("Bahasa: Melayu", "Language: English")) { menuBahasa() },
@@ -648,8 +651,7 @@ class Skrin(private val act: MainActivity) : View(act) {
             Pilihan(B.t("Muzik: ", "Music: ") + muzik) { menuMuzik() },
             Pilihan(B.t("Gambar: ", "Pictures: ") + if (act.gambarSaya()) B.t("Gambar saya", "My pictures") else B.t("Pemandangan Emy", "Emy scenery")) { menuGambar() },
             Pilihan(B.t("Animasi ikon: ", "Icon animation: ") + if (animIkon) B.t("Hidup", "On") else B.t("Mati", "Off")) { act.togolAnim() },
-            Pilihan(B.t("Butang Home → Emy TV: ", "Home button → Emy TV: ") +
-                if (PenjagaHome.hidup(act)) B.t("Hidup", "On") else B.t("Mati", "Off")) { menuHome() },
+            home,
             Pilihan(B.t("Muat semula senarai app", "Reload app list")) { act.muatApps() },
         ))
     }

@@ -445,6 +445,11 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Versi "penuh" ada penjaga butang Home; versi "ringan" tiada. */
+    fun adaPenjaga(): Boolean = runCatching {
+        packageManager.getServiceInfo(android.content.ComponentName(this, PenjagaHome::class.java), 0); true
+    }.getOrDefault(false)
+
     fun matikanHome() {
         val ok = PenjagaHome.matikan()
         toast(if (ok) B.t("Butang Home kembali ke skrin utama asal TV", "Home button goes back to the TV's original home screen")
