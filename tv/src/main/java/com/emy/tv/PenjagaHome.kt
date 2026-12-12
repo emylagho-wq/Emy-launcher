@@ -19,6 +19,12 @@ class PenjagaHome : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         launcherAsal = cariLauncherAsal(this)
+        aktif = this
+    }
+
+    override fun onDestroy() {
+        if (aktif === this) aktif = null
+        super.onDestroy()
     }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
@@ -26,6 +32,7 @@ class PenjagaHome : AccessibilityService() {
         val pakej = e.packageName?.toString() ?: return
         if (pakej !in launcherAsal) return
         val kini = SystemClock.uptimeMillis()
+        if (kini < jedaSampai) return
         if (kini - lepas < 800) return
         lepas = kini
         runCatching {
@@ -37,6 +44,20 @@ class PenjagaHome : AccessibilityService() {
     override fun onInterrupt() {}
 
     companion object {
+        @Volatile private var aktif: PenjagaHome? = null
+        @Volatile private var jedaSampai = 0L
+
+        /** Matikan servis dari dalam Emy TV (tanpa perlu ke Tetapan TV). */
+        fun matikan(): Boolean {
+            val s = aktif ?: return false
+            s.disableSelf()
+            aktif = null
+            return true
+        }
+
+        /** Jangan ganggu untuk seketika (contohnya semasa pengguna buka Tetapan TV). */
+        fun jeda(ms: Long) { jedaSampai = SystemClock.uptimeMillis() + ms }
+
         // Launcher asal yang biasa ada pada Google TV / Android TV / Mi TV
         private val DIKENALI = setOf(
             "com.google.android.apps.tv.launcherx",
@@ -48,9 +69,14 @@ class PenjagaHome : AccessibilityService() {
 
         fun cariLauncherAsal(c: Context): Set<String> {
             val niat = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            // Hanya launcher sebenar. Aplikasi Tetapan dan setup juga ada aktiviti "HOME" simpanan
+            // (FallbackHome), jadi ia mesti dikecualikan supaya Tetapan TV boleh dibuka.
             val semua = c.packageManager.queryIntentActivities(niat, PackageManager.MATCH_ALL)
                 .map { it.activityInfo.packageName }
-            return (semua + DIKENALI).filter { it != c.packageName }.toSet()
+                .filter { p -> "launcher" in p || "tvhome" in p }
+            return (semua + DIKENALI)
+                .filter { p -> p != c.packageName && p != "android" && "settings" !in p && "setup" !in p && "tungsten" !in p }
+                .toSet()
         }
 
         fun hidup(c: Context): Boolean {

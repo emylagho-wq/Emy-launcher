@@ -508,7 +508,7 @@ class Skrin(private val act: MainActivity) : View(act) {
             Pilihan(B.t("Gambar: ", "Pictures: ") + if (act.gambarSaya()) B.t("Gambar saya", "My pictures") else B.t("Pemandangan Emy", "Emy scenery")) { menuGambar() },
             Pilihan(B.t("Animasi ikon: ", "Icon animation: ") + if (animIkon) B.t("Hidup", "On") else B.t("Mati", "Off")) { act.togolAnim() },
             Pilihan(B.t("Butang Home → Emy TV: ", "Home button → Emy TV: ") +
-                if (PenjagaHome.hidup(act)) B.t("Hidup", "On") else B.t("Mati", "Off")) { act.aturHome() },
+                if (PenjagaHome.hidup(act)) B.t("Hidup", "On") else B.t("Mati", "Off")) { menuHome() },
             Pilihan(B.t("Muat semula senarai app", "Reload app list")) { act.muatApps() },
         ))
     }
@@ -538,6 +538,14 @@ class Skrin(private val act: MainActivity) : View(act) {
         bukaMenu(B.t("Muzik screensaver", "Screensaver music"), pilihan.mapIndexed { i, n ->
             Pilihan(if (i == semasa) "$n  ✓" else n) { act.tukarModMuzik(i) }
         }, semasa)
+    }
+
+    private fun menuHome() {
+        if (!PenjagaHome.hidup(act)) { act.aturHome(); return }
+        bukaMenu(B.t("Butang Home → Emy TV", "Home button → Emy TV"), listOf(
+            Pilihan(B.t("Matikan", "Turn off")) { act.matikanHome() },
+            Pilihan(B.t("Biarkan hidup", "Keep on")) { },
+        ))
     }
 
     private fun menuGambar() {

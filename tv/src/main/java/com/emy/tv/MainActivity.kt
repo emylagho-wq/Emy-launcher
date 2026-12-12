@@ -261,6 +261,7 @@ class MainActivity : Activity() {
     }
 
     fun tetapan(aksi: String) {
+        PenjagaHome.jeda(120_000)
         runCatching { startActivity(Intent(aksi)) }
             .onFailure {
                 if (aksi == Settings.ACTION_HOME_SETTINGS) toast(B.t("TV ini tak benarkan tukar launcher dari Tetapan. Lihat README.", "This TV doesn't allow changing the launcher from Settings. See README."))
@@ -355,8 +356,17 @@ class MainActivity : Activity() {
         }
     }
 
+    fun matikanHome() {
+        val ok = PenjagaHome.matikan()
+        toast(if (ok) B.t("Butang Home kembali ke skrin utama asal TV", "Home button goes back to the TV's original home screen")
+        else B.t("Tak dapat matikan dari sini. Buka Tetapan TV → Kebolehcapaian → Emy TV: butang Home",
+            "Couldn't turn off here. Open TV Settings → Accessibility → Emy TV: Home button"))
+        if (!ok) { PenjagaHome.jeda(120_000); runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) } }
+    }
+
     // Buka Tetapan Kebolehcapaian supaya pengguna boleh hidupkan PenjagaHome
     fun aturHome() {
+        PenjagaHome.jeda(120_000)
         if (PenjagaHome.hidup(this)) {
             toast(B.t("Sudah hidup. Untuk matikan: Tetapan TV → Kebolehcapaian → Emy TV: butang Home",
                 "Already on. To turn off: TV Settings → Accessibility → Emy TV: Home button"))
