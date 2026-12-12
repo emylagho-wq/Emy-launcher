@@ -2,6 +2,7 @@ package com.aku.launcher
 
 import android.Manifest
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -36,6 +37,7 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.widget.Toast
 import java.util.Calendar
 import java.util.TimeZone
 import kotlin.math.abs
@@ -59,6 +61,14 @@ class Papan(private val act: Activity) : View(act), LocationListener {
     // ===== Bateri =====
     private var bateri = -1
     private var mengecas = false
+    // Player kereta biasanya tiada bateri sebenar (sentiasa 100% dan dicas).
+    // Jika begitu, widget ini tunjuk penggunaan RAM.
+    private var tiadaBateri = false
+    private val pengurusAktiviti = act.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    private val infoMemori = ActivityManager.MemoryInfo()
+    private var ramGuna = -1
+    private var ramJumlahGb = 0f
+    private var masaRam = 0L
     private val penerimaBateri = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, i: Intent) = bacaBateri(i)
     }
@@ -225,6 +235,9 @@ class Papan(private val act: Activity) : View(act), LocationListener {
         bateri = if (aras >= 0 && skala > 0) aras * 100 / skala else -1
         val st = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
         mengecas = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL
+        val ada = i.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true)
+        val palam = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+        tiadaBateri = !ada || bateri < 0 || (palam && bateri >= 100)
         invalidate()
     }
 
@@ -314,6 +327,21 @@ class Papan(private val act: Activity) : View(act), LocationListener {
         }
     }
 
+    private fun mintaAkses() {
+        val ok = runCatching {
+            act.startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+        }.isSuccess
+        if (ok) {
+            Toast.makeText(act, "Hidupkan \"Launcher Aku (lagu)\"", Toast.LENGTH_LONG).show()
+        } else {
+            runCatching { act.startActivity(Intent(Settings.ACTION_SETTINGS)) }
+            Toast.makeText(
+                act, "Cari \"Akses notifikasi\" dalam Tetapan, kemudian hidupkan \"Launcher Aku (lagu)\"",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
     private fun batal() {
         removeCallbacks(tahanKerja)
         sasaran = -1
@@ -330,14 +358,11 @@ class Papan(private val act: Activity) : View(act), LocationListener {
             T_PREV -> tc?.skipToPrevious()
             T_NEXT -> tc?.skipToNext()
             T_MAIN -> if (sedangMain()) tc?.pause() else tc?.play()
-            T_MEDIA -> when {
-                !adaAkses() -> runCatching {
-                    act.startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
-                }
-                else -> bukaAppMedia()
-            }
+            T_MEDIA -> if (adaAkses()) bukaAppMedia() else mintaAkses()
             T_JAM -> runCatching { act.startActivity(Intent("android.intent.action.SHOW_ALARMS")) }
-            T_BATERI -> runCatching { act.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) }
+            T_BATERI -> runCatching {
+                act.startActivity(Intent(if (tiadaBateri) Settings.ACTION_SETTINGS else Intent.ACTION_POWER_USAGE_SUMMARY))
+            }
         }
         invalidate()
     }
@@ -588,8 +613,58 @@ class Papan(private val act: Activity) : View(act), LocationListener {
         postDelayed(tik, if (aktif) 33L else 1000L - System.currentTimeMillis() % 1000L)
     }
 
+    // ----- RAM (untuk player tanpa bateri) -----
+    private fun lukisRam(c: Canvas) {
+        val kini = SystemClock.uptimeMillis()
+        if (ramGuna < 0 || kini - masaRam > 3000L) {
+            masaRam = kini
+            runCatching {
+                pengurusAktiviti.getMemoryInfo(infoMemori)
+                if (infoMemori.totalMem > 0L) {
+                    ramGuna = ((infoMemori.totalMem - infoMemori.availMem) * 100L / infoMemori.totalMem).toInt()
+                    ramJumlahGb = infoMemori.totalMem / 1_073_741_824f
+                }
+            }
+        }
+        val k = kotak[W_BATERI]
+        panel(c, W_BATERI)
+        sorot(c, k, jejari, T_BATERI)
+        label(c, W_BATERI, "Memori")
+        val pd = 18f * ss
+        val kh = k.height()
+        val saiz = min(kh * 0.3f, k.width() * 0.3f)
+        tulis(c, if (ramGuna < 0) "--%" else "$ramGuna%", k.left + pd, k.top + kh * 0.38f, saiz, rgb(0xFFFFFF), tfTebal)
+        val gb = if (ramJumlahGb > 0f) String.format(java.util.Locale.US, " / %.1f GB", ramJumlahGb) else ""
+        tulis(c, "RAM DIGUNA$gb", k.left + pd, k.top + kh * 0.58f, 11f * ss, rgb(0xFFFFFF, 0.55f))
+        val by = k.top + kh * 0.84f
+        val bh = max(6f * ss, kh * 0.05f)
+        val bl = k.left + pd
+        val br = k.right - pd
+        val sk = 10f * ss
+        tulis(c, "0", bl, by - bh - sk, sk, rgb(0xFFFFFF, 0.45f))
+        tulis(c, "50", (bl + br) / 2f, by - bh - sk, sk, rgb(0xFFFFFF, 0.45f), jajar = Paint.Align.CENTER)
+        tulis(c, "100", br, by - bh - sk, sk, rgb(0xFFFFFF, 0.45f), jajar = Paint.Align.RIGHT)
+        kot.set(bl, by - bh / 2f, br, by + bh / 2f)
+        c.drawRoundRect(kot, bh / 2f, bh / 2f, isi(rgb(0xFFFFFF, 0.1f)))
+        val f = max(0, ramGuna) / 100f
+        val warna = when {
+            ramGuna < 70 -> 0x22C55E
+            ramGuna < 85 -> 0xF59E0B
+            else -> 0xEF4444
+        }
+        if (f > 0f) {
+            kot.set(bl, by - bh / 2f, bl + (br - bl) * f, by + bh / 2f)
+            c.drawRoundRect(kot, bh / 2f, bh / 2f, isi(rgb(warna)))
+            c.drawCircle(kot.right, by, bh * 0.9f, isi(rgb(warna)))
+        }
+    }
+
     // ----- Bateri -----
     private fun lukisBateri(c: Canvas) {
+        if (tiadaBateri) {
+            lukisRam(c)
+            return
+        }
         val k = kotak[W_BATERI]
         panel(c, W_BATERI)
         sorot(c, k, jejari, T_BATERI)
@@ -989,7 +1064,12 @@ class Papan(private val act: Activity) : View(act), LocationListener {
         c.drawRoundRect(k, r, r, gar(rgb(0xFF6B6B, 0.14f), 1.2f * ss))
         val cx = k.centerX()
         tulis(c, jamKecil, cx, k.top + k.height() * 0.06f, k.width() * 0.26f, rgb(0xFFFFFF), tfTebal, Paint.Align.CENTER)
-        // ikon bateri kecil
+        // ikon bateri kecil (player tanpa bateri: tak perlu)
+        if (!tiadaBateri) lukisIkonBateri(c, k, cx)
+        lukisSlot(c)
+    }
+
+    private fun lukisIkonBateri(c: Canvas, k: RectF, cx: Float) {
         val bw = k.width() * 0.34f
         val bh = bw * 0.48f
         val by = k.top + k.height() * 0.12f
@@ -1002,7 +1082,9 @@ class Papan(private val act: Activity) : View(act), LocationListener {
             c.drawRoundRect(kot.left + i, kot.top + i, kot.left + i + (kot.width() - 2 * i) * f, kot.bottom - i, 1.5f * ss, 1.5f * ss,
                 isi(rgb(if (mengecas || bateri > 15) 0x22C55E else 0xEF4444)))
         }
+    }
 
+    private fun lukisSlot(c: Canvas) {
         for (i in 0 until 6) {
             val s = slot[i]
             if (i == 5) {
