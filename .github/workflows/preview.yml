@@ -34,6 +34,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             mkdir -p gambar
+            adb shell service call alarm 3 s16 Asia/Kuala_Lumpur || true
             adb install -r tv/build/outputs/apk/debug/tv-debug.apk
             adb shell am start -n com.emy.tv/.MainActivity
             sleep 20
