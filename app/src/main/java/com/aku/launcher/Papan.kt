@@ -79,6 +79,12 @@ class Papan(private val act: Activity) : View(act), LocationListener {
     private var lajuTampil = 0f
     private var masaGps = 0L
     private var dahMinta = false
+    private var lat = 3.1390
+    private var lon = 101.6869
+    private var adaLokasi = false
+    private var arah = 0f
+    private var arahTampil = 0f
+    private val peta = PetaOsm(act) { postInvalidate() }
 
     // ===== Media =====
     private val komponen = ComponentName(act, PendengarMedia::class.java)
@@ -135,7 +141,6 @@ class Papan(private val act: Activity) : View(act), LocationListener {
 
     // ===== Animasi =====
     private var masaLukis = 0L
-    private var fasaJalan = 0f
     private val tik = Runnable { invalidate() }
 
     // ===== Sentuhan =====
@@ -202,6 +207,7 @@ class Papan(private val act: Activity) : View(act), LocationListener {
         runCatching { act.unregisterReceiver(penerimaBateri) }
         removeCallbacks(tik)
         removeCallbacks(tahanKerja)
+        peta.tutup()
         henti()
         super.onDetachedFromWindow()
     }
@@ -252,11 +258,25 @@ class Papan(private val act: Activity) : View(act), LocationListener {
             return
         }
         runCatching { gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500L, 0f, this) }
+        if (!adaLokasi) {
+            val akhir = runCatching { gps.getLastKnownLocation(LocationManager.GPS_PROVIDER) }.getOrNull()
+                ?: runCatching { gps.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) }.getOrNull()
+            if (akhir != null) {
+                lat = akhir.latitude
+                lon = akhir.longitude
+                adaLokasi = true
+                invalidate()
+            }
+        }
     }
 
     override fun onLocationChanged(location: Location) {
         val v = location.speed * 3.6f
         laju = if (location.hasSpeed() && v > 3f) v else 0f
+        lat = location.latitude
+        lon = location.longitude
+        adaLokasi = true
+        if (location.hasBearing() && laju > 5f) arah = location.bearing
         masaGps = SystemClock.uptimeMillis()
         invalidate()
     }
@@ -593,7 +613,9 @@ class Papan(private val act: Activity) : View(act), LocationListener {
         masaLukis = kini
         if (kini - masaGps > 4000L) laju = 0f
         lajuTampil += (laju - lajuTampil) * min(1f, dt * 5f)
-        fasaJalan = (fasaJalan + lajuTampil * dt * 0.025f) % 1f
+        var beza = (arah - arahTampil + 540f) % 360f - 180f
+        if (abs(beza) < 0.2f) beza = 0f
+        arahTampil = (arahTampil + beza * min(1f, dt * 4f) + 360f) % 360f
         kemaskiniJam()
 
         latar?.let { c.drawRect(0f, 0f, ww, hh, isiG(it)) }
@@ -608,7 +630,7 @@ class Papan(private val act: Activity) : View(act), LocationListener {
         lukisSisi(c)
 
         val flip = kini - flipJam < FLIP_MS || kini - flipMin < FLIP_MS
-        val aktif = flip || lajuTampil > 0.5f || abs(lajuTampil - laju) > 0.3f
+        val aktif = flip || abs(lajuTampil - laju) > 0.3f || abs((arah - arahTampil + 540f) % 360f - 180f) > 0.5f
         removeCallbacks(tik)
         postDelayed(tik, if (aktif) 33L else 1000L - System.currentTimeMillis() % 1000L)
     }
@@ -702,7 +724,7 @@ class Papan(private val act: Activity) : View(act), LocationListener {
         }
     }
 
-    // ----- Navigasi (jalan perspektif) -----
+    // ----- Peta OpenStreetMap -----
     private fun lukisJalan(c: Canvas) {
         val k = kotak[W_JALAN]
         panel(c, W_JALAN)
@@ -710,59 +732,48 @@ class Papan(private val act: Activity) : View(act), LocationListener {
         lt.rewind()
         lt.addRoundRect(k, jejari, jejari, Path.Direction.CW)
         c.clipPath(lt)
+        c.drawRect(k, isi(rgb(0x120406)))
 
-        val kw = k.width()
-        val kh = k.height()
-        val cx = k.centerX()
-        val ufuk = k.top + kh * 0.3f
-        val bwh = k.bottom
+        // titik kedudukan di bawah sedikit supaya nampak lebih banyak jalan di depan
+        val px = k.centerX()
+        val py = k.top + k.height() * 0.64f
+        val zum = if (lajuTampil > 80f) 15 else 16
+        val skala = max(1f, ss)
+        c.save()
+        c.rotate(-arahTampil, px, py)
+        c.scale(skala, skala, px, py)
+        val j = peta.jejariUntuk(k.width(), k.height(), px - k.left, py - k.top) / skala
+        peta.lukis(c, lat, lon, zum, px, py, j)
+        c.restore()
 
-        // jalan
-        lt.rewind()
-        lt.moveTo(cx - kw * 0.06f, ufuk)
-        lt.lineTo(cx + kw * 0.06f, ufuk)
-        lt.lineTo(cx + kw * 0.75f, bwh)
-        lt.lineTo(cx - kw * 0.75f, bwh)
-        lt.close()
-        c.drawPath(lt, isiG(lin(0f, ufuk, 0f, bwh, 0f to rgb(0x1B1B24, 0f), 0.35f to rgb(0x202030, 0.85f), 1f to rgb(0x2B2B3C, 0.95f))))
+        // gelapkan atas dan bawah supaya tulisan jelas
+        c.drawRect(k.left, k.top, k.right, k.top + 46f * ss, isiG(lin(0f, k.top, 0f, k.top + 46f * ss, 0f to rgb(0x14030A, 0.85f), 1f to rgb(0x14030A, 0f))))
+        c.drawRect(k.left, k.bottom - 52f * ss, k.right, k.bottom, isiG(lin(0f, k.bottom - 52f * ss, 0f, k.bottom, 0f to rgb(0x14030A, 0f), 1f to rgb(0x14030A, 0.85f))))
 
-        // garisan melintang bergerak
-        for (i in 0 until 8) {
-            val z = (i + fasaJalan) / 8f
-            val y = ufuk + (bwh - ufuk) * z * z
-            val sp = kw * (0.02f + 0.3f * z * z)
-            c.drawLine(cx - sp, y, cx + sp, y, gar(rgb(0x60A5FA, 0.05f + 0.12f * z), 1.5f * ss))
+        if (!peta.adaTile) {
+            tulis(c, "Memuat peta…", k.centerX(), k.top + k.height() * 0.4f, 12f * ss, rgb(0xFFFFFF, 0.45f), jajar = Paint.Align.CENTER)
         }
 
-        // garis lorong
-        for (sb in floatArrayOf(-1f, 1f)) {
-            val xa = cx + sb * kw * 0.025f
-            val xb = cx + sb * kw * 0.32f
-            c.drawLine(xa, ufuk, xb, bwh, gar(rgb(0x3B82F6, 0.25f), 9f * ss))
-            c.drawLine(xa, ufuk, xb, bwh, gar(rgb(0x60A5FA), 2.6f * ss))
+        // penanda lokasi: anak panah navigasi
+        val a = 15f * ss
+        c.drawCircle(px, py, a * 2.2f, isi(rgb(MERAH, if (adaLokasi) 0.18f else 0.08f)))
+        if (adaLokasi) {
+            lt.rewind()
+            lt.moveTo(px, py - a * 1.1f)
+            lt.lineTo(px + a * 0.8f, py + a * 0.85f)
+            lt.lineTo(px, py + a * 0.4f)
+            lt.lineTo(px - a * 0.8f, py + a * 0.85f)
+            lt.close()
+            c.drawPath(lt, isi(rgb(MERAH)))
+            c.drawPath(lt, gar(rgb(0xFFFFFF), 2.2f * ss))
+        } else {
+            c.drawCircle(px, py, a * 0.45f, isi(rgb(0xFFFFFF, 0.5f)))
         }
-        for (sb in floatArrayOf(-1f, 1f)) {
-            val xa = cx + sb * kw * 0.05f
-            val xb = cx + sb * kw * 0.68f
-            c.drawLine(xa, ufuk, xb, bwh, gar(rgb(0xFFFFFF, 0.18f), 1.5f * ss))
-        }
-
-        // kereta (pandangan belakang atas)
-        val kcw = kw * 0.24f
-        val kch = kh * 0.3f
-        val ky = bwh - kh * 0.2f
-        c.drawOval(cx - kcw * 0.7f, ky + kch * 0.25f, cx + kcw * 0.7f, ky + kch * 0.6f, isi(rgb(0x3B82F6, 0.25f)))
-        kot.set(cx - kcw / 2f, ky - kch / 2f, cx + kcw / 2f, ky + kch / 2f)
-        c.drawRoundRect(kot, kcw * 0.32f, kcw * 0.32f, isiG(lin(0f, kot.top, 0f, kot.bottom, 0f to rgb(0xBFDBFE), 1f to rgb(0x2563EB))))
-        kot.set(cx - kcw * 0.36f, ky - kch * 0.3f, cx + kcw * 0.36f, ky + kch * 0.12f)
-        c.drawRoundRect(kot, kcw * 0.16f, kcw * 0.16f, isi(rgb(0x0F172A, 0.85f)))
-        val ly = ky + kch * 0.36f
-        c.drawRoundRect(cx - kcw * 0.44f, ly - 3f * ss, cx - kcw * 0.18f, ly + 3f * ss, 3f * ss, 3f * ss, isi(rgb(MERAH)))
-        c.drawRoundRect(cx + kcw * 0.18f, ly - 3f * ss, cx + kcw * 0.44f, ly + 3f * ss, 3f * ss, 3f * ss, isi(rgb(MERAH)))
         c.restore()
 
         sorot(c, k, jejari, T_JALAN)
-        label(c, W_JALAN, "Navigasi")
+        label(c, W_JALAN, if (adaLokasi) "Peta" else "Peta · mencari GPS")
+        tulis(c, "© OpenStreetMap © CARTO", k.left + 14f * ss, k.bottom - 14f * ss, 9f * ss, rgb(0xFFFFFF, 0.55f))
         val lj = Math.round(lajuTampil).toString()
         val sz = 26f * ss
         val lw = lebarTeks(" km/j", 12f * ss, tfSedang)
