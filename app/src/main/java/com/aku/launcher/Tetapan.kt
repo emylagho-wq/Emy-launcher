@@ -21,7 +21,8 @@ enum class JenisWidget(val ms: String, val en: String) {
     MUZIK("Muzik", "Music"),
     RADIO("Radio", "Radio"),
     SERVIS("Penyelenggaraan", "Maintenance"),
-    SISTEM("Bateri / Memori", "Battery / Memory");
+    SISTEM("Bateri / Memori", "Battery / Memory"),
+    METER("Meter laju", "Speedometer");
 
     val nama: String get() = tr(ms, en)
 }
@@ -104,6 +105,10 @@ class Tetapan(ctx: Context) {
     var warna: Int get() = i("warna", 0); set(v) = pi("warna", v)                  // indeks dalam Tema.WARNA
     var fon: Int get() = i("fon", 0); set(v) = pi("fon", v)                        // indeks dalam Tema.FON
     var jamAnalog: Boolean get() = b("jamAnalog", false); set(v) = pb("jamAnalog", v)
+    var warnaIkutMod: Boolean get() = b("warnaIkutMod", true); set(v) = pb("warnaIkutMod", v)
+
+    // warna aksen sebenar: ikut mod pemanduan (Eco hijau, Comfort biru, Sport merah) atau warna tema
+    val aksen: Int get() = if (warnaIkutMod) WARNA_MOD[mod.coerceIn(0, 2)] else Tema.warna(warna)
     var wallpaperVersi: Int get() = i("wallpaper", 0); set(v) = pi("wallpaper", v) // 0 = tiada wallpaper
 
     // ===== Kereta =====
@@ -158,6 +163,6 @@ class Tetapan(ctx: Context) {
             JenisWidget.PETA, JenisWidget.MUZIK, JenisWidget.RADIO
         )
         val NAMA_MOD = arrayOf("ECO", "COMFORT", "SPORT")
-        val WARNA_MOD = intArrayOf(0x22C55E, 0x3B82F6, 0xEF4444)
+        val WARNA_MOD = intArrayOf(0x22C55E, 0x3B82F6, 0xFF2D2D)
     }
 }

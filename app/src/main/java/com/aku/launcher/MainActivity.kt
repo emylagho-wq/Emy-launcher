@@ -73,7 +73,8 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.BLACK
-        window.decorView.systemUiVisibility = 0
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        penuhSkrin()
         tetapan.pakaiBahasa()
         Ekualiser.mula(this)
         pasangSkrin()
@@ -82,6 +83,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         adegan?.onResume()
+        penuhSkrin()
         tetapan.pakaiBahasa()
         val gaya = simpanan.getString("gaya", "merah")
         if ((gaya == "3d") != (kereta != null)) pasangSkrin()
@@ -108,7 +110,6 @@ class MainActivity : Activity() {
         adegan = null
         papan = null
         if (gaya == "3d") {
-            window.decorView.systemUiVisibility = 0
             val a = Adegan3D(this)
             val k = Kereta(this)
             k.adegan = a
@@ -120,13 +121,12 @@ class MainActivity : Activity() {
             adegan = a
             kereta = k
         } else {
-            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or
-                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
             val p = Papan(this)
             skrin.addView(p, FrameLayout.LayoutParams(-1, -1))
             papan = p
         }
         setContentView(skrin)
+        penuhSkrin()
         muatIkon()
         paparSolat(false)
     }
@@ -201,6 +201,31 @@ class MainActivity : Activity() {
 
     fun bukaEq() = Ekualiser.dialog(this)
 
+    // ===== Skrin penuh: sorok bar status dan bar navigasi =====
+
+    private fun penuhSkrin() {
+        window.decorView.systemUiVisibility = (
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            )
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) penuhSkrin()
+    }
+
+    fun tetapkanWarnaSistem() = penuhSkrin()
+
+    // Peta: buka Google Maps (Waze kadang-kadang tergantung pada player)
+    fun bukaPeta() {
+        if (!buka("com.google.android.apps.maps")) ketikSlot(1, false)
+    }
+
     fun mintaAksesMuzik() {
         val ok = runCatching {
             startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
@@ -233,7 +258,7 @@ class MainActivity : Activity() {
     }
 
     fun ubahHad() {
-        val p = Palet(Tema.warna(tetapan.warna), tetapan.gelap)
+        val p = Palet(tetapan.aksen, tetapan.gelap)
         fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics).toInt()
         var had = tetapan.had
         val nilai = TextView(this).apply {
@@ -285,6 +310,7 @@ class MainActivity : Activity() {
         kotakVideoSemasa = k?.let { RectF(it) }
         val akar = papan?.parent as? FrameLayout ?: return
         if (k == null) {
+            tutupPenuhVideo()
             bekasVideo?.visibility = View.GONE
             webVideo?.evaluateJavascript("document.querySelectorAll('video').forEach(function(v){v.pause()})", null)
             return
@@ -303,7 +329,19 @@ class MainActivity : Activity() {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.mediaPlaybackRequiresUserGesture = false
-                webChromeClient = WebChromeClient()
+                webChromeClient = object : WebChromeClient() {
+                    override fun onShowCustomView(v: View, cb: CustomViewCallback) {
+                        tutupPenuhVideo()
+                        val akarP = papan?.parent as? FrameLayout ?: return cb.onCustomViewHidden()
+                        v.setBackgroundColor(Color.BLACK)
+                        akarP.addView(v, FrameLayout.LayoutParams(-1, -1))
+                        videoPenuh = v
+                        videoPenuhCb = cb
+                        penuhSkrin()
+                    }
+
+                    override fun onHideCustomView() = tutupPenuhVideo()
+                }
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(v: WebView, req: WebResourceRequest): Boolean {
                         val s = req.url.scheme ?: return true
@@ -339,7 +377,21 @@ class MainActivity : Activity() {
         bekas.visibility = View.VISIBLE
     }
 
+    private var videoPenuh: View? = null
+    private var videoPenuhCb: WebChromeClient.CustomViewCallback? = null
+
+    private fun tutupPenuhVideo() {
+        val v = videoPenuh ?: return
+        videoPenuh = null
+        (v.parent as? FrameLayout)?.removeView(v)
+        val cb = videoPenuhCb
+        videoPenuhCb = null
+        runCatching { cb?.onCustomViewHidden() }
+        penuhSkrin()
+    }
+
     fun tutupVideo() {
+        tutupPenuhVideo()
         kotakVideoSemasa = null
         val b = bekasVideo ?: return
         (b.parent as? FrameLayout)?.removeView(b)
@@ -456,6 +508,10 @@ class MainActivity : Activity() {
     // Ini skrin Home, jadi butang back tak buat apa-apa
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        if (videoPenuh != null) {
+            tutupPenuhVideo()
+            return
+        }
         val w = webVideo
         if (w != null && bekasVideo?.visibility == View.VISIBLE && w.canGoBack()) w.goBack()
     }

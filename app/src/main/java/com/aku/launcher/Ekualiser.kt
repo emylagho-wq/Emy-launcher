@@ -66,7 +66,7 @@ object Ekualiser {
             return
         }
         val t = Tetapan(act)
-        val p = Palet(Tema.warna(t.warna), t.gelap)
+        val p = Palet(t.aksen, t.gelap)
         fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, act.resources.displayMetrics).toInt()
 
         val akar = LinearLayout(act).apply {

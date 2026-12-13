@@ -241,7 +241,7 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
 
     fun muatTetapan() {
         tetapan.pakaiBahasa()
-        p = Palet(Tema.warna(tetapan.warna), tetapan.gelap)
+        p = Palet(tetapan.aksen, tetapan.gelap)
         petak = tetapan.petak
         tfSedang = Tema.fon(tetapan.fon, false)
         tfTebal = Tema.fon(tetapan.fon, true)
@@ -789,8 +789,9 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
 
         val flip = !jamAnalog && (kini - flipJam < FLIP_MS || kini - flipMin < FLIP_MS)
         val gerak = abs(lajuTampil - laju) > 0.3f || abs((arah - arahTampil + 540f) % 360f - 180f) > 0.5f
+        val adaMeter = petak.contains(JenisWidget.PETA) || petak.contains(JenisWidget.METER)
         val tunda = when {
-            flip || gerak || lebihHad -> 33L
+            flip || gerak || lebihHad || (mod == 2 && adaMeter) -> 33L
             main(muzik) && petak.contains(JenisWidget.MUZIK) -> 120L
             else -> 1000L - System.currentTimeMillis() % 1000L
         }
@@ -846,6 +847,7 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
             JenisWidget.RADIO -> lukisRadio(c, k, aktif)
             JenisWidget.SERVIS -> lukisServis(c, k)
             JenisWidget.SISTEM -> lukisSistem(c, k)
+            JenisWidget.METER -> lukisMeterWidget(c, k, aktif)
         }
         if (aktif) sorot(c, k, jejari)
         return vid
@@ -856,7 +858,7 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
             JenisWidget.KERETA -> act.bukaTetapan("kereta")
             JenisWidget.JAM -> runCatching { act.startActivity(Intent("android.intent.action.SHOW_ALARMS")) }
             JenisWidget.SOLAT -> act.pilihZon()
-            JenisWidget.PETA -> act.ketikSlot(0, false)
+            JenisWidget.PETA -> act.bukaPeta()
             JenisWidget.MUZIK -> when {
                 !adaAkses() -> act.mintaAksesMuzik()
                 !buka(muzik?.packageName) -> act.ketikSlot(2, false)
@@ -866,6 +868,7 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
                 !buka(appRadio) -> act.pilihAppRadio()
             }
             JenisWidget.SERVIS -> act.bukaTetapan("servis")
+            JenisWidget.METER -> act.ubahHad()
             JenisWidget.SISTEM -> runCatching {
                 act.startActivity(Intent(if (tiadaBateri) Settings.ACTION_SETTINGS else Intent.ACTION_POWER_USAGE_SUMMARY))
             }
@@ -966,7 +969,7 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
             val sz = muat(nm, pw - 8f * ss, 11f * ss, tfTebal)
             tulis(c, nm, kot.centerX(), kot.centerY(), sz, if (m == mod) rgb(0xFFFFFF) else p.teks2, tfTebal, Paint.Align.CENTER)
             if (aktif) {
-                tambahZon(kot, { mod = m; tetapan.mod = m; invalidate() })
+                tambahZon(kot, { tukarMod(m) })
                 sorot(c, kot, pillH / 2f)
             }
         }
@@ -1159,38 +1162,34 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
 
         label(c, k, if (adaLokasi) JenisWidget.PETA.nama else tr("Peta · mencari GPS", "Map · finding GPS"))
 
-        // lencana mod pemanduan
+        // lencana mod pemanduan (tekan untuk tukar mod)
         val nm = Tetapan.NAMA_MOD[mod]
         val wm = Tetapan.WARNA_MOD[mod]
         val lw = lebarTeks(nm, 10f * ss, tfTebal) + 16f * ss
         kot.set(k.right - 12f * ss - lw, k.top + 9f * ss, k.right - 12f * ss, k.top + 29f * ss)
         c.drawRoundRect(kot, 10f * ss, 10f * ss, isi(rgb(wm)))
         tulis(c, nm, kot.centerX(), kot.centerY(), 10f * ss, rgb(0xFFFFFF), tfTebal, Paint.Align.CENTER)
-
-        // meter laju bulat (kiri bawah)
-        val u = min(k.width(), k.height())
-        val r = max(30f * ss, min(u * 0.2f, 58f * ss))
-        val mx = k.left + 14f * ss + r
-        val my = k.bottom - 24f * ss - r
-        val lebih = lebihHad
-        val denyut = if (lebih) (0.5f + 0.5f * sin(SystemClock.uptimeMillis() / 120f)) else 0f
-        c.drawCircle(mx, my, r, isi(if (lebih) rgb(MERAH, 0.75f + 0.25f * denyut) else if (p.gelap) rgb(0x0B0B0D, 0.85f) else rgb(0xFFFFFF, 0.92f)))
-        kot.set(mx - r + 4f * ss, my - r + 4f * ss, mx + r - 4f * ss, my + r - 4f * ss)
-        val tebal = r * 0.12f
-        c.drawArc(kot, 135f, 270f, false, gar(p.trek, tebal))
-        val f = (lajuTampil / 200f).coerceIn(0f, 1f)
-        if (f > 0.003f) {
-            c.drawArc(kot, 135f, 270f * f, false, gar(if (lebih) rgb(0xFFFFFF) else rgb(wm), tebal))
+        if (aktif) {
+            kot.inset(-8f * ss, -8f * ss)
+            tambahZon(kot, { tukarMod((mod + 1) % 3) })
         }
-        val lj = Math.round(lajuTampil).toString()
-        val warnaTeks = if (lebih) rgb(0xFFFFFF) else p.teks
-        tulis(c, lj, mx, my - r * 0.06f, muat(lj, r * 1.3f, r * 0.62f, tfTebal), warnaTeks, tfTebal, Paint.Align.CENTER)
-        tulis(c, tr("km/j", "km/h"), mx, my + r * 0.42f, r * 0.2f, if (lebih) rgb(0xFFFFFF, 0.85f) else p.teks2, tfSedang, Paint.Align.CENTER)
+
+        // meter laju bertindih (kiri bawah), gaya ikut mod
+        val u = min(k.width(), k.height())
+        val r = max(30f * ss, min(u * (if (mod == 2) 0.23f else 0.2f), 64f * ss))
+        val mx = k.left + 14f * ss + r * (if (mod == 2) 1.1f else 1f)
+        val my = k.bottom - 24f * ss - r
+        c.save()
+        lt.rewind()
+        lt.addRoundRect(k, jejari, jejari, Path.Direction.CW)
+        c.clipPath(lt)
+        lukisMeter(c, mx, my, r, true)
+        c.restore()
 
         // papan had laju
         if (hadAktif) {
-            val hr = r * 0.52f
-            val hx = mx + r + 8f * ss + hr
+            val hr = r * 0.5f
+            val hx = mx + r * (if (mod == 2) 1.25f else 1f) + 8f * ss + hr
             val hy = my + r - hr
             c.drawCircle(hx, hy, hr, isi(rgb(0xFFFFFF)))
             c.drawCircle(hx, hy, hr - hr * 0.1f, gar(rgb(0xE11D2A), hr * 0.2f))
@@ -1202,6 +1201,298 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
             }
         }
         tulis(c, "© OpenStreetMap © CARTO", k.right - 10f * ss, k.bottom - 10f * ss, 8f * ss, p.teks3, jajar = Paint.Align.RIGHT)
+    }
+
+    private fun tukarMod(m: Int) {
+        mod = m
+        tetapan.mod = m
+        muatTetapan()
+        act.tetapkanWarnaSistem()
+    }
+
+    // =====================================================================
+    //  Meter laju: Eco (ringkas), Comfort (lembut), Sport (berapi)
+    // =====================================================================
+
+    // zarah bara api untuk meter Sport
+    private val baraN = 90
+    private val baraX = FloatArray(baraN)
+    private val baraY = FloatArray(baraN)
+    private val baraVx = FloatArray(baraN)
+    private val baraVy = FloatArray(baraN)
+    private val baraHayat = FloatArray(baraN)
+    private val baraMaks = FloatArray(baraN)
+    private val baraSaiz = FloatArray(baraN)
+    private var baraSpawn = 0f
+    private var baraMasa = 0L
+    private val tambahCahaya = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD)
+    }
+    private val rawak = java.util.Random()
+
+    private fun lukisMeter(c: Canvas, cx: Float, cy: Float, r: Float, kecil: Boolean) {
+        when (mod) {
+            0 -> meterEco(c, cx, cy, r)
+            1 -> meterComfort(c, cx, cy, r, kecil)
+            else -> meterSport(c, cx, cy, r, kecil)
+        }
+    }
+
+    private fun teksLaju(): String = Math.round(lajuTampil).toString()
+
+    private fun denyutHad(): Float =
+        if (lebihHad) 0.5f + 0.5f * sin(SystemClock.uptimeMillis() / 120f) else 0f
+
+    // ----- Eco: ringkas -----
+    private fun meterEco(c: Canvas, cx: Float, cy: Float, r: Float) {
+        val lebih = lebihHad
+        val d = denyutHad()
+        c.drawCircle(cx, cy, r, isi(if (lebih) rgb(MERAH, 0.75f + 0.25f * d) else if (p.gelap) rgb(0x0B0B0D, 0.88f) else rgb(0xFFFFFF, 0.94f)))
+        kot.set(cx - r + 5f * ss, cy - r + 5f * ss, cx + r - 5f * ss, cy + r - 5f * ss)
+        val tebal = r * 0.09f
+        c.drawArc(kot, 135f, 270f, false, gar(p.trek, tebal))
+        val f = (lajuTampil / 200f).coerceIn(0f, 1f)
+        if (f > 0.003f) c.drawArc(kot, 135f, 270f * f, false, gar(if (lebih) rgb(0xFFFFFF) else rgb(p.aksen), tebal))
+        val lj = teksLaju()
+        val wt = if (lebih) rgb(0xFFFFFF) else p.teks
+        tulis(c, lj, cx, cy - r * 0.08f, muat(lj, r * 1.3f, r * 0.6f, tfTebal), wt, tfTebal, Paint.Align.CENTER)
+        // daun kecil + ECO
+        val dy = cy + r * 0.42f
+        val ds = r * 0.12f
+        lt.rewind()
+        lt.moveTo(cx - r * 0.3f, dy + ds * 0.6f)
+        lt.quadTo(cx - r * 0.3f, dy - ds, cx - r * 0.3f + ds * 1.6f, dy - ds)
+        lt.quadTo(cx - r * 0.3f + ds * 1.6f, dy + ds * 0.6f, cx - r * 0.3f, dy + ds * 0.6f)
+        c.drawPath(lt, isi(if (lebih) rgb(0xFFFFFF) else rgb(p.aksen)))
+        tulis(c, tr("km/j", "km/h"), cx + r * 0.08f, dy, r * 0.17f, if (lebih) rgb(0xFFFFFF, 0.85f) else p.teks2, tfSedang, Paint.Align.CENTER)
+    }
+
+    // ----- Comfort: lembut dan elegan -----
+    private fun meterComfort(c: Canvas, cx: Float, cy: Float, r: Float, kecil: Boolean) {
+        val lebih = lebihHad
+        val d = denyutHad()
+        val biru = p.aksen
+        // muka dengan cahaya lembut
+        c.drawCircle(cx, cy, r * 1.08f, isiG(rad(cx, cy, r * 1.08f, 0.8f to rgb(biru, 0.25f), 1f to rgb(biru, 0f))))
+        c.drawCircle(cx, cy, r, isiG(rad(cx, cy - r * 0.4f, r * 1.4f,
+            0f to (if (p.gelap) Palet.campur(biru, 0x0A0F1E, 0.78f) else Palet.campur(biru, 0xFFFFFF, 0.88f)),
+            1f to (if (p.gelap) rgb(0x05070D) else rgb(0xEEF3FB)))))
+        if (lebih) c.drawCircle(cx, cy, r, isi(rgb(MERAH, 0.45f + 0.35f * d)))
+        c.drawCircle(cx, cy, r - 1f * ss, gar(rgb(biru, 0.5f), 1.2f * ss))
+        val ra = r * 0.84f
+        kot.set(cx - ra, cy - ra, cx + ra, cy + ra)
+        val tebal = r * 0.06f
+        c.drawArc(kot, 135f, 270f, false, gar(p.trek, tebal))
+        // tanda
+        for (i in 0..20) {
+            val a = Math.toRadians(135.0 + i * 13.5)
+            val besar = i % 5 == 0
+            val r0 = ra - tebal * (if (besar) 2.6f else 1.8f)
+            val r1 = ra - tebal * 1.1f
+            val cs = cos(a).toFloat()
+            val sn = sin(a).toFloat()
+            c.drawLine(cx + cs * r0, cy + sn * r0, cx + cs * r1, cy + sn * r1,
+                gar(if (besar) p.teks2 else p.teks3, (if (besar) 1.8f else 1f) * ss))
+            if (besar && !kecil) {
+                val rn = ra - tebal * 4.3f
+                tulis(c, (i * 10).toString(), cx + cs * rn, cy + sn * rn, r * 0.09f, p.teks3, tfSedang, Paint.Align.CENTER)
+            }
+        }
+        val f = (lajuTampil / 200f).coerceIn(0f, 1f)
+        if (f > 0.003f) {
+            val sg = android.graphics.SweepGradient(cx, cy, intArrayOf(rgb(Palet.campur(biru, 0xFFFFFF, 0.55f)), rgb(biru), rgb(Palet.campur(biru, 0xFFFFFF, 0.3f))), floatArrayOf(0f, 0.5f, 0.75f))
+            c.save()
+            c.rotate(135f, cx, cy)
+            c.drawArc(kot, 0f, 270f * f, false, gar(rgb(biru, 0.25f), tebal * 3.2f))
+            c.drawArc(kot, 0f, 270f * f, false, gar(rgb(0xFFFFFF), tebal).also { it.shader = sg })
+            c.restore()
+            val a = Math.toRadians(135.0 + 270.0 * f)
+            val ex = cx + cos(a).toFloat() * ra
+            val ey = cy + sin(a).toFloat() * ra
+            c.drawCircle(ex, ey, tebal * 1.6f, isi(rgb(biru, 0.35f)))
+            c.drawCircle(ex, ey, tebal * 0.9f, isi(rgb(0xFFFFFF)))
+        }
+        val lj = teksLaju()
+        val tfNipis = Typeface.create("sans-serif-light", Typeface.NORMAL)
+        val wt = if (lebih) rgb(0xFFFFFF) else p.teks
+        tulis(c, lj, cx, cy - r * 0.04f, muat(lj, r * 1.1f, r * 0.58f, tfNipis), wt, tfNipis, Paint.Align.CENTER)
+        tulis(c, tr("km/j", "km/h"), cx, cy + r * 0.36f, r * 0.15f, if (lebih) rgb(0xFFFFFF, 0.85f) else p.teks2, tfSedang, Paint.Align.CENTER)
+        if (!kecil) tulis(c, "COMFORT", cx, cy + r * 0.62f, r * 0.1f, rgb(biru), tfTebal, Paint.Align.CENTER)
+    }
+
+    // ----- Sport: merah, berapi -----
+    private fun kemaskiniBara(cx: Float, cy: Float, r: Float, kuasa: Float, f: Float) {
+        val kini = SystemClock.uptimeMillis()
+        val dt = if (baraMasa == 0L) 0.016f else min(0.05f, (kini - baraMasa) / 1000f)
+        baraMasa = kini
+        for (i in 0 until baraN) {
+            if (baraHayat[i] <= 0f) continue
+            baraHayat[i] -= dt
+            baraVy[i] -= 60f * ss * dt          // api naik ke atas
+            baraX[i] += baraVx[i] * dt
+            baraY[i] += baraVy[i] * dt
+        }
+        baraSpawn += dt * (25f + 140f * kuasa)
+        val hujung = max(0.3f, f)
+        while (baraSpawn >= 1f) {
+            baraSpawn -= 1f
+            val i = (0 until baraN).firstOrNull { baraHayat[it] <= 0f } ?: break
+            val a = Math.toRadians(135.0 + 270.0 * hujung * rawak.nextFloat())
+            val cs = cos(a).toFloat()
+            val sn = sin(a).toFloat()
+            baraX[i] = cx + cs * r
+            baraY[i] = cy + sn * r
+            val laju0 = (20f + 70f * rawak.nextFloat()) * ss * (0.6f + kuasa)
+            baraVx[i] = cs * laju0 + (rawak.nextFloat() - 0.5f) * 20f * ss
+            baraVy[i] = sn * laju0 - 30f * ss
+            baraMaks[i] = 0.45f + 0.6f * rawak.nextFloat()
+            baraHayat[i] = baraMaks[i]
+            baraSaiz[i] = (2.5f + 4.5f * rawak.nextFloat()) * ss * (r / (60f * ss)).coerceIn(0.6f, 1.6f)
+        }
+    }
+
+    private fun meterSport(c: Canvas, cx: Float, cy: Float, r: Float, kecil: Boolean) {
+        val lebih = lebihHad
+        val d = denyutHad()
+        val t = SystemClock.uptimeMillis() / 1000f
+        val f = (lajuTampil / 200f).coerceIn(0f, 1f)
+        val kuasa = (0.3f + 0.7f * (lajuTampil / 140f)).coerceIn(0.3f, 1f)
+
+        // korona api di keliling meter
+        val lebarApi = r * (0.22f + 0.28f * kuasa)
+        val R = r + lebarApi
+        val hujung = max(0.35f, f)
+        lt.rewind()
+        val langkah = 4
+        val n = max(8, (270f * hujung / langkah).toInt())
+        for (i in 0..n) {
+            val sud = 135f + 270f * hujung * i / n
+            val a = Math.toRadians(sud.toDouble())
+            val bising = 0.5f + 0.25f * sin(sud * 0.21f + t * 11f) + 0.25f * sin(sud * 0.093f - t * 7.3f)
+            val h = r * 0.97f + lebarApi * bising.coerceIn(0.05f, 1f)
+            val x = cx + cos(a).toFloat() * h
+            val y = cy + sin(a).toFloat() * h
+            if (i == 0) lt.moveTo(x, y) else lt.lineTo(x, y)
+        }
+        for (i in n downTo 0) {
+            val sud = 135f + 270f * hujung * i / n
+            val a = Math.toRadians(sud.toDouble())
+            lt.lineTo(cx + cos(a).toFloat() * r * 0.85f, cy + sin(a).toFloat() * r * 0.85f)
+        }
+        lt.close()
+        val api = rad(cx, cy, R,
+            0f to rgb(0xFF2200, 0f), (r * 0.86f / R) to rgb(0xFFF1A8, 0.95f), (r * 1.02f / R) to rgb(0xFFB300, 0.9f),
+            ((r + lebarApi * 0.5f) / R) to rgb(0xFF4D00, 0.75f), 1f to rgb(0xC80000, 0f))
+        tambahCahaya.shader = api
+        tambahCahaya.style = Paint.Style.FILL
+        c.drawPath(lt, tambahCahaya)
+        tambahCahaya.shader = null
+
+        // muka karbon gelap
+        c.drawCircle(cx, cy, r, isiG(rad(cx, cy, r, 0f to rgb(0x2A0505), 0.7f to rgb(0x120202), 1f to rgb(0x000000))))
+        if (lebih) c.drawCircle(cx, cy, r, isi(rgb(0xFF0000, 0.25f + 0.35f * d)))
+        c.drawCircle(cx, cy, r, gar(rgb(0xFF2D2D, 0.9f), 2f * ss))
+
+        // segmen LED
+        val ra = r * 0.84f
+        val seg = 36
+        val sw = 270f / seg
+        kot.set(cx - ra, cy - ra, cx + ra, cy + ra)
+        val tebal = r * 0.12f
+        for (i in 0 until seg) {
+            val nyala = (i + 0.5f) / seg <= f
+            val g = i.toFloat() / seg
+            val w = if (nyala) (if (g < 0.5f) 0xFFB300 else if (g < 0.8f) 0xFF5A00 else 0xFF1A1A) else 0x5A0A0A
+            c.drawArc(kot, 135f + i * sw + 0.8f, sw - 1.6f, false, gar(rgb(w, if (nyala) 1f else 0.6f), tebal, false))
+        }
+        if (f > 0.01f) {
+            c.drawArc(kot, 135f, 270f * f, false, gar(rgb(0xFF3B00, 0.25f), tebal * 2.4f, false))
+        }
+
+        // jarum
+        val aj = Math.toRadians(135.0 + 270.0 * f)
+        val jx = cx + cos(aj).toFloat() * ra * 0.98f
+        val jy = cy + sin(aj).toFloat() * ra * 0.98f
+        c.drawLine(cx, cy, jx, jy, gar(rgb(0xFF2D2D, 0.35f), 6f * ss))
+        c.drawLine(cx, cy, jx, jy, gar(rgb(0xFFE0E0), 2f * ss))
+        c.drawCircle(cx, cy, r * 0.42f, isiG(rad(cx, cy, r * 0.42f, 0f to rgb(0x1A0202), 1f to rgb(0x070000))))
+        c.drawCircle(cx, cy, r * 0.42f, gar(rgb(0xFF2D2D, 0.6f), 1.2f * ss))
+
+        // nombor condong dengan cahaya merah
+        val lj = teksLaju()
+        val sz = muat(lj, r * 0.75f, r * 0.42f, tfTebal)
+        tp.textSkewX = -0.22f
+        tp.setShadowLayer(8f * ss, 0f, 0f, rgb(0xFF2200))
+        tulis(c, lj, cx, cy - r * 0.04f, sz, rgb(0xFFFFFF), tfTebal, Paint.Align.CENTER)
+        tp.clearShadowLayer()
+        tulis(c, tr("km/j", "km/h"), cx, cy + r * 0.24f, r * 0.11f, rgb(0xFFB3B3), tfTebal, Paint.Align.CENTER)
+        tp.textSkewX = 0f
+        if (!kecil) {
+            tp.textSkewX = -0.22f
+            tulis(c, "SPORT", cx, cy + r * 0.66f, r * 0.12f, rgb(0xFF2D2D), tfTebal, Paint.Align.CENTER)
+            tp.textSkewX = 0f
+        }
+
+        // bara api terbang
+        kemaskiniBara(cx, cy, r * 1.02f, kuasa, f)
+        tambahCahaya.style = Paint.Style.FILL
+        for (i in 0 until baraN) {
+            if (baraHayat[i] <= 0f) continue
+            val h = baraHayat[i] / baraMaks[i]
+            val w = when {
+                h > 0.7f -> 0xFFE680
+                h > 0.4f -> 0xFF8A00
+                else -> 0xE81800
+            }
+            tambahCahaya.color = rgb(w, (h * 0.95f).coerceIn(0f, 1f))
+            c.drawCircle(baraX[i], baraY[i], baraSaiz[i] * (0.4f + 0.6f * h), tambahCahaya)
+        }
+    }
+
+    // ----- Widget meter laju penuh -----
+    private fun lukisMeterWidget(c: Canvas, k: RectF, aktif: Boolean) {
+        c.save()
+        lt.rewind()
+        lt.addRoundRect(k, jejari, jejari, Path.Direction.CW)
+        c.clipPath(lt)
+        if (mod == 2) {
+            // garisan laju bergerak di latar
+            val t = SystemClock.uptimeMillis() / 1000f
+            val kuasa = (0.25f + lajuTampil / 120f).coerceIn(0.25f, 1.2f)
+            for (i in 0 until 14) {
+                val y = k.top + k.height() * ((i * 0.37f + 0.05f) % 1f)
+                val pj = k.width() * (0.15f + 0.2f * ((i * 0.53f) % 1f))
+                val x = k.right - ((t * k.width() * (0.6f + kuasa) + i * 97f * ss) % (k.width() + pj))
+                c.drawLine(x, y, x + pj, y, gar(rgb(0xFF3B00, 0.08f + 0.12f * kuasa), 2f * ss))
+            }
+        }
+        c.restore()
+        label(c, k, JenisWidget.METER.nama)
+        val nm = Tetapan.NAMA_MOD[mod]
+        tulis(c, nm, k.right - 16f * ss, k.top + 18f * ss, 11f * ss, rgb(p.aksen), tfTebal, Paint.Align.RIGHT)
+        if (aktif) {
+            kot.set(k.right - 90f * ss, k.top, k.right, k.top + 36f * ss)
+            tambahZon(kot, { tukarMod((mod + 1) % 3) })
+        }
+        val r = min(k.width(), k.height() - 30f * ss) * (if (mod == 2) 0.34f else 0.4f)
+        c.save()
+        lt.rewind()
+        lt.addRoundRect(k, jejari, jejari, Path.Direction.CW)
+        c.clipPath(lt)
+        lukisMeter(c, k.centerX(), k.centerY() + 12f * ss, r, false)
+        c.restore()
+        if (hadAktif) {
+            val hr = min(r * 0.3f, 26f * ss)
+            val hx = k.right - 14f * ss - hr
+            val hy = k.bottom - 14f * ss - hr
+            c.drawCircle(hx, hy, hr, isi(rgb(0xFFFFFF)))
+            c.drawCircle(hx, hy, hr - hr * 0.1f, gar(rgb(0xE11D2A), hr * 0.2f))
+            tulis(c, had.toString(), hx, hy, muat(had.toString(), hr * 1.1f, hr * 0.8f, tfTebal), rgb(0x111111), tfTebal, Paint.Align.CENTER)
+            if (aktif) {
+                kot.set(hx - hr, hy - hr, hx + hr, hy + hr)
+                tambahZon(kot, { act.ubahHad() })
+            }
+        }
     }
 
     // ----- Muzik -----

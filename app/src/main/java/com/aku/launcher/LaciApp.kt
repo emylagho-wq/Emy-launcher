@@ -39,7 +39,7 @@ class LaciApp(
     }
 
     private val tetapan = Tetapan(act)
-    private val p = Palet(Tema.warna(tetapan.warna), tetapan.gelap)
+    private val p = Palet(tetapan.aksen, tetapan.gelap)
     private val tf = Tema.fon(tetapan.fon, false)
     private val tfTebal = Tema.fon(tetapan.fon, true)
     private var semua: List<App> = emptyList()

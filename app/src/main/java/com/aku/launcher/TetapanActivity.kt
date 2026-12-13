@@ -61,13 +61,24 @@ class TetapanActivity : Activity() {
         t.pakaiBahasa()
         setTheme(if (t.gelap) android.R.style.Theme_DeviceDefault_NoActionBar else android.R.style.Theme_DeviceDefault_Light_NoActionBar)
         super.onCreate(savedInstanceState)
-        p = Palet(Tema.warna(t.warna), t.gelap)
+        p = Palet(t.aksen, t.gelap)
         tf = Tema.fon(t.fon, false)
         tfTebal = Tema.fon(t.fon, true)
         window.statusBarColor = p.latar3
+        penuh()
         bina()
         val nak = intent.getStringExtra(BAHAGIAN)
         if (nak != null) skrol.post { bahagian[nak]?.let { skrol.smoothScrollTo(0, it.top - dp(8f)) } }
+    }
+
+    private fun penuh() {
+        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) penuh()
     }
 
     // =====================================================================
@@ -125,9 +136,12 @@ class TetapanActivity : Activity() {
 
         // ===== Pemanduan =====
         val kad2 = kad("pandu", tr("Pemanduan", "Driving"))
-        pilihan(kad2, tr("Mod pemanduan", "Drive mode"), Tetapan.NAMA_MOD.toList(), t.mod) { t.mod = it }
-        nota(kad2, tr("Mod ini untuk paparan sahaja (warna dan lencana). Player tidak boleh ubah enjin kereta.",
-            "Drive mode is for display only (colours and badge). The player cannot change the car's engine."))
+        pilihan(kad2, tr("Mod pemanduan", "Drive mode"), Tetapan.NAMA_MOD.toList(), t.mod) {
+            t.mod = it
+            if (t.warnaIkutMod) recreate()
+        }
+        nota(kad2, tr("Eco: hijau, meter ringkas. Comfort: biru, meter lembut. Sport: merah, meter berapi. Mod ini untuk paparan sahaja; player tidak boleh ubah enjin kereta.",
+            "Eco: green, simple meter. Comfort: blue, smooth meter. Sport: red, flaming meter. Display only; the player cannot change the car's engine."))
         barisHad(kad2)
         suis(kad2, tr("Amaran had laju", "Speed limit warning"), t.hadAktif) { t.hadAktif = it }
         suis(kad2, tr("Bunyi amaran", "Warning sound"), t.bunyi) { t.bunyi = it }
@@ -150,7 +164,11 @@ class TetapanActivity : Activity() {
             t.modTema = mods[it]
             recreate()
         }
-        warna(kad4)
+        suis(kad4, tr("Warna ikut mod pemanduan", "Colour follows drive mode"), t.warnaIkutMod) {
+            t.warnaIkutMod = it
+            recreate()
+        }
+        if (!t.warnaIkutMod) warna(kad4)
         pilihan(kad4, tr("Fon", "Font"), Tema.FON.map { it.first }, t.fon) {
             t.fon = it
             recreate()
