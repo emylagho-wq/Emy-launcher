@@ -257,6 +257,14 @@ class MainActivity : Activity() {
             .show()
     }
 
+    fun pilihWidgetBaru() {
+        val jenis = JenisWidget.values()
+        AlertDialog.Builder(this)
+            .setTitle(tr("Tambah widget", "Add widget"))
+            .setItems(jenis.map { it.nama }.toTypedArray()) { _, i -> papan?.tambahWidget(jenis[i]) }
+            .show()
+    }
+
     fun ubahHad() {
         val p = Palet(tetapan.aksen, tetapan.gelap)
         fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics).toInt()

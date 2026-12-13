@@ -48,7 +48,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-// Skrin utama gaya widget. Enam petak widget (boleh tukar dan pindah),
+// Skrin utama gaya widget. Widget dalam grid berhalaman (boleh tambah, buang, pindah, ubah saiz),
 // bar app di kanan, dan tema/bahasa/fon ikut Tetapan.
 class Papan(private val act: MainActivity) : View(act), LocationListener {
 
@@ -62,7 +62,11 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
     // ===== Tetapan =====
     private val tetapan = Tetapan(act)
     private var p = Palet(Tema.warna(0), true)
-    private var petak: List<JenisWidget> = Tetapan.PETAK_ASAL
+    private var item: MutableList<ItemWidget> = ArrayList()
+    private var hal = 0               // halaman widget semasa
+    private var geser = 0f            // animasi tukar halaman
+    private val bilHal: Int get() = max(1, (item.maxOfOrNull { it.hal } ?: 0) + 1)
+    private fun adaDiHal(j: JenisWidget) = item.any { it.hal == hal && it.jenis == j }
     private var tfSedang: Typeface = Typeface.DEFAULT
     private var tfTebal: Typeface = Typeface.DEFAULT_BOLD
     private var jamAnalog = false
@@ -153,7 +157,11 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
     private var ss = 1f
     private var jejari = 0f
     private var sedia = false
-    private val kotak = Array(6) { RectF() }
+    private val kotak = ArrayList<RectF>()   // kotak skrin untuk setiap item
+    private val kawasan = RectF()            // kawasan grid widget
+    private var cw = 1f                      // lebar satu petak grid (termasuk jarak)
+    private var ch = 1f                      // tinggi satu petak grid (termasuk jarak)
+    private var jarak = 0f
     private val sisi = RectF()
     private val slot = Array(6) { RectF() }
     private val butTetapan = RectF()
@@ -188,6 +196,15 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
     private var seretX = 0f
     private var seretY = 0f
     private var bergerak = false
+    private var saiz = -1             // item yang sedang diubah saiz
+    private var leret = false         // sentuhan di ruang kosong (leret halaman)
+    private val tahanKosong = Runnable {
+        if (ubah) return@Runnable
+        panjang = true
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        ubah = true
+        invalidate()
+    }
     private val tahanKerja = Runnable {
         val z = ditekan ?: return@Runnable
         if (ubah) return@Runnable
@@ -242,7 +259,8 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
     fun muatTetapan() {
         tetapan.pakaiBahasa()
         p = Palet(tetapan.aksen, tetapan.gelap)
-        petak = tetapan.petak
+        item = tetapan.susunan
+        hal = hal.coerceIn(0, bilHal - 1)
         tfSedang = Tema.fon(tetapan.fon, false)
         tfTebal = Tema.fon(tetapan.fon, true)
         jamAnalog = tetapan.jamAnalog
@@ -256,7 +274,7 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
         servis = tetapan.servis
         appRadio = tetapan.appRadio.ifEmpty { cariAppRadio() ?: "" }
         peta.tetapkan(p.gelap, p.aksen)
-        if (!petak.contains(JenisWidget.MUZIK) && video) video = false
+        if (item.none { it.jenis == JenisWidget.MUZIK } && video) video = false
         val v = tetapan.wallpaperVersi
         if (v != wallpaperVersi) {
             wallpaperVersi = v
@@ -469,7 +487,7 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
     }
 
     private fun petakDi(x: Float, y: Float): Int {
-        for (i in 0 until 6) if (kotak[i].contains(x, y)) return i
+        for (i in item.indices.reversed()) if (item[i].hal == hal && kotak.getOrNull(i)?.contains(x, y) == true) return i
         return -1
     }
 
@@ -481,19 +499,25 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
                 sentuhY = e.y
                 panjang = false
                 bergerak = false
+                leret = false
                 ditekan = zonDi(e.x, e.y)
                 if (ubah) {
-                    // dalam mod susun: hanya butang mod susun dan badan widget
+                    // dalam mod susun: butang mod susun, pemegang saiz, badan widget
                     val z = ditekan
-                    if (z != null && z.petak < 0 && z.lama == null && zonUbah.contains(z)) {
-                        // butang Siap / Set semula
-                    } else {
+                    if (z == null || !zonUbah.contains(z)) {
                         ditekan = null
-                        val pt = petakDi(e.x, e.y)
-                        if (pt >= 0) seret = pt
+                        val ps = pemegangDi(e.x, e.y)
+                        val pt = if (ps >= 0) -1 else petakDi(e.x, e.y)
+                        when {
+                            ps >= 0 -> saiz = ps
+                            pt >= 0 -> seret = pt
+                            else -> leret = true
+                        }
                     }
-                } else if (ditekan != null) {
-                    postDelayed(tahanKerja, ViewConfiguration.getLongPressTimeout().toLong())
+                } else {
+                    if (ditekan != null) postDelayed(tahanKerja, ViewConfiguration.getLongPressTimeout().toLong())
+                    else if (kawasan.contains(e.x, e.y)) postDelayed(tahanKosong, ViewConfiguration.getLongPressTimeout().toLong())
+                    leret = kawasan.contains(e.x, e.y)
                 }
                 seretX = e.x
                 seretY = e.y
@@ -501,64 +525,207 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
             }
             MotionEvent.ACTION_MOVE -> {
                 if (abs(e.x - sentuhX) > tolak || abs(e.y - sentuhY) > tolak) {
-                    bergerak = true
-                    if (!ubah && ditekan != null) {
-                        removeCallbacks(tahanKerja)
-                        ditekan = null
-                        invalidate()
+                    if (!bergerak) {
+                        bergerak = true
+                        removeCallbacks(tahanKosong)
+                        if (!ubah && ditekan != null) {
+                            removeCallbacks(tahanKerja)
+                            ditekan = null
+                        }
                     }
                 }
-                if (seret >= 0) {
+                if (seret >= 0 || saiz >= 0) {
                     seretX = e.x
                     seretY = e.y
+                    if (saiz >= 0) ubahSaiz(e.x, e.y)
                     invalidate()
                 }
             }
             MotionEvent.ACTION_UP -> {
                 removeCallbacks(tahanKerja)
+                removeCallbacks(tahanKosong)
                 val z = ditekan
                 ditekan = null
-                if (seret >= 0) {
+                if (saiz >= 0) {
+                    saiz = -1
+                    simpanSusunan()
+                } else if (seret >= 0) {
                     val dari = seret
                     seret = -1
-                    if (bergerak) {
-                        val ke = petakDi(e.x, e.y)
-                        if (ke >= 0 && ke != dari) tukarPetak(dari, ke)
-                    } else if (!panjang) {
-                        act.pilihWidget(dari)
-                    }
+                    if (bergerak) letak(dari, e.x, e.y)
+                    else if (!panjang) act.pilihWidget(dari)
                 } else if (z != null && !panjang && !bergerak) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                     z.tindak()
+                } else if (leret && bergerak && !panjang) {
+                    val dx = e.x - sentuhX
+                    val dy = e.y - sentuhY
+                    if (abs(dx) > 60f * ss && abs(dx) > abs(dy) * 1.3f) tukarHal(if (dx < 0) 1 else -1)
                 }
+                leret = false
                 invalidate()
             }
             MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(tahanKerja)
+                removeCallbacks(tahanKosong)
                 ditekan = null
                 seret = -1
+                if (saiz >= 0) {
+                    saiz = -1
+                    simpanSusunan()
+                }
+                leret = false
                 invalidate()
             }
         }
         return true
     }
 
-    private fun tukarPetak(a: Int, b: Int) {
-        val l = petak.toMutableList()
-        val t = l[a]
-        l[a] = l[b]
-        l[b] = t
-        petak = l
-        tetapan.petak = l
+    // ----- Susunan widget -----
+    private fun simpanSusunan() {
+        tetapan.susunan = item
+    }
+
+    private fun tukarHal(d: Int) {
+        // dalam mod susun boleh pergi ke satu halaman kosong baru
+        val maks = if (ubah) bilHal else bilHal - 1
+        val n = (hal + d).coerceIn(0, maks)
+        if (n == hal) return
+        hal = n
+        geser = d * kawasan.width() * 0.5f
         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        invalidate()
+    }
+
+    // buang halaman kosong (dipanggil bila keluar mod susun)
+    private fun padatHalaman() {
+        val ada = item.map { it.hal }.distinct().sorted()
+        val peta = ada.withIndex().associate { (i, h) -> h to i }
+        item.forEach { it.hal = peta[it.hal] ?: 0 }
+        hal = (peta[hal] ?: hal).coerceIn(0, bilHal - 1)
+        simpanSusunan()
+    }
+
+    private fun bebas(c: ItemWidget, abai: ItemWidget?) = c.muat() && item.none { it !== abai && it.bertindih(c) }
+
+    private fun letak(dari: Int, x: Float, y: Float) {
+        val a = item.getOrNull(dari) ?: return
+        val ke = petakDi(x, y)
+        if (ke >= 0 && ke != dari) {
+            // jatuh atas widget lain: tukar tempat dan saiz jika kedua-duanya muat
+            val b = item[ke]
+            if (b.w >= ItemWidget.minW(a.jenis) && b.h >= ItemWidget.minH(a.jenis) &&
+                a.w >= ItemWidget.minW(b.jenis) && a.h >= ItemWidget.minH(b.jenis)
+            ) {
+                val t = a.salin()
+                a.x = b.x; a.y = b.y; a.w = b.w; a.h = b.h
+                b.x = t.x; b.y = t.y; b.w = t.w; b.h = t.h
+                simpanSusunan()
+                performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                return
+            }
+        }
+        val k = kotak.getOrNull(dari) ?: return
+        val nx = Math.round((k.left + x - sentuhX - kawasan.left) / cw).coerceIn(0, ItemWidget.LAJUR - a.w)
+        val ny = Math.round((k.top + y - sentuhY - kawasan.top) / ch).coerceIn(0, ItemWidget.BARIS - a.h)
+        val c = a.salin().also { it.x = nx; it.y = ny }
+        if (bebas(c, a)) {
+            a.x = nx
+            a.y = ny
+            simpanSusunan()
+            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        }
+    }
+
+    private fun ubahSaiz(x: Float, y: Float) {
+        val a = item.getOrNull(saiz) ?: return
+        val kiri = kawasan.left + a.x * cw
+        val atas = kawasan.top + a.y * ch
+        val nw = Math.round((x - kiri + jarak) / cw).coerceIn(ItemWidget.minW(a.jenis), ItemWidget.LAJUR - a.x)
+        val nh = Math.round((y - atas + jarak) / ch).coerceIn(ItemWidget.minH(a.jenis), ItemWidget.BARIS - a.y)
+        if (nw == a.w && nh == a.h) return
+        for ((w, h) in listOf(nw to nh, nw to a.h, a.w to nh)) {
+            val c = a.salin().also { it.w = w; it.h = h }
+            if (bebas(c, a)) {
+                if (w != a.w || h != a.h) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                a.w = w
+                a.h = h
+                return
+            }
+        }
+    }
+
+    // cari tempat kosong untuk widget baru: halaman semasa dulu, kemudian halaman lain, kemudian halaman baru
+    fun tambahWidget(j: JenisWidget) {
+        val saizCuba = listOf(
+            ItemWidget.asalW(j) to ItemWidget.asalH(j),
+            ItemWidget.minW(j) to ItemWidget.asalH(j),
+            ItemWidget.asalW(j) to ItemWidget.minH(j),
+            ItemWidget.minW(j) to ItemWidget.minH(j)
+        ).distinct()
+        val halCuba = listOf(hal) + (0 until bilHal).filter { it != hal } + bilHal
+        for (h in halCuba) for ((w, t) in saizCuba) {
+            for (y in 0..ItemWidget.BARIS - t) for (x in 0..ItemWidget.LAJUR - w) {
+                val c = ItemWidget(j, h, x, y, w, t)
+                if (bebas(c, null)) {
+                    item.add(c)
+                    if (h != hal) {
+                        geser = (if (h > hal) 1 else -1) * kawasan.width() * 0.5f
+                        hal = h
+                    }
+                    ubah = true
+                    simpanSusunan()
+                    invalidate()
+                    return
+                }
+            }
+        }
+    }
+
+    private fun buangWidget(i: Int) {
+        if (i !in item.indices) return
+        item.removeAt(i)
+        simpanSusunan()
+        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        invalidate()
     }
 
     fun tetapkanPetak(i: Int, j: JenisWidget) {
-        val l = petak.toMutableList()
-        l[i] = j
-        petak = l
-        tetapan.petak = l
+        val a = item.getOrNull(i) ?: return
+        a.jenis = j
+        // besarkan jika terlalu kecil untuk jenis baru (jika ada ruang)
+        val w = max(a.w, ItemWidget.minW(j))
+        val h = max(a.h, ItemWidget.minH(j))
+        if (w != a.w || h != a.h) {
+            val c = a.salin().also { it.w = w; it.h = h; it.x = min(it.x, ItemWidget.LAJUR - w); it.y = min(it.y, ItemWidget.BARIS - h) }
+            if (bebas(c, a)) { a.x = c.x; a.y = c.y; a.w = w; a.h = h }
+        }
+        simpanSusunan()
         invalidate()
+    }
+
+    private fun susunKotak() {
+        while (kotak.size < item.size) kotak.add(RectF())
+        for (i in item.indices) {
+            val a = item[i]
+            kotak[i].set(
+                kawasan.left + a.x * cw, kawasan.top + a.y * ch,
+                kawasan.left + (a.x + a.w) * cw - jarak, kawasan.top + (a.y + a.h) * ch - jarak
+            )
+        }
+    }
+
+    // pemegang ubah saiz (bucu kanan bawah) dalam mod susun
+    private fun pemegangDi(x: Float, y: Float): Int {
+        val rj = 28f * ss
+        for (i in item.indices.reversed()) {
+            if (item[i].hal != hal) continue
+            val k = kotak.getOrNull(i) ?: continue
+            val dx = x - (k.right - 4f * ss)
+            val dy = y - (k.bottom - 4f * ss)
+            if (dx * dx + dy * dy < rj * rj) return i
+        }
+        return -1
     }
 
     private val zonUbah = ArrayList<Zon>()
@@ -676,24 +843,10 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
         val sbw = max(64f * ss, ww * 0.075f)
         sisi.set(ww - pd - sbw, pd, ww - pd, hh - pd)
 
-        val x0 = pd
-        val x1 = sisi.left - g
-        val lebar = x1 - x0 - 2f * g
-        val ca = lebar * 0.25f
-        val cb = lebar * 0.43f
-        val bx = x0 + ca + g
-        val cx = bx + cb + g
-        val atasH = (hh - 2f * pd - g) * 0.45f
-        val y1 = pd + atasH
-        val y2 = y1 + g
-        val y3 = hh - pd
-
-        kotak[0].set(x0, pd, x0 + ca, y1)
-        kotak[1].set(bx, pd, bx + cb, y1)
-        kotak[2].set(cx, pd, x1, y1)
-        kotak[3].set(x0, y2, x0 + ca, y3)
-        kotak[4].set(bx, y2, bx + cb, y3)
-        kotak[5].set(cx, y2, x1, y3)
+        kawasan.set(pd, pd, sisi.left - g, hh - pd)
+        jarak = g
+        cw = (kawasan.width() + g) / ItemWidget.LAJUR
+        ch = (kawasan.height() + g) / ItemWidget.BARIS
 
         // bar sisi: jam, butang tetapan, 5 app, semua app
         val bs = min(sisi.width() * 0.5f, 40f * ss)
@@ -757,8 +910,19 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
         zonUbah.clear()
         lukisLatar(c)
 
+        if (!ubah && hal >= bilHal) hal = bilHal - 1
+        geser *= 1f - min(1f, dt * 12f)
+        if (abs(geser) < 1f) geser = 0f
+        susunKotak()
         var adaVideo = false
-        for (i in 0 until 6) {
+        c.save()
+        if (geser != 0f) {
+            c.clipRect(0f, 0f, sisi.left - jarak * 0.5f, hh)
+            c.translate(geser, 0f)
+        }
+        val adaWidget = item.any { it.hal == hal }
+        for (i in item.indices) {
+            if (item[i].hal != hal) continue
             if (i == seret && bergerak) {
                 // tempat kosong bila widget sedang diseret
                 c.drawRoundRect(kotak[i], jejari, jejari, gar(rgb(p.aksen, 0.6f), 2f * ss).also {
@@ -766,8 +930,15 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
                 })
                 continue
             }
-            if (lukisWidget(c, i, kotak[i], true)) adaVideo = true
+            if (lukisWidget(c, i, kotak[i], geser == 0f)) adaVideo = true
         }
+        if (!adaWidget) {
+            val t = if (ubah) tr("Halaman kosong · Tekan \"+ Tambah\" untuk letak widget", "Empty page · Tap \"+ Add\" to place a widget")
+            else tr("Tekan lama untuk tambah widget", "Long-press to add widgets")
+            tulis(c, t, kawasan.centerX(), kawasan.centerY(), 16f * ss, p.teks2, tfSedang, Paint.Align.CENTER)
+        }
+        c.restore()
+        lukisTitikHal(c)
         lukisSisi(c)
         if (ubah) lukisModUbah(c)
         if (seret >= 0 && bergerak) {
@@ -781,7 +952,7 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
         }
 
         // tunjuk / sorok video YouTube
-        val bolehVideo = adaVideo && !ubah && seret < 0 && lajuTampil < 8f
+        val bolehVideo = adaVideo && !ubah && seret < 0 && geser == 0f && lajuTampil < 8f
         if (bolehVideo != videoDitunjuk || (bolehVideo && kotakVideo != act.kotakVideoSemasa)) {
             videoDitunjuk = bolehVideo
             act.aturVideo(if (bolehVideo) RectF(kotakVideo) else null)
@@ -789,10 +960,11 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
 
         val flip = !jamAnalog && (kini - flipJam < FLIP_MS || kini - flipMin < FLIP_MS)
         val gerak = abs(lajuTampil - laju) > 0.3f || abs((arah - arahTampil + 540f) % 360f - 180f) > 0.5f
-        val adaMeter = petak.contains(JenisWidget.PETA) || petak.contains(JenisWidget.METER)
+        val adaMeter = adaDiHal(JenisWidget.PETA) || adaDiHal(JenisWidget.METER)
         val tunda = when {
+            geser != 0f -> 16L
             flip || gerak || lebihHad || (mod == 2 && adaMeter) -> 33L
-            main(muzik) && petak.contains(JenisWidget.MUZIK) -> 120L
+            main(muzik) && adaDiHal(JenisWidget.MUZIK) -> 120L
             else -> 1000L - System.currentTimeMillis() % 1000L
         }
         removeCallbacks(tik)
@@ -834,7 +1006,7 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
 
     // pulangkan true jika widget ini ialah video YouTube yang sedang dibuka
     private fun lukisWidget(c: Canvas, i: Int, k: RectF, aktif: Boolean): Boolean {
-        val jenis = petak.getOrElse(i) { JenisWidget.JAM }
+        val jenis = item.getOrNull(i)?.jenis ?: JenisWidget.JAM
         panel(c, k)
         var vid = false
         if (aktif) tambahZon(k, { ketikWidget(jenis) }, null, i)
@@ -877,33 +1049,100 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
 
     // ----- Mod susun widget -----
     private fun lukisModUbah(c: Canvas) {
-        for (i in 0 until 6) {
+        // titik grid sebagai panduan
+        val tp = isi(rgb(p.teks, 0.18f))
+        for (gy in 0..ItemWidget.BARIS) for (gx in 0..ItemWidget.LAJUR) {
+            c.drawCircle(kawasan.left + gx * cw - jarak / 2f, kawasan.top + gy * ch - jarak / 2f, 1.6f * ss, tp)
+        }
+        for (i in item.indices) {
+            if (item[i].hal != hal) continue
             if (i == seret && bergerak) continue
             val k = kotak[i]
             val sasar = seret >= 0 && bergerak && k.contains(seretX, seretY) && i != seret
-            c.drawRoundRect(k, jejari, jejari, gar(rgb(p.aksen, if (sasar) 1f else 0.7f), (if (sasar) 3f else 1.8f) * ss).also {
-                if (!sasar) it.pathEffect = DashPathEffect(floatArrayOf(10f * ss, 8f * ss), 0f)
+            val aktifSaiz = i == saiz
+            c.drawRoundRect(k, jejari, jejari, gar(rgb(p.aksen, if (sasar || aktifSaiz) 1f else 0.7f), (if (sasar || aktifSaiz) 3f else 1.8f) * ss).also {
+                if (!sasar && !aktifSaiz) it.pathEffect = DashPathEffect(floatArrayOf(10f * ss, 8f * ss), 0f)
             })
             if (sasar) c.drawRoundRect(k, jejari, jejari, isi(rgb(p.aksen, 0.15f)))
+            // butang buang (kanan atas)
+            val br = 13f * ss
+            val bx = k.right - 4f * ss
+            val by = k.top + 4f * ss
+            c.drawCircle(bx, by, br, isi(rgb(0xE11D2A)))
+            c.drawCircle(bx, by, br, gar(rgb(0xFFFFFF, 0.9f), 1.5f * ss))
+            val xs = br * 0.38f
+            val gp2 = gar(rgb(0xFFFFFF), 2.2f * ss)
+            c.drawLine(bx - xs, by - xs, bx + xs, by + xs, gp2)
+            c.drawLine(bx - xs, by + xs, bx + xs, by - xs, gp2)
+            kot.set(bx - br * 1.6f, by - br * 1.6f, bx + br * 1.6f, by + br * 1.6f)
+            val zb = Zon(RectF(kot), { buangWidget(i) })
+            sentuhan.add(zb)
+            zonUbah.add(zb)
+            // pemegang ubah saiz (kanan bawah)
+            val hx = k.right - 4f * ss
+            val hy = k.bottom - 4f * ss
+            val hr = 14f * ss
+            c.drawCircle(hx, hy, hr, isi(rgb(p.aksen)))
+            c.drawCircle(hx, hy, hr, gar(rgb(0xFFFFFF, 0.9f), 1.5f * ss))
+            val gs = gar(rgb(0xFFFFFF), 2f * ss)
+            val a = hr * 0.42f
+            c.drawLine(hx - a, hy + a, hx + a, hy - a, gs)
+            c.drawLine(hx + a, hy - a, hx + a - a * 0.9f, hy - a, gs)
+            c.drawLine(hx + a, hy - a, hx + a, hy - a + a * 0.9f, gs)
+            c.drawLine(hx - a, hy + a, hx - a + a * 0.9f, hy + a, gs)
+            c.drawLine(hx - a, hy + a, hx - a, hy + a - a * 0.9f, gs)
+            if (aktifSaiz) {
+                val t = "${item[i].w} × ${item[i].h}"
+                tulis(c, t, k.centerX(), k.centerY(), 22f * ss, p.teks, tfTebal, Paint.Align.CENTER)
+            }
         }
-        // jalur arahan + butang Siap
-        val teks = tr("Seret untuk pindah · Tekan untuk tukar widget", "Drag to move · Tap to change widget")
-        val sz = 13f * ss
-        val bw = lebarTeks(teks, sz, tfSedang) + 40f * ss
-        val sw = lebarTeks(tr("Siap", "Done"), 14f * ss, tfTebal) + 36f * ss
+        // jalur arahan + butang Tambah + Siap
+        val teks = tr("Seret pindah · Tarik bucu bawah untuk ubah saiz · Tekan tukar · Leret halaman", "Drag to move · Pull bottom corner to resize · Tap to change · Swipe pages")
+        val sz = 12f * ss
         val h = 40f * ss
-        val jumlah = bw + 10f * ss + sw
-        val x = (sisi.left - jumlah) / 2f
+        val tw = lebarTeks(tr("+ Tambah", "+ Add"), 14f * ss, tfTebal) + 36f * ss
+        val sw = lebarTeks(tr("Siap", "Done"), 14f * ss, tfTebal) + 36f * ss
+        val ruang = kawasan.width() - tw - sw - 20f * ss
+        var bw = lebarTeks(teks, sz, tfSedang) + 36f * ss
+        val tampil = if (bw > ruang) "" else teks
+        if (tampil.isEmpty()) bw = 0f
+        val jumlah = bw + (if (bw > 0f) 10f * ss else 0f) + tw + 10f * ss + sw
+        var x = kawasan.centerX() - jumlah / 2f
         val y = hh - 14f * ss - h - 8f * ss
-        kot.set(x, y, x + bw, y + h)
-        c.drawRoundRect(kot, h / 2f, h / 2f, isi(rgb(0x000000, 0.75f)))
-        tulis(c, teks, kot.centerX(), kot.centerY(), sz, rgb(0xFFFFFF), jajar = Paint.Align.CENTER)
-        kot.set(x + bw + 10f * ss, y, x + jumlah, y + h)
+        if (bw > 0f) {
+            kot.set(x, y, x + bw, y + h)
+            c.drawRoundRect(kot, h / 2f, h / 2f, isi(rgb(0x000000, 0.78f)))
+            tulis(c, tampil, kot.centerX(), kot.centerY(), sz, rgb(0xFFFFFF), jajar = Paint.Align.CENTER)
+            x += bw + 10f * ss
+        }
+        kot.set(x, y, x + tw, y + h)
+        c.drawRoundRect(kot, h / 2f, h / 2f, isi(rgb(0x000000, 0.78f)))
+        c.drawRoundRect(kot, h / 2f, h / 2f, gar(rgb(p.aksen), 2f * ss))
+        tulis(c, tr("+ Tambah", "+ Add"), kot.centerX(), kot.centerY(), 14f * ss, rgb(0xFFFFFF), tfTebal, Paint.Align.CENTER)
+        val zt = Zon(RectF(kot), { act.pilihWidgetBaru() })
+        sentuhan.add(zt)
+        zonUbah.add(zt)
+        x += tw + 10f * ss
+        kot.set(x, y, x + sw, y + h)
         c.drawRoundRect(kot, h / 2f, h / 2f, isi(rgb(p.aksen)))
         tulis(c, tr("Siap", "Done"), kot.centerX(), kot.centerY(), 14f * ss, rgb(0xFFFFFF), tfTebal, Paint.Align.CENTER)
-        val z = Zon(RectF(kot), { ubah = false; invalidate() })
+        val z = Zon(RectF(kot), { ubah = false; padatHalaman(); invalidate() })
         sentuhan.add(z)
         zonUbah.add(z)
+    }
+
+    // titik halaman di bawah grid
+    private fun lukisTitikHal(c: Canvas) {
+        val n = if (ubah) max(bilHal, hal + 1) else bilHal
+        if (n <= 1) return
+        val r = 3.5f * ss
+        val gap = 14f * ss
+        val y = hh - 6f * ss
+        var x = kawasan.centerX() - (n - 1) * gap / 2f
+        for (i in 0 until n) {
+            c.drawCircle(x, y, if (i == hal) r * 1.3f else r, isi(if (i == hal) rgb(p.aksen) else rgb(p.teks, 0.35f)))
+            x += gap
+        }
     }
 
     // ----- Kereta -----
@@ -1009,20 +1248,23 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
         label(c, k, JenisWidget.JAM.nama)
         val kini = SystemClock.uptimeMillis()
         val kh = k.height()
-        val ch = min(kh * 0.5f, k.width() * 0.3f)
+        // ruang: label di atas, tarikh di bawah, digit di tengah
+        val sz = muat(tarikhTeks, k.width() - 32f * ss, min(kh * 0.1f, 24f * ss), tfSedang)
+        val atas = k.top + 30f * ss
+        val bawah = k.bottom - sz * 1.6f - 10f * ss
+        val ch = max(10f, min(min(kh * 0.5f, bawah - atas), k.width() * 0.3f))
         val cw = ch * 0.92f
         val g = ch * 0.08f
         val apw = lebarTeks("AM", ch * 0.2f, tfSedang)
         val jumlah = cw * 2f + g + g * 2f + apw
         var x = k.centerX() - jumlah / 2f
-        val y = k.top + kh * 0.14f
+        val y = atas + (bawah - atas - ch) / 2f
         flip(c, RectF(x, y, x + cw, y + ch), jamTeks, jamLama, flipJam, kini, p.teks)
         x += cw + g
         flip(c, RectF(x, y, x + cw, y + ch), minTeks, minLama, flipMin, kini, rgb(p.aksen))
         x += cw + g * 2f
         tulis(c, ampm, x, y + ch * 0.55f, ch * 0.2f, p.teks2)
-        val sz = muat(tarikhTeks, k.width() - 32f * ss, min(kh * 0.1f, 24f * ss), tfSedang)
-        tulis(c, tarikhTeks, k.centerX(), k.top + kh * 0.85f, sz, p.teks, tfSedang, Paint.Align.CENTER)
+        tulis(c, tarikhTeks, k.centerX(), k.bottom - sz * 0.8f - 8f * ss, sz, p.teks, tfSedang, Paint.Align.CENTER)
     }
 
     // ----- Jam analog -----
@@ -1475,7 +1717,7 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
             tambahZon(kot, { tukarMod((mod + 1) % 3) })
         }
         // jalur radio kecil di bawah (jika widget Radio tiada di skrin)
-        val adaRadio = !petak.contains(JenisWidget.RADIO) && k.height() > 200f * ss
+        val adaRadio = !adaDiHal(JenisWidget.RADIO) && k.height() > 200f * ss
         val jh = if (adaRadio) min(56f * ss, k.height() * 0.22f) else 0f
         val km = RectF(k.left, k.top, k.right, k.bottom - jh)
         val r = min(km.width(), km.height() - 30f * ss) * (if (mod == 2) 0.34f else 0.4f)

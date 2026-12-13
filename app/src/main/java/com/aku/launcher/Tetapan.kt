@@ -27,6 +27,66 @@ enum class JenisWidget(val ms: String, val en: String) {
     val nama: String get() = tr(ms, en)
 }
 
+// Satu widget di skrin utama: halaman, kedudukan dan saiz dalam grid
+// (LAJUR x BARIS petak kecil). Lebar w dan tinggi h dalam petak.
+class ItemWidget(var jenis: JenisWidget, var hal: Int, var x: Int, var y: Int, var w: Int, var h: Int) {
+    fun bertindih(o: ItemWidget) = hal == o.hal && x < o.x + o.w && o.x < x + w && y < o.y + o.h && o.y < y + h
+    fun salin() = ItemWidget(jenis, hal, x, y, w, h)
+    fun muat() = x >= 0 && y >= 0 && x + w <= LAJUR && y + h <= BARIS
+
+    fun json(): JSONObject = JSONObject().put("j", jenis.name).put("p", hal).put("x", x).put("y", y).put("w", w).put("h", h)
+
+    companion object {
+        const val LAJUR = 12
+        const val BARIS = 4
+
+        fun dari(o: JSONObject): ItemWidget? {
+            val j = JenisWidget.values().firstOrNull { it.name == o.optString("j") } ?: return null
+            val i = ItemWidget(j, o.optInt("p"), o.optInt("x"), o.optInt("y"), o.optInt("w", 3), o.optInt("h", 2))
+            i.w = i.w.coerceIn(1, LAJUR)
+            i.h = i.h.coerceIn(1, BARIS)
+            i.x = i.x.coerceIn(0, LAJUR - i.w)
+            i.y = i.y.coerceIn(0, BARIS - i.h)
+            return i
+        }
+
+        // saiz paling kecil yang masih kemas untuk setiap jenis
+        fun minW(j: JenisWidget) = when (j) {
+            JenisWidget.SISTEM -> 2
+            JenisWidget.MUZIK -> 4
+            else -> 3
+        }
+
+        fun minH(j: JenisWidget) = when (j) {
+            JenisWidget.JAM, JenisWidget.RADIO, JenisWidget.SISTEM -> 1
+            else -> 2
+        }
+
+        // saiz biasa bila widget baru ditambah
+        fun asalW(j: JenisWidget) = when (j) {
+            JenisWidget.MUZIK, JenisWidget.JAM -> 5
+            JenisWidget.SISTEM -> 3
+            else -> 4
+        }
+
+        fun asalH(j: JenisWidget) = when (j) {
+            JenisWidget.SISTEM, JenisWidget.RADIO -> 1
+            else -> 2
+        }
+
+        private val KOTAK_ASAL = arrayOf(
+            intArrayOf(0, 0, 3, 2), intArrayOf(3, 0, 5, 2), intArrayOf(8, 0, 4, 2),
+            intArrayOf(0, 2, 3, 2), intArrayOf(3, 2, 5, 2), intArrayOf(8, 2, 4, 2)
+        )
+
+        fun susunanAsal(petak: List<JenisWidget>): MutableList<ItemWidget> =
+            petak.take(6).mapIndexed { i, j ->
+                val k = KOTAK_ASAL[i]
+                ItemWidget(j, 0, k[0], k[1], k[2], k[3])
+            }.toMutableList()
+    }
+}
+
 // Satu item penyelenggaraan, cth. tukar minyak hitam
 class Servis(
     var nama: String,
@@ -129,6 +189,21 @@ class Tetapan(ctx: Context) {
             return if (l.size == 6) l else PETAK_ASAL
         }
         set(v) = ps("petak", v.joinToString(",") { it.name })
+    // susunan widget bebas (halaman, kedudukan, saiz)
+    var susunan: MutableList<ItemWidget>
+        get() {
+            val t = sp.getString("susunan", null) ?: return ItemWidget.susunanAsal(petak)
+            return runCatching {
+                val a = JSONArray(t)
+                (0 until a.length()).mapNotNull { ItemWidget.dari(a.getJSONObject(it)) }.toMutableList()
+            }.getOrElse { ItemWidget.susunanAsal(petak) }
+        }
+        set(v) = ps("susunan", JSONArray().also { a -> v.forEach { a.put(it.json()) } }.toString())
+
+    fun setSemulaSusunan() {
+        sp.edit().remove("susunan").remove("petak").apply()
+    }
+
     var appRadio: String get() = s("appRadio", ""); set(v) = ps("appRadio", v)
 
     // ===== Equalizer =====

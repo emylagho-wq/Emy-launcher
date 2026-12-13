@@ -192,22 +192,21 @@ class TetapanActivity : Activity() {
 
         // ===== Widget =====
         val kad5 = kad("widget", tr("Widget", "Widgets"))
-        nota(kad5, tr("Di skrin utama: tekan lama widget, kemudian seret untuk pindah atau tekan untuk tukar.",
-            "On the home screen: long-press a widget, then drag to move it or tap to change it."))
-        val tempat = listOf(
-            tr("Atas kiri", "Top left"), tr("Atas tengah", "Top middle"), tr("Atas kanan", "Top right"),
-            tr("Bawah kiri", "Bottom left"), tr("Bawah tengah", "Bottom middle"), tr("Bawah kanan", "Bottom right")
-        )
-        val jenis = JenisWidget.values().toList()
-        for (i in 0 until 6) {
-            pilihan(kad5, tempat[i], jenis.map { it.nama }, jenis.indexOf(t.petak[i])) { j ->
-                val l = t.petak.toMutableList()
-                l[i] = jenis[j]
-                t.petak = l
-            }
-        }
+        nota(kad5, tr(
+            "Di skrin utama, tekan lama mana-mana widget (atau ruang kosong) untuk masuk mod susun:\n" +
+                "• Seret widget untuk pindah, atau lepas atas widget lain untuk tukar tempat\n" +
+                "• Tarik bucu kanan bawah untuk ubah saiz\n" +
+                "• Tekan ✕ untuk buang, tekan widget untuk tukar jenis\n" +
+                "• \"+ Tambah\" untuk letak widget baru (halaman baru dibuat jika penuh)\n" +
+                "• Leret kiri/kanan untuk tukar halaman",
+            "On the home screen, long-press any widget (or empty space) to enter edit mode:\n" +
+                "• Drag a widget to move it, or drop it on another to swap\n" +
+                "• Pull the bottom-right corner to resize\n" +
+                "• Tap ✕ to remove, tap a widget to change its type\n" +
+                "• \"+ Add\" places a new widget (a new page is made when full)\n" +
+                "• Swipe left/right to change page"))
         butang(kad5, tr("Set semula susunan", "Reset layout")) {
-            t.petak = Tetapan.PETAK_ASAL
+            t.setSemulaSusunan()
             recreate()
         }
 
