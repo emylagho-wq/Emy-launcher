@@ -23,12 +23,12 @@ import kotlin.math.min
 import kotlin.math.sqrt
 import kotlin.math.tan
 
-// Peta OpenStreetMap ringkas. Data peta dari OpenStreetMap, gaya gelap
-// "Dark Matter" dari CARTO (sesuai untuk skrin kereta waktu malam).
+// Peta OpenStreetMap ringkas, terus dari pelayan rasmi OpenStreetMap
+// (tiada API key). Waktu gelap, peta dimalapkan supaya tak silau.
 // Tile disimpan dalam memori dan cakera supaya kurang guna internet.
 class PetaOsm(ctx: Context, private val bilaSiap: () -> Unit) {
 
-    private val folder = File(ctx.cacheDir, "osm").apply { mkdirs() }
+    private val folder = File(ctx.cacheDir, "peta").apply { mkdirs() }
     private val memori = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
@@ -41,31 +41,28 @@ class PetaOsm(ctx: Context, private val bilaSiap: () -> Unit) {
 
     private val cat = Paint(Paint.FILTER_BITMAP_FLAG)
 
-    // "dark_all" (gelap) atau "light_all" (cerah)
-    @Volatile var gaya = "dark_all"
-        private set
+    // kunci cache memori
+    val gaya = "osm"
 
-    // Tukar gaya peta dan beri sedikit ton warna tema
+    // Tema gelap: malapkan dan kurangkan warna sedikit, dengan ton warna tema.
+    // Tema cerah: peta asal berwarna.
     fun tetapkan(gelap: Boolean, aksen: Int) {
-        val g = if (gelap) "dark_all" else "light_all"
-        if (g != gaya) {
-            gaya = g
-            memori.evictAll()
+        if (!gelap) {
+            cat.colorFilter = null
+            return
         }
         val r = ((aksen shr 16) and 255) / 255f
         val gg = ((aksen shr 8) and 255) / 255f
         val b = (aksen and 255) / 255f
-        val k = if (gelap) 0.35f else 0.08f
-        cat.colorFilter = ColorMatrixColorFilter(
-            ColorMatrix(
-                floatArrayOf(
-                    1f - k + k * r * 1.6f, 0f, 0f, 0f, if (gelap) 10f * r else 0f,
-                    0f, 1f - k + k * gg * 1.6f, 0f, 0f, if (gelap) 10f * gg else 0f,
-                    0f, 0f, 1f - k + k * b * 1.6f, 0f, if (gelap) 10f * b else 0f,
-                    0f, 0f, 0f, 1f, 0f
-                )
-            )
-        )
+        val m = ColorMatrix().apply { setSaturation(0.55f) }
+        val terang = 0.62f
+        m.postConcat(ColorMatrix(floatArrayOf(
+            terang * (0.9f + 0.2f * r), 0f, 0f, 0f, 4f * r,
+            0f, terang * (0.9f + 0.2f * gg), 0f, 0f, 4f * gg,
+            0f, 0f, terang * (0.9f + 0.2f * b), 0f, 4f * b,
+            0f, 0f, 0f, 1f, 0f
+        )))
+        cat.colorFilter = ColorMatrixColorFilter(m)
     }
 
     companion object {
@@ -88,6 +85,8 @@ class PetaOsm(ctx: Context, private val bilaSiap: () -> Unit) {
     init {
         // had cache cakera: buang tile paling lama bila terlalu banyak
         pekerja.execute {
+            // buang cache lama dari pelayan CARTO (ada gambar "API key required")
+            runCatching { File(ctx.cacheDir, "osm").deleteRecursively() }
             runCatching {
                 val semua = folder.listFiles() ?: return@runCatching
                 if (semua.size > 4000) semua.sortedBy { it.lastModified() }.take(semua.size - 3000).forEach { it.delete() }
@@ -168,17 +167,17 @@ class PetaOsm(ctx: Context, private val bilaSiap: () -> Unit) {
     }
 
     private fun muat(g: String, z: Int, x: Int, y: Int): Bitmap? {
-        val fail = File(folder, "${g[0]}$z-$x-$y.png")
+        val fail = File(folder, "$z-$x-$y.png")
         val lama = if (fail.exists()) BitmapFactory.decodeFile(fail.path, pilihan) else null
         if (lama != null && System.currentTimeMillis() - fail.lastModified() < TAMAT_MS) return lama
         val dariNet = runCatching {
-            val sub = "abcd"[(x + y) and 3]
-            val c = URL("https://$sub.basemaps.cartocdn.com/$g/$z/$x/$y@2x.png").openConnection() as HttpURLConnection
+            val c = URL("https://tile.openstreetmap.org/$z/$x/$y.png").openConnection() as HttpURLConnection
             c.setRequestProperty("User-Agent", UA)
             c.connectTimeout = 10_000
             c.readTimeout = 15_000
             try {
                 if (c.responseCode != 200) return@runCatching null
+                if (c.contentType?.startsWith("image/") != true) return@runCatching null
                 val data = c.inputStream.use { it.readBytes() }
                 val b = BitmapFactory.decodeByteArray(data, 0, data.size, pilihan) ?: return@runCatching null
                 runCatching { fail.writeBytes(data) }

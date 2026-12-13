@@ -1200,7 +1200,7 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
                 tambahZon(kot, { act.ubahHad() })
             }
         }
-        tulis(c, "© OpenStreetMap © CARTO", k.right - 10f * ss, k.bottom - 10f * ss, 8f * ss, p.teks3, jajar = Paint.Align.RIGHT)
+        tulis(c, "© OpenStreetMap", k.right - 10f * ss, k.bottom - 10f * ss, 8f * ss, p.teks3, jajar = Paint.Align.RIGHT)
     }
 
     private fun tukarMod(m: Int) {
