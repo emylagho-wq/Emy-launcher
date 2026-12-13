@@ -257,6 +257,16 @@ class MainActivity : Activity() {
             .show()
     }
 
+    fun setSemulaTrip() {
+        AlertDialog.Builder(this)
+            .setTitle(tr("Set semula perjalanan?", "Reset trip?"))
+            .setMessage(tr("Jarak, masa pandu, purata dan laju maksimum akan dikosongkan. Odometer tidak berubah.",
+                "Distance, drive time, average and top speed will be cleared. The odometer is not changed."))
+            .setPositiveButton(tr("Set semula", "Reset")) { _, _ -> papan?.setSemulaTripSekarang() }
+            .setNegativeButton(tr("Batal", "Cancel"), null)
+            .show()
+    }
+
     fun pilihWidgetBaru() {
         val jenis = JenisWidget.values()
         AlertDialog.Builder(this)

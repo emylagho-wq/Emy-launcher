@@ -110,6 +110,11 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
     private var arahTampil = 0f
     private var lokasiAkhir: Location? = null
     private var odoBelumSimpan = 0f
+    // komputer perjalanan
+    private var tripMeter = 0L
+    private var tripMs = 0L
+    private var tripMaks = 0f
+    private var masaGpsLalu = 0L
     private val peta = PetaOsm(act) { postInvalidate() }
 
     // ===== Amaran had laju =====
@@ -271,6 +276,11 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
         plat = tetapan.plat
         mod = tetapan.mod
         gayaMeterTetap = tetapan.gayaMeter
+        if (tripMeter == 0L && tripMs == 0L) {
+            tripMeter = tetapan.tripMeter
+            tripMs = tetapan.tripMs
+            tripMaks = tetapan.tripMaks
+        }
         had = tetapan.had
         hadAktif = tetapan.hadAktif
         bunyi = tetapan.bunyi
@@ -390,6 +400,9 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
         val v = location.speed * 3.6f
         laju = if (location.hasSpeed() && v > 3f) v else 0f
         masaGps = SystemClock.uptimeMillis()
+        if (laju > 3f && masaGpsLalu > 0L) tripMs += min(5000L, masaGps - masaGpsLalu)
+        masaGpsLalu = masaGps
+        if (laju > tripMaks && location.hasAccuracy() && location.accuracy < 30f) tripMaks = laju
         lat = location.latitude
         lon = location.longitude
         adaLokasi = true
@@ -400,7 +413,10 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
         if (location.hasAccuracy() && location.accuracy < 30f) {
             if (akhir != null && laju > 3f) {
                 val d = akhir.distanceTo(location)
-                if (d < 300f) odoBelumSimpan += d
+                if (d < 300f) {
+                    odoBelumSimpan += d
+                    tripMeter += d.toLong()
+                }
                 if (odoBelumSimpan > 200f) simpanOdo()
             }
             lokasiAkhir = location
@@ -409,6 +425,9 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
     }
 
     private fun simpanOdo() {
+        tetapan.tripMeter = tripMeter
+        tetapan.tripMs = tripMs
+        tetapan.tripMaks = tripMaks
         if (odoBelumSimpan < 1f) return
         tetapan.odoMeter = tetapan.odoMeter + odoBelumSimpan.toLong()
         odoBelumSimpan = 0f
@@ -1739,18 +1758,23 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
         val adaRadio = !adaDiHal(JenisWidget.RADIO) && k.height() > 200f * ss
         val jh = if (adaRadio) min(56f * ss, k.height() * 0.22f) else 0f
         val km = RectF(k.left, k.top, k.right, k.bottom - jh)
-        val r = min(km.width(), km.height() - 30f * ss) * 0.4f
+        // widget lebar: meter lebih besar di tengah, panel maklumat di kiri dan kanan
+        val lebar = km.width() > km.height() * 1.8f && km.width() > 420f * ss
+        val r = if (lebar) (km.height() - 40f * ss) * 0.47f else min(km.width(), km.height() - 30f * ss) * 0.4f
+        val mcx = km.centerX()
+        val mcy = km.centerY() + 12f * ss
         c.save()
         lt.rewind()
         lt.addRoundRect(k, jejari, jejari, Path.Direction.CW)
         c.clipPath(lt)
-        lukisMeter(c, km.centerX(), km.centerY() + 12f * ss, r, false)
+        lukisMeter(c, mcx, mcy, r, false)
         c.restore()
+        if (lebar) lukisPanelTrip(c, km, mcx, mcy, r, aktif)
         if (adaRadio) lukisRadioMini(c, RectF(k.left + 10f * ss, k.bottom - jh, k.right - 10f * ss, k.bottom - 10f * ss), aktif)
         if (hadAktif) {
             val hr = min(r * 0.3f, 26f * ss)
-            val hx = km.right - 14f * ss - hr
-            val hy = km.bottom - (if (adaRadio) 4f else 14f) * ss - hr
+            val hx = if (lebar) mcx + r * 0.82f + hr * 0.6f else km.right - 14f * ss - hr
+            val hy = if (lebar) mcy + r * 0.78f - hr * 0.2f else km.bottom - (if (adaRadio) 4f else 14f) * ss - hr
             c.drawCircle(hx, hy, hr, isi(rgb(0xFFFFFF)))
             c.drawCircle(hx, hy, hr - hr * 0.1f, gar(rgb(0xE11D2A), hr * 0.2f))
             tulis(c, had.toString(), hx, hy, muat(had.toString(), hr * 1.1f, hr * 0.8f, tfTebal), rgb(0x111111), tfTebal, Paint.Align.CENTER)
@@ -1759,6 +1783,87 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
                 tambahZon(kot, { act.ubahHad() })
             }
         }
+    }
+
+    private fun teksMasa(ms: Long): String {
+        val min = ms / 60_000L
+        return if (min >= 60) tr("${min / 60}j ${min % 60}m", "${min / 60}h ${min % 60}m") else "$min min"
+    }
+
+    private fun arahKompas(d: Float): String {
+        val ms = arrayOf("U", "TL", "T", "TG", "S", "BD", "B", "BL")
+        val en = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+        val i = Math.round(((d % 360f) + 360f) % 360f / 45f) % 8
+        return if (Bahasa.en) en[i] else ms[i]
+    }
+
+    // panel komputer perjalanan di kiri dan kanan meter (widget lebar)
+    private fun lukisPanelTrip(c: Canvas, km: RectF, cx: Float, cy: Float, r: Float, aktif: Boolean) {
+        val tepi = 24f * ss
+        val kiri = RectF(km.left + tepi, km.top + 44f * ss, cx - r - 30f * ss, km.bottom - 10f * ss)
+        val kanan = RectF(cx + r + 30f * ss, km.top + 44f * ss, km.right - tepi, km.bottom - 10f * ss)
+        if (kiri.width() < 80f * ss) return
+        val purata = if (tripMs > 60_000L) tripMeter / 1000f / (tripMs / 3_600_000f) else 0f
+        val km1 = String.format(Locale.US, "%.1f", tripMeter / 1000f)
+        val dataKiri = listOf(
+            Triple(tr("PERJALANAN", "TRIP"), km1, "km"),
+            Triple(tr("MASA PANDU", "DRIVE TIME"), teksMasa(tripMs), ""),
+            Triple(tr("PURATA", "AVERAGE"), Math.round(purata).toString(), tr("km/j", "km/h"))
+        )
+        val dataKanan = listOf(
+            Triple(tr("ARAH", "HEADING"), arahKompas(arahTampil), "${Math.round(arahTampil) % 360}°"),
+            Triple(tr("LAJU MAKS", "TOP SPEED"), Math.round(tripMaks).toString(), tr("km/j", "km/h")),
+            Triple("ODOMETER", "%,d".format(Locale.US, odoKm), "km")
+        )
+        val baris = if (kiri.height() > 190f * ss) 3 else 2
+        fun lukisLajur(b: RectF, data: List<Triple<String, String, String>>, kanan: Boolean) {
+            val tinggi = b.height() / baris
+            val jajar = if (kanan) Paint.Align.RIGHT else Paint.Align.LEFT
+            val x = if (kanan) b.right else b.left
+            for (i in 0 until baris) {
+                val (lbl, nilai, unit) = data[i]
+                val y0 = b.top + tinggi * i
+                tulis(c, lbl, x, y0 + 10f * ss, 10.5f * ss, p.teks3, tfTebal, jajar)
+                val sz = min(tinggi * 0.42f, 30f * ss)
+                val uw = if (unit.isEmpty()) 0f else lebarTeks(unit, sz * 0.45f, tfSedang) + 5f * ss
+                val nsz = muat(nilai, b.width() - uw, sz, tfTebal)
+                val ny = y0 + 14f * ss + nsz * 0.75f
+                val nw = lebarTeks(nilai, nsz, tfTebal)
+                if (kanan) {
+                    tulis(c, unit, x, ny + nsz * 0.12f, sz * 0.45f, p.teks2, tfSedang, Paint.Align.RIGHT)
+                    tulis(c, nilai, x - uw, ny, nsz, p.teks, tfTebal, Paint.Align.RIGHT)
+                } else {
+                    tulis(c, nilai, x, ny, nsz, p.teks, tfTebal, Paint.Align.LEFT)
+                    tulis(c, unit, x + nw + 5f * ss, ny + nsz * 0.12f, sz * 0.45f, p.teks2, tfSedang, Paint.Align.LEFT)
+                }
+                if (i < baris - 1) {
+                    val gy = y0 + tinggi - 4f * ss
+                    c.drawLine(b.left, gy, b.right, gy, gar(p.garisPanel, 1f * ss))
+                }
+            }
+        }
+        lukisLajur(kiri, dataKiri, false)
+        if (kanan.width() >= 80f * ss) lukisLajur(kanan, dataKanan, true)
+        // kompas kecil sebelah label ARAH
+        if (kanan.width() >= 80f * ss) {
+            val kr = 9f * ss
+            val kx = kanan.right - lebarTeks(dataKanan[0].first, 10.5f * ss, tfTebal) - kr - 8f * ss
+            val ky = kanan.top + 10f * ss
+            c.drawCircle(kx, ky, kr, gar(p.teks3, 1.2f * ss))
+            val a = Math.toRadians((arahTampil - 90f).toDouble())
+            c.drawLine(kx, ky, kx + cos(a).toFloat() * kr * 0.85f, ky + sin(a).toFloat() * kr * 0.85f, gar(rgb(p.aksen), 2f * ss))
+        }
+        if (aktif) {
+            tambahZon(kiri, { act.setSemulaTrip() })
+        }
+    }
+
+    fun setSemulaTripSekarang() {
+        tripMeter = 0L
+        tripMs = 0L
+        tripMaks = 0f
+        simpanOdo()
+        invalidate()
     }
 
     private fun lukisRadioMini(c: Canvas, k: RectF, aktif: Boolean) {

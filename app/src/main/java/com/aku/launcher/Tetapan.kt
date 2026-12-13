@@ -181,6 +181,10 @@ class Tetapan(ctx: Context) {
     var had: Int get() = i("had", 110); set(v) = pi("had", v.coerceIn(20, 250))
     var hadAktif: Boolean get() = b("hadAktif", true); set(v) = pb("hadAktif", v)
     var bunyi: Boolean get() = b("bunyi", true); set(v) = pb("bunyi", v)
+    // komputer perjalanan (boleh set semula)
+    var tripMeter: Long get() = sp.getLong("tripMeter", 0L); set(v) = sp.edit().putLong("tripMeter", v).apply()
+    var tripMs: Long get() = sp.getLong("tripMs", 0L); set(v) = sp.edit().putLong("tripMs", v).apply()
+    var tripMaks: Float get() = sp.getFloat("tripMaks", 0f); set(v) = sp.edit().putFloat("tripMaks", v).apply()
     var odoMeter: Long get() = sp.getLong("odoMeter", 0L); set(v) = sp.edit().putLong("odoMeter", v).apply()
     val odoKm: Long get() = odoMeter / 1000L
 
