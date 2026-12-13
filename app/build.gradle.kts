@@ -10,8 +10,17 @@ android {
         applicationId = "com.aku.launcher"
         minSdk = 23
         targetSdk = 29
-        versionCode = 1
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "1.0"
+    }
+    // kunci tetap supaya APK baru boleh dipasang terus atas APK lama
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("kunci-debug.jks")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
