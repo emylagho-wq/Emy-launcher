@@ -1007,8 +1007,8 @@ class Papan(private val act: Activity) : View(act), LocationListener {
             } else {
                 c.drawRoundRect(kot, r, r, isi(rgb(0x000000, 0.22f)))
             }
-            val sz = min(lh * 0.36f, lw * 0.16f)
-            tulis(c, NAMA_SOLAT[i], x + 10f * ss, kot.centerY() - (if (hi) sz * 0.45f else 0f), sz * 0.72f, rgb(0xFFFFFF, if (hi) 0.95f else 0.6f))
+            val sz = min(lh * 0.36f, lw * 0.14f)
+            tulis(c, NAMA_SOLAT[i], x + 10f * ss, kot.centerY() - (if (hi) sz * 0.45f else 0f), sz * 0.66f, rgb(0xFFFFFF, if (hi) 0.95f else 0.6f))
             tulis(c, solat.getOrElse(i) { "--:--" }, kot.right - 10f * ss, kot.centerY() - (if (hi) sz * 0.45f else 0f), sz, rgb(0xFFFFFF), tfTebal, Paint.Align.RIGHT)
             if (hi) {
                 val m = when {
@@ -1047,7 +1047,7 @@ class Papan(private val act: Activity) : View(act), LocationListener {
             val sg = SweepGradient(cx, cy, intArrayOf(rgb(MERAH_GELAP), rgb(MERAH), rgb(0xFF8A8A)), floatArrayOf(0f, 0.5f, 0.75f))
             c.save()
             c.rotate(135f, cx, cy)
-            c.drawArc(kot, 0f, 270f * f, false, gar(0, tebal).also { it.shader = sg })
+            c.drawArc(kot, 0f, 270f * f, false, gar(rgb(0xFFFFFF), tebal).also { it.shader = sg })
             c.restore()
         }
         tulis(c, Math.round(lajuTampil).toString(), cx, cy - r * 0.05f, r * 0.62f, rgb(0xFFFFFF), tfTebal, Paint.Align.CENTER)
