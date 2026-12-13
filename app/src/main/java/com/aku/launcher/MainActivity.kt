@@ -3,13 +3,26 @@ package com.aku.launcher
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.annotation.SuppressLint
 import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.RectF
+import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
+import android.view.ViewOutlineProvider
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.FrameLayout
 import android.widget.Toast
 import org.json.JSONArray
@@ -30,6 +43,11 @@ class MainActivity : Activity() {
     private var kereta: Kereta? = null
     private var adegan: Adegan3D? = null
     private var papan: Papan? = null
+    private val tetapan by lazy { Tetapan(this) }
+    private var bekasVideo: FrameLayout? = null
+    private var webVideo: WebView? = null
+    var kotakVideoSemasa: RectF? = null
+        private set
 
     // Nama butang dan pakej asal. Kosong = pilih sendiri.
     // Urutan sama dengan dok: Waze, Maps, Muzik, Radio, Bluetooth. (Semua App ialah butang ke-6.)
@@ -56,13 +74,19 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.BLACK
         window.decorView.systemUiVisibility = 0
-
+        tetapan.pakaiBahasa()
+        Ekualiser.mula(this)
         pasangSkrin()
     }
 
     override fun onResume() {
         super.onResume()
         adegan?.onResume()
+        tetapan.pakaiBahasa()
+        val gaya = simpanan.getString("gaya", "merah")
+        if ((gaya == "3d") != (kereta != null)) pasangSkrin()
+        papan?.muatTetapan()
+        webVideo?.onResume()
         muatIkon()
         pemasa.post(kemaskini)
     }
@@ -70,6 +94,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         pemasa.removeCallbacks(kemaskini)
         adegan?.onPause()
+        webVideo?.onPause()
         super.onPause()
     }
 
@@ -78,6 +103,7 @@ class MainActivity : Activity() {
     private fun pasangSkrin() {
         val gaya = simpanan.getString("gaya", "merah")
         val skrin = FrameLayout(this)
+        tutupVideo()
         kereta = null
         adegan = null
         papan = null
@@ -97,9 +123,6 @@ class MainActivity : Activity() {
             window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or
                 View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
             val p = Papan(this)
-            p.bilaZon = { pilihZon() }
-            p.bilaSlot = { i, lama -> ketikSlot(i, lama) }
-            p.bilaTukar = { tukarGaya() }
             skrin.addView(p, FrameLayout.LayoutParams(-1, -1))
             papan = p
         }
@@ -111,24 +134,24 @@ class MainActivity : Activity() {
     private fun tukarGaya() {
         val baru = if (simpanan.getString("gaya", "merah") == "3d") "merah" else "3d"
         AlertDialog.Builder(this)
-            .setTitle("Tukar gaya skrin?")
-            .setMessage(if (baru == "3d") "Tukar ke gaya kereta 3D." else "Tukar ke gaya widget merah.")
-            .setPositiveButton("Tukar") { _, _ ->
+            .setTitle(tr("Tukar gaya skrin?", "Change screen style?"))
+            .setMessage(if (baru == "3d") tr("Tukar ke gaya kereta 3D.", "Switch to the 3D car style.") else tr("Tukar ke gaya widget.", "Switch to the widget style."))
+            .setPositiveButton(tr("Tukar", "Switch")) { _, _ ->
                 simpanan.edit().putString("gaya", baru).apply()
                 adegan?.onPause()
                 pasangSkrin()
                 adegan?.onResume()
             }
-            .setNegativeButton("Batal", null)
+            .setNegativeButton(tr("Batal", "Cancel"), null)
             .show()
     }
 
     // ===== Dok app =====
 
-    private fun ketikSlot(i: Int, lama: Boolean) {
+    fun ketikSlot(i: Int, lama: Boolean) {
         if (i == 5) {
             if (lama) runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
-            else pilihApp { buka(it) }
+            else LaciApp(this, tr("Semua app", "All apps"), true) { buka(it) }.tunjuk()
             return
         }
         val nama = butang[i].first
@@ -155,26 +178,178 @@ class MainActivity : Activity() {
 
     private fun buka(pakej: String): Boolean {
         val niat = packageManager.getLaunchIntentForPackage(pakej) ?: return false
-        startActivity(niat)
-        return true
+        return runCatching { startActivity(niat) }.isSuccess
     }
 
     private fun simpan(nama: String, pakej: String) {
         simpanan.edit().putString(nama, pakej).apply()
-        Toast.makeText(this, "$nama disimpan. Tekan lagi untuk buka.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, tr("$nama disimpan. Tekan lagi untuk buka.", "$nama saved. Tap again to open."), Toast.LENGTH_SHORT).show()
         muatIkon()
     }
 
     private fun pilihApp(bila: (String) -> Unit) {
-        val cari = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = packageManager.queryIntentActivities(cari, 0)
-            .filter { it.activityInfo.packageName != packageName }
-            .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
-        val nama = apps.map { it.loadLabel(packageManager).toString() }.toTypedArray()
+        LaciApp(this, tr("Pilih app", "Choose app"), false, bila).tunjuk()
+    }
+
+    // ===== Dipanggil oleh Papan =====
+
+    fun bukaTetapan(bahagian: String?) {
+        val niat = Intent(this, TetapanActivity::class.java)
+        if (bahagian != null) niat.putExtra(TetapanActivity.BAHAGIAN, bahagian)
+        startActivity(niat)
+    }
+
+    fun bukaEq() = Ekualiser.dialog(this)
+
+    fun mintaAksesMuzik() {
+        val ok = runCatching {
+            startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+        }.isSuccess
+        if (ok) {
+            Toast.makeText(this, tr("Hidupkan \"Launcher Aku (lagu)\"", "Turn on \"Launcher Aku (lagu)\""), Toast.LENGTH_LONG).show()
+        } else {
+            runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+            Toast.makeText(
+                this, tr("Cari \"Akses notifikasi\" dalam Tetapan, kemudian hidupkan \"Launcher Aku (lagu)\"",
+                    "Find \"Notification access\" in Settings, then turn on \"Launcher Aku (lagu)\""),
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    fun pilihAppRadio() {
+        LaciApp(this, tr("Pilih app radio", "Choose radio app"), false) {
+            tetapan.appRadio = it
+            papan?.muatTetapan()
+        }.tunjuk()
+    }
+
+    fun pilihWidget(petak: Int) {
+        val jenis = JenisWidget.values()
         AlertDialog.Builder(this)
-            .setTitle("Pilih app")
-            .setItems(nama) { _, i -> bila(apps[i].activityInfo.packageName) }
+            .setTitle(tr("Pilih widget", "Choose widget"))
+            .setItems(jenis.map { it.nama }.toTypedArray()) { _, i -> papan?.tetapkanPetak(petak, jenis[i]) }
             .show()
+    }
+
+    fun ubahHad() {
+        val p = Palet(Tema.warna(tetapan.warna), tetapan.gelap)
+        fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics).toInt()
+        var had = tetapan.had
+        val nilai = TextView(this).apply {
+            text = had.toString()
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f)
+            setTextColor(p.teks)
+            minWidth = dp(110f)
+        }
+        fun butang(s: String, d: Int) = TextView(this).apply {
+            text = s
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
+            setTextColor(p.teks)
+            background = GradientDrawable().apply { setColor(p.trek); cornerRadius = dp(28f).toFloat() }
+            setOnClickListener {
+                had = (had + d).coerceIn(20, 250)
+                nilai.text = had.toString()
+            }
+        }
+        val baris = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(16f), dp(20f), dp(16f), dp(8f))
+            addView(butang("−", -10), LinearLayout.LayoutParams(dp(56f), dp(56f)))
+            addView(nilai)
+            addView(butang("+", 10), LinearLayout.LayoutParams(dp(56f), dp(56f)))
+        }
+        AlertDialog.Builder(this)
+            .setTitle(tr("Had laju (km/j)", "Speed limit (km/h)"))
+            .setView(baris)
+            .setPositiveButton(tr("Simpan", "Save")) { _, _ ->
+                tetapan.had = had
+                tetapan.hadAktif = true
+                papan?.muatTetapan()
+            }
+            .setNeutralButton(if (tetapan.hadAktif) tr("Matikan amaran", "Turn off warning") else tr("Batal", "Cancel")) { _, _ ->
+                if (tetapan.hadAktif) {
+                    tetapan.hadAktif = false
+                    papan?.muatTetapan()
+                }
+            }
+            .show()
+    }
+
+    // ===== YouTube dalam widget muzik =====
+
+    @SuppressLint("SetJavaScriptEnabled")
+    fun aturVideo(k: RectF?) {
+        kotakVideoSemasa = k?.let { RectF(it) }
+        val akar = papan?.parent as? FrameLayout ?: return
+        if (k == null) {
+            bekasVideo?.visibility = View.GONE
+            webVideo?.evaluateJavascript("document.querySelectorAll('video').forEach(function(v){v.pause()})", null)
+            return
+        }
+        var bekas = bekasVideo
+        if (bekas == null) {
+            val r = 22f * minOf(akar.height / 600f, akar.width / 1000f)
+            bekas = FrameLayout(this).apply {
+                setBackgroundColor(Color.BLACK)
+                outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(v: View, o: Outline) = o.setRoundRect(0, 0, v.width, v.height, r)
+                }
+                clipToOutline = true
+            }
+            val w = WebView(this).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.mediaPlaybackRequiresUserGesture = false
+                webChromeClient = WebChromeClient()
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(v: WebView, req: WebResourceRequest): Boolean {
+                        val s = req.url.scheme ?: return true
+                        return s != "http" && s != "https"
+                    }
+                }
+                loadUrl("https://m.youtube.com")
+            }
+            bekas.addView(w, FrameLayout.LayoutParams(-1, -1))
+            bekas.addView(TextView(this).apply {
+                text = "✕"
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(0xB0000000.toInt())
+                }
+                setOnClickListener { papan?.video = false }
+            }, FrameLayout.LayoutParams(
+                TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 36f, resources.displayMetrics).toInt(),
+                TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 36f, resources.displayMetrics).toInt(),
+                Gravity.TOP or Gravity.END
+            ).apply { setMargins(0, 8, 8, 0) })
+            akar.addView(bekas)
+            bekasVideo = bekas
+            webVideo = w
+        }
+        bekas.layoutParams = FrameLayout.LayoutParams(k.width().toInt(), k.height().toInt()).apply {
+            leftMargin = k.left.toInt()
+            topMargin = k.top.toInt()
+        }
+        bekas.visibility = View.VISIBLE
+    }
+
+    fun tutupVideo() {
+        kotakVideoSemasa = null
+        val b = bekasVideo ?: return
+        (b.parent as? FrameLayout)?.removeView(b)
+        webVideo?.let {
+            it.stopLoading()
+            it.loadUrl("about:blank")
+            it.destroy()
+        }
+        webVideo = null
+        bekasVideo = null
     }
 
     // ===== Waktu solat =====
@@ -252,8 +427,8 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun pilihZon() {
-        Toast.makeText(this, "Memuat senarai zon...", Toast.LENGTH_SHORT).show()
+    fun pilihZon() {
+        Toast.makeText(this, tr("Memuat senarai zon...", "Loading zones..."), Toast.LENGTH_SHORT).show()
         thread {
             val hasil = runCatching {
                 val a = JSONArray(baca("zones"))
@@ -264,10 +439,10 @@ class MainActivity : Activity() {
             }.getOrNull()
             runOnUiThread {
                 if (hasil == null) {
-                    Toast.makeText(this, "Senarai zon tak dapat. Semak internet.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, tr("Senarai zon tak dapat. Semak internet.", "Couldn't load zones. Check internet."), Toast.LENGTH_LONG).show()
                 } else {
                     AlertDialog.Builder(this)
-                        .setTitle("Pilih zon")
+                        .setTitle(tr("Pilih zon", "Choose zone"))
                         .setItems(hasil.map { it.second }.toTypedArray()) { _, i ->
                             simpanan.edit().putString("zon", hasil[i].first).apply()
                             paparSolat()
@@ -280,5 +455,8 @@ class MainActivity : Activity() {
 
     // Ini skrin Home, jadi butang back tak buat apa-apa
     @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {}
+    override fun onBackPressed() {
+        val w = webVideo
+        if (w != null && bekasVideo?.visibility == View.VISIBLE && w.canGoBack()) w.goBack()
+    }
 }

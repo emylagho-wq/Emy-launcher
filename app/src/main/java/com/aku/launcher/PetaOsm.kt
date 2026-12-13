@@ -39,14 +39,29 @@ class PetaOsm(ctx: Context, private val bilaSiap: () -> Unit) {
     private val sasaran = RectF()
     private val pilihan = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 }
 
-    // Beri ton merah sedikit supaya padan dengan tema
-    private val cat = Paint(Paint.FILTER_BITMAP_FLAG).apply {
-        colorFilter = ColorMatrixColorFilter(
+    private val cat = Paint(Paint.FILTER_BITMAP_FLAG)
+
+    // "dark_all" (gelap) atau "light_all" (cerah)
+    @Volatile var gaya = "dark_all"
+        private set
+
+    // Tukar gaya peta dan beri sedikit ton warna tema
+    fun tetapkan(gelap: Boolean, aksen: Int) {
+        val g = if (gelap) "dark_all" else "light_all"
+        if (g != gaya) {
+            gaya = g
+            memori.evictAll()
+        }
+        val r = ((aksen shr 16) and 255) / 255f
+        val gg = ((aksen shr 8) and 255) / 255f
+        val b = (aksen and 255) / 255f
+        val k = if (gelap) 0.35f else 0.08f
+        cat.colorFilter = ColorMatrixColorFilter(
             ColorMatrix(
                 floatArrayOf(
-                    1.25f, 0f, 0f, 0f, 8f,
-                    0f, 0.92f, 0f, 0f, 0f,
-                    0f, 0f, 0.92f, 0f, 0f,
+                    1f - k + k * r * 1.6f, 0f, 0f, 0f, if (gelap) 10f * r else 0f,
+                    0f, 1f - k + k * gg * 1.6f, 0f, 0f, if (gelap) 10f * gg else 0f,
+                    0f, 0f, 1f - k + k * b * 1.6f, 0f, if (gelap) 10f * b else 0f,
                     0f, 0f, 0f, 1f, 0f
                 )
             )
@@ -105,7 +120,7 @@ class PetaOsm(ctx: Context, private val bilaSiap: () -> Unit) {
                 ada = true
             } else {
                 // cuba guna tile zum lebih rendah yang sudah ada, dibesarkan
-                val induk = if (z > 0) memori.get("${z - 1}/${txw / 2}/${ty / 2}") else null
+                val induk = if (z > 0) memori.get("$gaya/${z - 1}/${txw / 2}/${ty / 2}") else null
                 if (induk != null) {
                     val h = induk.width / 2
                     val sx = (txw % 2) * h
@@ -127,7 +142,8 @@ class PetaOsm(ctx: Context, private val bilaSiap: () -> Unit) {
     }
 
     private fun ambil(z: Int, x: Int, y: Int): Bitmap? {
-        val kunci = "$z/$x/$y"
+        val g = gaya
+        val kunci = "$g/$z/$x/$y"
         memori.get(kunci)?.let { return it }
         synchronized(sedangMuat) {
             if (kunci in sedangMuat) return null
@@ -137,12 +153,12 @@ class PetaOsm(ctx: Context, private val bilaSiap: () -> Unit) {
         }
         runCatching {
             pekerja.execute {
-                val b = runCatching { muat(z, x, y) }.getOrNull()
+                val b = runCatching { muat(g, z, x, y) }.getOrNull()
                 synchronized(sedangMuat) {
                     sedangMuat.remove(kunci)
                     if (b == null) gagal[kunci] = System.currentTimeMillis() else gagal.remove(kunci)
                 }
-                if (b != null) {
+                if (b != null && kunci.startsWith(gaya)) {
                     memori.put(kunci, b)
                     bilaSiap()
                 }
@@ -151,13 +167,13 @@ class PetaOsm(ctx: Context, private val bilaSiap: () -> Unit) {
         return null
     }
 
-    private fun muat(z: Int, x: Int, y: Int): Bitmap? {
-        val fail = File(folder, "d$z-$x-$y.png")
+    private fun muat(g: String, z: Int, x: Int, y: Int): Bitmap? {
+        val fail = File(folder, "${g[0]}$z-$x-$y.png")
         val lama = if (fail.exists()) BitmapFactory.decodeFile(fail.path, pilihan) else null
         if (lama != null && System.currentTimeMillis() - fail.lastModified() < TAMAT_MS) return lama
         val dariNet = runCatching {
             val sub = "abcd"[(x + y) and 3]
-            val c = URL("https://$sub.basemaps.cartocdn.com/dark_all/$z/$x/$y@2x.png").openConnection() as HttpURLConnection
+            val c = URL("https://$sub.basemaps.cartocdn.com/$g/$z/$x/$y@2x.png").openConnection() as HttpURLConnection
             c.setRequestProperty("User-Agent", UA)
             c.connectTimeout = 10_000
             c.readTimeout = 15_000

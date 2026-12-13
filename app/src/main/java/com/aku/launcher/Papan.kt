@@ -1,7 +1,6 @@
 package com.aku.launcher
 
 import android.Manifest
-import android.app.Activity
 import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -10,8 +9,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
@@ -19,13 +19,14 @@ import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.SweepGradient
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.media.AudioManager
 import android.media.MediaMetadata
+import android.media.ToneGenerator
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
@@ -37,16 +38,19 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
-import android.widget.Toast
+import java.io.File
 import java.util.Calendar
+import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 
-// Skrin gaya "widget merah": bateri, jam flip, navigasi, muzik,
-// waktu solat, meter laju dan bar app di tepi kanan.
-class Papan(private val act: Activity) : View(act), LocationListener {
+// Skrin utama gaya widget. Enam petak widget (boleh tukar dan pindah),
+// bar app di kanan, dan tema/bahasa/fon ikut Tetapan.
+class Papan(private val act: MainActivity) : View(act), LocationListener {
 
     // ===== Diisi oleh MainActivity =====
     var solat: Array<String> = Array(6) { "--:--" }
@@ -54,15 +58,29 @@ class Papan(private val act: Activity) : View(act), LocationListener {
     var minit = 0
     var zon: String? = null
     var ikon: Array<Drawable?> = arrayOfNulls<Drawable>(6)
-    var bilaZon: () -> Unit = {}
-    var bilaSlot: (Int, Boolean) -> Unit = { _, _ -> }
-    var bilaTukar: () -> Unit = {}
 
-    // ===== Bateri =====
+    // ===== Tetapan =====
+    private val tetapan = Tetapan(act)
+    private var p = Palet(Tema.warna(0), true)
+    private var petak: List<JenisWidget> = Tetapan.PETAK_ASAL
+    private var tfSedang: Typeface = Typeface.DEFAULT
+    private var tfTebal: Typeface = Typeface.DEFAULT_BOLD
+    private var jamAnalog = false
+    private var namaKereta = ""
+    private var model = ""
+    private var plat = ""
+    private var mod = 1
+    private var had = 110
+    private var hadAktif = true
+    private var bunyi = true
+    private var appRadio = ""
+    private var servis: List<Servis> = emptyList()
+    private var wallpaper: Bitmap? = null
+    private var wallpaperVersi = -1
+
+    // ===== Bateri / RAM =====
     private var bateri = -1
     private var mengecas = false
-    // Player kereta biasanya tiada bateri sebenar (sentiasa 100% dan dicas).
-    // Jika begitu, widget ini tunjuk penggunaan RAM.
     private var tiadaBateri = false
     private val pengurusAktiviti = act.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
     private val infoMemori = ActivityManager.MemoryInfo()
@@ -84,23 +102,42 @@ class Papan(private val act: Activity) : View(act), LocationListener {
     private var adaLokasi = false
     private var arah = 0f
     private var arahTampil = 0f
+    private var lokasiAkhir: Location? = null
+    private var odoBelumSimpan = 0f
     private val peta = PetaOsm(act) { postInvalidate() }
+
+    // ===== Amaran had laju =====
+    private var nada: ToneGenerator? = null
+    private var masaBunyi = 0L
 
     // ===== Media =====
     private val komponen = ComponentName(act, PendengarMedia::class.java)
     private val pengurus = act.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
-    private var pengawal: MediaController? = null
+    private var muzik: MediaController? = null
+    private var radio: MediaController? = null
     private var dengarAktif = false
+    private var akses = false
+    private var masaAkses = 0L
     private val panggilBalik = object : MediaController.Callback() {
         override fun onPlaybackStateChanged(state: PlaybackState?) = invalidate()
         override fun onMetadataChanged(metadata: MediaMetadata?) = invalidate()
         override fun onSessionDestroyed() {
-            post { pilihPengawal(runCatching { pengurus.getActiveSessions(komponen) }.getOrNull()) }
+            post { pilihSesi(runCatching { pengurus.getActiveSessions(komponen) }.getOrNull()) }
         }
     }
     private val dengarSesi = MediaSessionManager.OnActiveSessionsChangedListener { senarai ->
-        post { pilihPengawal(senarai) }
+        post { pilihSesi(senarai) }
     }
+
+    // ===== YouTube dalam widget muzik =====
+    var video = false
+        set(v) {
+            field = v
+            if (!v) act.tutupVideo()
+            invalidate()
+        }
+    private val kotakVideo = RectF()
+    private var videoDitunjuk = false
 
     // ===== Alat lukis =====
     private val cat = Paint()
@@ -109,9 +146,6 @@ class Papan(private val act: Activity) : View(act), LocationListener {
     private val lt = Path()
     private val kot = RectF()
     private val sumber = Rect()
-    private val tfSedang: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    private val tfTebal: Typeface = Typeface.create("sans-serif", Typeface.BOLD)
-    private val tfNipis: Typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
 
     // ===== Ukuran =====
     private var ww = 0f
@@ -119,15 +153,12 @@ class Papan(private val act: Activity) : View(act), LocationListener {
     private var ss = 1f
     private var jejari = 0f
     private var sedia = false
-    private var latar: Shader? = null
-    private var silau: Shader? = null
-    private val kotak = Array(W_BILANGAN) { RectF() }
-    private val isiPanel = arrayOfNulls<Shader>(W_BILANGAN)
+    private val kotak = Array(6) { RectF() }
     private val sisi = RectF()
     private val slot = Array(6) { RectF() }
-    private val butMedia = Array(3) { RectF() }
+    private val butTetapan = RectF()
 
-    // ===== Jam flip =====
+    // ===== Jam =====
     private val kal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Kuala_Lumpur"))
     private var jamTeks = ""
     private var minTeks = ""
@@ -144,54 +175,109 @@ class Papan(private val act: Activity) : View(act), LocationListener {
     private val tik = Runnable { invalidate() }
 
     // ===== Sentuhan =====
+    private class Zon(val k: RectF, val tindak: () -> Unit, val lama: (() -> Unit)? = null, val petak: Int = -1)
+
+    private val sentuhan = ArrayList<Zon>()
     private val tolak = ViewConfiguration.get(act).scaledTouchSlop.toFloat()
-    private var sasaran = -1
-    private var ditekan = -1
+    private var ditekan: Zon? = null
     private var panjang = false
     private var sentuhX = 0f
     private var sentuhY = 0f
+    private var ubah = false          // mod susun widget
+    private var seret = -1            // petak yang sedang diseret
+    private var seretX = 0f
+    private var seretY = 0f
+    private var bergerak = false
     private val tahanKerja = Runnable {
-        val s = sasaran
-        if (s in 0..5 || s == T_JAM) {
+        val z = ditekan ?: return@Runnable
+        if (ubah) return@Runnable
+        if (z.petak >= 0) {
+            // tekan lama widget: masuk mod susun dan terus boleh seret
             panjang = true
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            ditekan = -1
+            ubah = true
+            seret = z.petak
+            bergerak = false
             invalidate()
-            if (s == T_JAM) bilaTukar() else bilaSlot(s, true)
+        } else if (z.lama != null) {
+            panjang = true
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            ditekan = null
+            invalidate()
+            z.lama.invoke()
         }
     }
 
     companion object {
-        // widget
-        const val W_BATERI = 0
-        const val W_JALAN = 1
-        const val W_JAM = 2
-        const val W_MEDIA = 3
-        const val W_SOLAT = 4
-        const val W_LAJU = 5
-        const val W_BILANGAN = 6
-
-        // sasaran sentuhan (0..5 = slot app)
-        const val T_ZON = 10
-        const val T_MEDIA = 11
-        const val T_PREV = 12
-        const val T_MAIN = 13
-        const val T_NEXT = 14
-        const val T_JALAN = 15
-        const val T_JAM = 16
-        const val T_BATERI = 17
-
         private const val FLIP_MS = 600L
-        private const val MERAH = 0xFF2D2D
-        private const val MERAH_GELAP = 0xB3101A
+        private const val HIJAU = 0x22C55E
+        private const val KUNING = 0xF59E0B
+        private const val MERAH = 0xEF4444
 
-        private val NAMA_SOLAT = arrayOf("Subuh", "Syuruk", "Zohor", "Asar", "Maghrib", "Isyak")
-        private val HARI = arrayOf("Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu")
-        private val BULAN = arrayOf(
+        private val SOLAT_MS = arrayOf("Subuh", "Syuruk", "Zohor", "Asar", "Maghrib", "Isyak")
+        private val SOLAT_EN = arrayOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")
+        private val HARI_MS = arrayOf("Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu")
+        private val HARI_EN = arrayOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+        private val BULAN_MS = arrayOf(
             "Januari", "Februari", "Mac", "April", "Mei", "Jun",
             "Julai", "Ogos", "September", "Oktober", "November", "Disember"
         )
-        private val NAMA_SLOT = arrayOf("Waze", "Maps", "Muzik", "Radio", "Bluetooth", "Semua")
+        private val BULAN_EN = arrayOf(
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December"
+        )
+
+        // pakej app radio yang biasa ada pada player kereta
+        private val RADIO_BIASA = listOf("radio", "fmradio", ".fm", "tuner")
+    }
+
+    init {
+        muatTetapan()
+    }
+
+    // =====================================================================
+    //  Tetapan
+    // =====================================================================
+
+    fun muatTetapan() {
+        tetapan.pakaiBahasa()
+        p = Palet(Tema.warna(tetapan.warna), tetapan.gelap)
+        petak = tetapan.petak
+        tfSedang = Tema.fon(tetapan.fon, false)
+        tfTebal = Tema.fon(tetapan.fon, true)
+        jamAnalog = tetapan.jamAnalog
+        namaKereta = tetapan.namaKereta
+        model = tetapan.model
+        plat = tetapan.plat
+        mod = tetapan.mod
+        had = tetapan.had
+        hadAktif = tetapan.hadAktif
+        bunyi = tetapan.bunyi
+        servis = tetapan.servis
+        appRadio = tetapan.appRadio.ifEmpty { cariAppRadio() ?: "" }
+        peta.tetapkan(p.gelap, p.aksen)
+        if (!petak.contains(JenisWidget.MUZIK) && video) video = false
+        val v = tetapan.wallpaperVersi
+        if (v != wallpaperVersi) {
+            wallpaperVersi = v
+            wallpaper = null
+            if (v > 0) {
+                val f = File(act.filesDir, "wallpaper.jpg")
+                if (f.exists()) wallpaper = runCatching { BitmapFactory.decodeFile(f.path) }.getOrNull()
+            }
+        }
+        masaAkses = 0L
+        if (sedia) pilihSesi(runCatching { pengurus.getActiveSessions(komponen) }.getOrNull())
+        invalidate()
+    }
+
+    private fun cariAppRadio(): String? {
+        val pm = act.packageManager
+        val cari = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return runCatching {
+            pm.queryIntentActivities(cari, 0).map { it.activityInfo.packageName }
+                .firstOrNull { pk -> RADIO_BIASA.any { pk.lowercase(Locale.US).contains(it) } }
+        }.getOrNull()
     }
 
     // =====================================================================
@@ -208,6 +294,9 @@ class Papan(private val act: Activity) : View(act), LocationListener {
         removeCallbacks(tik)
         removeCallbacks(tahanKerja)
         peta.tutup()
+        nada?.release()
+        nada = null
+        simpanOdo()
         henti()
         super.onDetachedFromWindow()
     }
@@ -222,7 +311,10 @@ class Papan(private val act: Activity) : View(act), LocationListener {
 
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
-        if (visibility != VISIBLE) henti()
+        if (visibility != VISIBLE) {
+            henti()
+            simpanOdo()
+        }
     }
 
     private fun henti() {
@@ -231,8 +323,10 @@ class Papan(private val act: Activity) : View(act), LocationListener {
             runCatching { pengurus.removeOnActiveSessionsChangedListener(dengarSesi) }
             dengarAktif = false
         }
-        pengawal?.unregisterCallback(panggilBalik)
-        pengawal = null
+        muzik?.unregisterCallback(panggilBalik)
+        radio?.unregisterCallback(panggilBalik)
+        muzik = null
+        radio = null
     }
 
     private fun bacaBateri(i: Intent) {
@@ -243,6 +337,7 @@ class Papan(private val act: Activity) : View(act), LocationListener {
         mengecas = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL
         val ada = i.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true)
         val palam = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+        // player kereta biasanya tiada bateri sebenar (sentiasa 100% dan dicas)
         tiadaBateri = !ada || bateri < 0 || (palam && bateri >= 100)
         invalidate()
     }
@@ -273,13 +368,32 @@ class Papan(private val act: Activity) : View(act), LocationListener {
     override fun onLocationChanged(location: Location) {
         val v = location.speed * 3.6f
         laju = if (location.hasSpeed() && v > 3f) v else 0f
+        masaGps = SystemClock.uptimeMillis()
         lat = location.latitude
         lon = location.longitude
         adaLokasi = true
         if (location.hasBearing() && laju > 5f) arah = location.bearing
-        masaGps = SystemClock.uptimeMillis()
+
+        // odometer anggaran dari GPS
+        val akhir = lokasiAkhir
+        if (location.hasAccuracy() && location.accuracy < 30f) {
+            if (akhir != null && laju > 3f) {
+                val d = akhir.distanceTo(location)
+                if (d < 300f) odoBelumSimpan += d
+                if (odoBelumSimpan > 200f) simpanOdo()
+            }
+            lokasiAkhir = location
+        }
         invalidate()
     }
+
+    private fun simpanOdo() {
+        if (odoBelumSimpan < 1f) return
+        tetapan.odoMeter = tetapan.odoMeter + odoBelumSimpan.toLong()
+        odoBelumSimpan = 0f
+    }
+
+    private val odoKm: Long get() = (tetapan.odoMeter + odoBelumSimpan.toLong()) / 1000L
 
     @Deprecated("Deprecated in Java")
     override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
@@ -289,143 +403,171 @@ class Papan(private val act: Activity) : View(act), LocationListener {
     // ===== Media =====
 
     private fun adaAkses(): Boolean {
-        val s = Settings.Secure.getString(act.contentResolver, "enabled_notification_listeners") ?: return false
-        return s.contains(act.packageName)
+        val kini = SystemClock.uptimeMillis()
+        if (masaAkses == 0L || kini - masaAkses > 3000L) {
+            masaAkses = kini
+            val s = Settings.Secure.getString(act.contentResolver, "enabled_notification_listeners")
+            akses = s?.contains(act.packageName) == true
+        }
+        return akses
     }
 
     private fun mulaMedia() {
+        masaAkses = 0L
         if (!adaAkses()) return
         runCatching {
             if (!dengarAktif) {
                 pengurus.addOnActiveSessionsChangedListener(dengarSesi, komponen)
                 dengarAktif = true
             }
-            pilihPengawal(pengurus.getActiveSessions(komponen))
+            pilihSesi(pengurus.getActiveSessions(komponen))
         }
     }
 
-    private fun pilihPengawal(senarai: List<MediaController>?) {
-        val pilih = senarai?.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-            ?: senarai?.firstOrNull()
-        if (pilih?.sessionToken != pengawal?.sessionToken) {
-            pengawal?.unregisterCallback(panggilBalik)
-            pengawal = pilih
-            pilih?.registerCallback(panggilBalik)
+    private fun main(mc: MediaController?): Boolean {
+        val st = mc?.playbackState?.state ?: return false
+        return st == PlaybackState.STATE_PLAYING || st == PlaybackState.STATE_BUFFERING
+    }
+
+    private fun pilihSesi(senarai: List<MediaController>?) {
+        val bukanRadio = senarai?.filter { it.packageName != appRadio }.orEmpty()
+        val m = bukanRadio.firstOrNull { main(it) } ?: bukanRadio.firstOrNull()
+        val r = senarai?.firstOrNull { appRadio.isNotEmpty() && it.packageName == appRadio }
+        if (m?.sessionToken != muzik?.sessionToken) {
+            muzik?.unregisterCallback(panggilBalik)
+            muzik = m
+            m?.registerCallback(panggilBalik)
+        }
+        if (r?.sessionToken != radio?.sessionToken) {
+            radio?.unregisterCallback(panggilBalik)
+            radio = r
+            r?.registerCallback(panggilBalik)
         }
         invalidate()
     }
 
-    private fun sedangMain(): Boolean {
-        val st = pengawal?.playbackState?.state ?: return false
-        return st == PlaybackState.STATE_PLAYING || st == PlaybackState.STATE_BUFFERING
+    private fun namaApp(pk: String?): String? = pk?.let {
+        runCatching { act.packageManager.getApplicationLabel(act.packageManager.getApplicationInfo(it, 0)).toString() }.getOrNull()
     }
 
-    private fun bukaAppMedia() {
-        val pakej = pengawal?.packageName
-        val niat = pakej?.let { act.packageManager.getLaunchIntentForPackage(it) }
-        if (niat != null) runCatching { act.startActivity(niat) } else bilaSlot(2, false)
+    private fun buka(pk: String?): Boolean {
+        val niat = pk?.let { act.packageManager.getLaunchIntentForPackage(it) } ?: return false
+        return runCatching { act.startActivity(niat) }.isSuccess
     }
 
     // =====================================================================
     //  Sentuhan
     // =====================================================================
 
-    private fun sasaranDi(x: Float, y: Float): Int {
-        for (i in 0 until 6) if (slot[i].contains(x, y)) return i
-        if (pengawal != null) {
-            if (butMedia[0].contains(x, y)) return T_PREV
-            if (butMedia[1].contains(x, y)) return T_MAIN
-            if (butMedia[2].contains(x, y)) return T_NEXT
-        }
-        return when {
-            kotak[W_MEDIA].contains(x, y) -> T_MEDIA
-            kotak[W_SOLAT].contains(x, y) -> T_ZON
-            kotak[W_JALAN].contains(x, y) -> T_JALAN
-            kotak[W_JAM].contains(x, y) -> T_JAM
-            kotak[W_BATERI].contains(x, y) -> T_BATERI
-            else -> -1
-        }
+    private fun tambahZon(k: RectF, tindak: () -> Unit, lama: (() -> Unit)? = null, petak: Int = -1) {
+        sentuhan.add(Zon(RectF(k), tindak, lama, petak))
     }
 
-    private fun mintaAkses() {
-        val ok = runCatching {
-            act.startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
-        }.isSuccess
-        if (ok) {
-            Toast.makeText(act, "Hidupkan \"Launcher Aku (lagu)\"", Toast.LENGTH_LONG).show()
-        } else {
-            runCatching { act.startActivity(Intent(Settings.ACTION_SETTINGS)) }
-            Toast.makeText(
-                act, "Cari \"Akses notifikasi\" dalam Tetapan, kemudian hidupkan \"Launcher Aku (lagu)\"",
-                Toast.LENGTH_LONG
-            ).show()
-        }
+    private fun zonDi(x: Float, y: Float): Zon? {
+        for (i in sentuhan.indices.reversed()) if (sentuhan[i].k.contains(x, y)) return sentuhan[i]
+        return null
     }
 
-    private fun batal() {
-        removeCallbacks(tahanKerja)
-        sasaran = -1
-        ditekan = -1
-        invalidate()
-    }
-
-    private fun tindak(s: Int) {
-        val tc = pengawal?.transportControls
-        when (s) {
-            in 0..5 -> bilaSlot(s, false)
-            T_ZON -> bilaZon()
-            T_JALAN -> bilaSlot(0, false)
-            T_PREV -> tc?.skipToPrevious()
-            T_NEXT -> tc?.skipToNext()
-            T_MAIN -> if (sedangMain()) tc?.pause() else tc?.play()
-            T_MEDIA -> if (adaAkses()) bukaAppMedia() else mintaAkses()
-            T_JAM -> runCatching { act.startActivity(Intent("android.intent.action.SHOW_ALARMS")) }
-            T_BATERI -> runCatching {
-                act.startActivity(Intent(if (tiadaBateri) Settings.ACTION_SETTINGS else Intent.ACTION_POWER_USAGE_SUMMARY))
-            }
-        }
-        invalidate()
+    private fun petakDi(x: Float, y: Float): Int {
+        for (i in 0 until 6) if (kotak[i].contains(x, y)) return i
+        return -1
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (!sedia) return true
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                sasaran = sasaranDi(e.x, e.y)
-                panjang = false
                 sentuhX = e.x
                 sentuhY = e.y
-                ditekan = sasaran
-                if (sasaran in 0..5 || sasaran == T_JAM) {
+                panjang = false
+                bergerak = false
+                ditekan = zonDi(e.x, e.y)
+                if (ubah) {
+                    // dalam mod susun: hanya butang mod susun dan badan widget
+                    val z = ditekan
+                    if (z != null && z.petak < 0 && z.lama == null && zonUbah.contains(z)) {
+                        // butang Siap / Set semula
+                    } else {
+                        ditekan = null
+                        val pt = petakDi(e.x, e.y)
+                        if (pt >= 0) seret = pt
+                    }
+                } else if (ditekan != null) {
                     postDelayed(tahanKerja, ViewConfiguration.getLongPressTimeout().toLong())
                 }
+                seretX = e.x
+                seretY = e.y
                 invalidate()
             }
             MotionEvent.ACTION_MOVE -> {
-                if (sasaran >= 0 && (abs(e.x - sentuhX) > tolak || abs(e.y - sentuhY) > tolak)) batal()
-            }
-            MotionEvent.ACTION_UP -> {
-                val s = sasaran
-                val lama = panjang
-                batal()
-                if (s >= 0 && !lama) {
-                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                    tindak(s)
+                if (abs(e.x - sentuhX) > tolak || abs(e.y - sentuhY) > tolak) {
+                    bergerak = true
+                    if (!ubah && ditekan != null) {
+                        removeCallbacks(tahanKerja)
+                        ditekan = null
+                        invalidate()
+                    }
+                }
+                if (seret >= 0) {
+                    seretX = e.x
+                    seretY = e.y
+                    invalidate()
                 }
             }
-            MotionEvent.ACTION_CANCEL -> batal()
+            MotionEvent.ACTION_UP -> {
+                removeCallbacks(tahanKerja)
+                val z = ditekan
+                ditekan = null
+                if (seret >= 0) {
+                    val dari = seret
+                    seret = -1
+                    if (bergerak) {
+                        val ke = petakDi(e.x, e.y)
+                        if (ke >= 0 && ke != dari) tukarPetak(dari, ke)
+                    } else if (!panjang) {
+                        act.pilihWidget(dari)
+                    }
+                } else if (z != null && !panjang && !bergerak) {
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    z.tindak()
+                }
+                invalidate()
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(tahanKerja)
+                ditekan = null
+                seret = -1
+                invalidate()
+            }
         }
         return true
     }
+
+    private fun tukarPetak(a: Int, b: Int) {
+        val l = petak.toMutableList()
+        val t = l[a]
+        l[a] = l[b]
+        l[b] = t
+        petak = l
+        tetapan.petak = l
+        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+    }
+
+    fun tetapkanPetak(i: Int, j: JenisWidget) {
+        val l = petak.toMutableList()
+        l[i] = j
+        petak = l
+        tetapan.petak = l
+        invalidate()
+    }
+
+    private val zonUbah = ArrayList<Zon>()
 
     // =====================================================================
     //  Alat bantu lukisan
     // =====================================================================
 
-    private fun rgb(hex: Int, a: Float = 1f): Int {
-        val al = (a * 255f + 0.5f).toInt()
-        return Color.argb(max(0, min(255, al)), (hex shr 16) and 255, (hex shr 8) and 255, hex and 255)
-    }
+    private fun rgb(hex: Int, a: Float = 1f): Int = Palet.alpha(hex, a)
 
     private fun isi(w: Int): Paint {
         cat.reset()
@@ -461,7 +603,7 @@ class Papan(private val act: Activity) : View(act), LocationListener {
 
     private fun rad(cx: Float, cy: Float, r: Float, vararg st: Pair<Float, Int>): Shader =
         RadialGradient(
-            cx, cy, r,
+            cx, cy, max(1f, r),
             IntArray(st.size) { st[it].second }, FloatArray(st.size) { st[it].first },
             Shader.TileMode.CLAMP
         )
@@ -490,24 +632,31 @@ class Papan(private val act: Activity) : View(act), LocationListener {
         return s.substring(0, max(0, n)).trimEnd() + "…"
     }
 
+    // saiz teks terbesar (<= maks) yang muat dalam lebar
+    private fun muat(s: String, lebar: Float, maks: Float, tf: Typeface): Float {
+        val w = lebarTeks(s, maks, tf)
+        return if (w <= lebar || w <= 0f) maks else maks * lebar / w
+    }
+
     private fun dua(n: Int): String = if (n < 10) "0$n" else n.toString()
 
-    private fun panel(c: Canvas, w: Int) {
-        val k = kotak[w]
-        isiPanel[w]?.let { c.drawRoundRect(k, jejari, jejari, isiG(it)) }
-        c.drawRoundRect(k, jejari, jejari, gar(rgb(0xFF6B6B, 0.14f), 1.2f * ss))
+    private fun panel(c: Canvas, k: RectF) {
+        c.drawRoundRect(k, jejari, jejari, isiG(lin(k.left, k.top, k.left + k.width() * 0.3f, k.bottom, 0f to p.panel1, 1f to p.panel2)))
+        c.drawRoundRect(k, jejari, jejari, gar(p.garisPanel, 1.2f * ss))
     }
 
-    private fun label(c: Canvas, w: Int, teks: String) {
-        val k = kotak[w]
+    private fun label(c: Canvas, k: RectF, teks: String, warna: Int = p.teks2) {
         val x = k.left + 16f * ss
         val y = k.top + 18f * ss
-        c.drawCircle(x + 4f * ss, y, 4f * ss, isi(rgb(MERAH)))
-        tulis(c, teks, x + 14f * ss, y, 13f * ss, rgb(0xFFFFFF, 0.6f))
+        c.drawCircle(x + 4f * ss, y, 4f * ss, isi(rgb(p.aksen)))
+        tulis(c, potong(teks, k.width() - 40f * ss, 13f * ss, tfSedang), x + 14f * ss, y, 13f * ss, warna)
     }
 
-    private fun sorot(c: Canvas, k: RectF, r: Float, t: Int) {
-        if (ditekan == t) c.drawRoundRect(k, r, r, isi(rgb(0xFFFFFF, 0.08f)))
+    private fun sorot(c: Canvas, k: RectF, r: Float) {
+        val z = ditekan ?: return
+        if (z.k.left == k.left && z.k.top == k.top && z.k.right == k.right && z.k.bottom == k.bottom) {
+            c.drawRoundRect(k, r, r, isi(p.sorot))
+        }
     }
 
     // =====================================================================
@@ -522,63 +671,44 @@ class Papan(private val act: Activity) : View(act), LocationListener {
         ss = min(hh / 600f, ww / 1000f)
         jejari = 22f * ss
 
-        val p = 14f * ss
+        val pd = 14f * ss
         val g = 12f * ss
         val sbw = max(64f * ss, ww * 0.075f)
-        sisi.set(ww - p - sbw, p, ww - p, hh - p)
+        sisi.set(ww - pd - sbw, pd, ww - pd, hh - pd)
 
-        val x0 = p
+        val x0 = pd
         val x1 = sisi.left - g
         val lebar = x1 - x0 - 2f * g
-        val ca = lebar * 0.24f
-        val cb = lebar * 0.44f
-        val ax = x0
-        val bx = ax + ca + g
+        val ca = lebar * 0.25f
+        val cb = lebar * 0.43f
+        val bx = x0 + ca + g
         val cx = bx + cb + g
-        val atasH = (hh - 2f * p - g) * 0.44f
-        val y1 = p + atasH
+        val atasH = (hh - 2f * pd - g) * 0.45f
+        val y1 = pd + atasH
         val y2 = y1 + g
-        val y3 = hh - p
+        val y3 = hh - pd
 
-        kotak[W_BATERI].set(ax, p, ax + ca, y1)
-        kotak[W_JALAN].set(ax, y2, ax + ca, y3)
-        kotak[W_JAM].set(bx, p, bx + cb, y1)
-        kotak[W_MEDIA].set(bx, y2, bx + cb, y3)
-        kotak[W_SOLAT].set(cx, p, x1, y1)
-        kotak[W_LAJU].set(cx, y2, x1, y3)
+        kotak[0].set(x0, pd, x0 + ca, y1)
+        kotak[1].set(bx, pd, bx + cb, y1)
+        kotak[2].set(cx, pd, x1, y1)
+        kotak[3].set(x0, y2, x0 + ca, y3)
+        kotak[4].set(bx, y2, bx + cb, y3)
+        kotak[5].set(cx, y2, x1, y3)
 
-        for (i in 0 until W_BILANGAN) {
-            val k = kotak[i]
-            isiPanel[i] = lin(
-                k.left, k.top, k.right * 0.3f + k.left * 0.7f, k.bottom,
-                0f to rgb(0x4A0D12, 0.88f), 1f to rgb(0x1A0406, 0.92f)
-            )
-        }
-
-        latar = rad(ww * 0.45f, -hh * 0.1f, ww * 0.95f, 0f to rgb(0x8A1018), 0.55f to rgb(0x3A060A), 1f to rgb(0x0E0204))
-        silau = rad(ww * 0.95f, hh * 1.05f, ww * 0.45f, 0f to rgb(0xC0141E, 0.35f), 1f to rgb(0xC0141E, 0f))
-
-        // slot app dalam bar sisi
-        val atas = sisi.top + sisi.height() * 0.2f
+        // bar sisi: jam, butang tetapan, 5 app, semua app
+        val bs = min(sisi.width() * 0.5f, 40f * ss)
+        val bty = sisi.top + sisi.height() * 0.15f
+        butTetapan.set(sisi.centerX() - bs / 2f, bty - bs / 2f, sisi.centerX() + bs / 2f, bty + bs / 2f)
+        val atas = sisi.top + sisi.height() * 0.22f
         val bawah = sisi.bottom - 8f * ss
         val langkah = (bawah - atas) / 6f
-        val isz = min(sisi.width() * 0.62f, langkah * 0.8f)
+        val isz = min(sisi.width() * 0.66f, langkah * 0.8f)
         for (i in 0 until 6) {
             val cy = atas + langkah * (i + 0.5f)
             slot[i].set(sisi.centerX() - isz / 2f, cy - isz / 2f, sisi.centerX() + isz / 2f, cy + isz / 2f)
         }
-
-        // butang media
-        val m = kotak[W_MEDIA]
-        val bs = min(m.height() * 0.2f, m.width() * 0.12f)
-        val by = m.bottom - 18f * ss - bs / 2f
-        var bxm = m.left + 18f * ss + bs / 2f
-        for (i in 0 until 3) {
-            val s = if (i == 1) bs * 1.15f else bs * 0.85f
-            butMedia[i].set(bxm - s / 2f, by - s / 2f, bxm + s / 2f, by + s / 2f)
-            bxm += bs * 1.25f
-        }
         sedia = true
+        pilihSesi(runCatching { pengurus.getActiveSessions(komponen) }.getOrNull())
     }
 
     // =====================================================================
@@ -602,9 +732,13 @@ class Papan(private val act: Activity) : View(act), LocationListener {
         }
         ampm = if (kal.get(Calendar.AM_PM) == Calendar.AM) "AM" else "PM"
         jamKecil = "$jamTeks:$minTeks"
-        tarikhTeks = HARI[kal.get(Calendar.DAY_OF_WEEK) - 1] + ", " +
-            kal.get(Calendar.DAY_OF_MONTH) + " " + BULAN[kal.get(Calendar.MONTH)]
+        val hari = if (Bahasa.en) HARI_EN else HARI_MS
+        val bulan = if (Bahasa.en) BULAN_EN else BULAN_MS
+        tarikhTeks = hari[kal.get(Calendar.DAY_OF_WEEK) - 1] + ", " +
+            kal.get(Calendar.DAY_OF_MONTH) + " " + bulan[kal.get(Calendar.MONTH)]
     }
+
+    private val lebihHad: Boolean get() = hadAktif && laju > had
 
     override fun onDraw(c: Canvas) {
         if (!sedia) return
@@ -617,173 +751,229 @@ class Papan(private val act: Activity) : View(act), LocationListener {
         if (abs(beza) < 0.2f) beza = 0f
         arahTampil = (arahTampil + beza * min(1f, dt * 4f) + 360f) % 360f
         kemaskiniJam()
+        bunyiAmaran(kini)
 
-        latar?.let { c.drawRect(0f, 0f, ww, hh, isiG(it)) }
-        silau?.let { c.drawRect(0f, 0f, ww, hh, isiG(it)) }
+        sentuhan.clear()
+        zonUbah.clear()
+        lukisLatar(c)
 
-        lukisBateri(c)
-        lukisJalan(c)
-        lukisJam(c, kini)
-        lukisMedia(c)
-        lukisSolat(c)
-        lukisLaju(c)
+        var adaVideo = false
+        for (i in 0 until 6) {
+            if (i == seret && bergerak) {
+                // tempat kosong bila widget sedang diseret
+                c.drawRoundRect(kotak[i], jejari, jejari, gar(rgb(p.aksen, 0.6f), 2f * ss).also {
+                    it.pathEffect = DashPathEffect(floatArrayOf(10f * ss, 8f * ss), 0f)
+                })
+                continue
+            }
+            if (lukisWidget(c, i, kotak[i], true)) adaVideo = true
+        }
         lukisSisi(c)
+        if (ubah) lukisModUbah(c)
+        if (seret >= 0 && bergerak) {
+            val k = kotak[seret]
+            c.save()
+            c.translate(seretX - sentuhX, seretY - sentuhY)
+            c.scale(1.04f, 1.04f, k.centerX(), k.centerY())
+            c.drawRoundRect(k.left + 6f * ss, k.top + 10f * ss, k.right + 6f * ss, k.bottom + 10f * ss, jejari, jejari, isi(rgb(0x000000, 0.3f)))
+            lukisWidget(c, seret, k, false)
+            c.restore()
+        }
 
-        val flip = kini - flipJam < FLIP_MS || kini - flipMin < FLIP_MS
-        val aktif = flip || abs(lajuTampil - laju) > 0.3f || abs((arah - arahTampil + 540f) % 360f - 180f) > 0.5f
+        // tunjuk / sorok video YouTube
+        val bolehVideo = adaVideo && !ubah && seret < 0 && lajuTampil < 8f
+        if (bolehVideo != videoDitunjuk || (bolehVideo && kotakVideo != act.kotakVideoSemasa)) {
+            videoDitunjuk = bolehVideo
+            act.aturVideo(if (bolehVideo) RectF(kotakVideo) else null)
+        }
+
+        val flip = !jamAnalog && (kini - flipJam < FLIP_MS || kini - flipMin < FLIP_MS)
+        val gerak = abs(lajuTampil - laju) > 0.3f || abs((arah - arahTampil + 540f) % 360f - 180f) > 0.5f
+        val tunda = when {
+            flip || gerak || lebihHad -> 33L
+            main(muzik) && petak.contains(JenisWidget.MUZIK) -> 120L
+            else -> 1000L - System.currentTimeMillis() % 1000L
+        }
         removeCallbacks(tik)
-        postDelayed(tik, if (aktif) 33L else 1000L - System.currentTimeMillis() % 1000L)
+        postDelayed(tik, tunda)
     }
 
-    // ----- RAM (untuk player tanpa bateri) -----
-    private fun lukisRam(c: Canvas) {
-        val kini = SystemClock.uptimeMillis()
-        if (ramGuna < 0 || kini - masaRam > 3000L) {
-            masaRam = kini
-            runCatching {
-                pengurusAktiviti.getMemoryInfo(infoMemori)
-                if (infoMemori.totalMem > 0L) {
-                    ramGuna = ((infoMemori.totalMem - infoMemori.availMem) * 100L / infoMemori.totalMem).toInt()
-                    ramJumlahGb = infoMemori.totalMem / 1_073_741_824f
-                }
+    private fun bunyiAmaran(kini: Long) {
+        if (!lebihHad || !bunyi) return
+        if (kini - masaBunyi < 3500L) return
+        masaBunyi = kini
+        runCatching {
+            if (nada == null) nada = ToneGenerator(AudioManager.STREAM_MUSIC, 85)
+            nada?.startTone(ToneGenerator.TONE_PROP_BEEP2, 350)
+        }
+    }
+
+    private fun lukisLatar(c: Canvas) {
+        val wp = wallpaper
+        if (wp != null && !wp.isRecycled) {
+            val nk = ww / hh
+            val nb = wp.width.toFloat() / wp.height
+            if (nb > nk) {
+                val lw = (wp.height * nk).toInt()
+                val x0 = (wp.width - lw) / 2
+                sumber.set(x0, 0, x0 + lw, wp.height)
+            } else {
+                val lh = (wp.width / nk).toInt()
+                val y0 = (wp.height - lh) / 2
+                sumber.set(0, y0, wp.width, y0 + lh)
+            }
+            kot.set(0f, 0f, ww, hh)
+            c.drawBitmap(wp, sumber, kot, gp)
+            c.drawRect(kot, isi(if (p.gelap) rgb(0x000000, 0.35f) else rgb(0xFFFFFF, 0.25f)))
+        } else {
+            c.drawRect(0f, 0f, ww, hh, isiG(rad(ww * 0.45f, -hh * 0.1f, ww * 0.95f, 0f to p.latar1, 0.55f to p.latar2, 1f to p.latar3)))
+            c.drawRect(0f, 0f, ww, hh, isiG(rad(ww * 0.95f, hh * 1.05f, ww * 0.45f, 0f to rgb(p.aksen, if (p.gelap) 0.25f else 0.12f), 1f to rgb(p.aksen, 0f))))
+        }
+    }
+
+    // pulangkan true jika widget ini ialah video YouTube yang sedang dibuka
+    private fun lukisWidget(c: Canvas, i: Int, k: RectF, aktif: Boolean): Boolean {
+        val jenis = petak.getOrElse(i) { JenisWidget.JAM }
+        panel(c, k)
+        var vid = false
+        if (aktif) tambahZon(k, { ketikWidget(jenis) }, null, i)
+        when (jenis) {
+            JenisWidget.KERETA -> lukisKereta(c, k, aktif)
+            JenisWidget.JAM -> if (jamAnalog) lukisJamAnalog(c, k) else lukisJam(c, k)
+            JenisWidget.SOLAT -> lukisSolat(c, k)
+            JenisWidget.PETA -> lukisPeta(c, k, aktif)
+            JenisWidget.MUZIK -> vid = lukisMuzik(c, k, aktif)
+            JenisWidget.RADIO -> lukisRadio(c, k, aktif)
+            JenisWidget.SERVIS -> lukisServis(c, k)
+            JenisWidget.SISTEM -> lukisSistem(c, k)
+        }
+        if (aktif) sorot(c, k, jejari)
+        return vid
+    }
+
+    private fun ketikWidget(j: JenisWidget) {
+        when (j) {
+            JenisWidget.KERETA -> act.bukaTetapan("kereta")
+            JenisWidget.JAM -> runCatching { act.startActivity(Intent("android.intent.action.SHOW_ALARMS")) }
+            JenisWidget.SOLAT -> act.pilihZon()
+            JenisWidget.PETA -> act.ketikSlot(0, false)
+            JenisWidget.MUZIK -> when {
+                !adaAkses() -> act.mintaAksesMuzik()
+                !buka(muzik?.packageName) -> act.ketikSlot(2, false)
+            }
+            JenisWidget.RADIO -> when {
+                appRadio.isEmpty() -> act.pilihAppRadio()
+                !buka(appRadio) -> act.pilihAppRadio()
+            }
+            JenisWidget.SERVIS -> act.bukaTetapan("servis")
+            JenisWidget.SISTEM -> runCatching {
+                act.startActivity(Intent(if (tiadaBateri) Settings.ACTION_SETTINGS else Intent.ACTION_POWER_USAGE_SUMMARY))
             }
         }
-        val k = kotak[W_BATERI]
-        panel(c, W_BATERI)
-        sorot(c, k, jejari, T_BATERI)
-        label(c, W_BATERI, "Memori")
-        val pd = 18f * ss
-        val kh = k.height()
-        val saiz = min(kh * 0.3f, k.width() * 0.3f)
-        tulis(c, if (ramGuna < 0) "--%" else "$ramGuna%", k.left + pd, k.top + kh * 0.38f, saiz, rgb(0xFFFFFF), tfTebal)
-        val gb = if (ramJumlahGb > 0f) String.format(java.util.Locale.US, " / %.1f GB", ramJumlahGb) else ""
-        tulis(c, "RAM DIGUNA$gb", k.left + pd, k.top + kh * 0.58f, 11f * ss, rgb(0xFFFFFF, 0.55f))
-        val by = k.top + kh * 0.84f
-        val bh = max(6f * ss, kh * 0.05f)
-        val bl = k.left + pd
-        val br = k.right - pd
-        val sk = 10f * ss
-        tulis(c, "0", bl, by - bh - sk, sk, rgb(0xFFFFFF, 0.45f))
-        tulis(c, "50", (bl + br) / 2f, by - bh - sk, sk, rgb(0xFFFFFF, 0.45f), jajar = Paint.Align.CENTER)
-        tulis(c, "100", br, by - bh - sk, sk, rgb(0xFFFFFF, 0.45f), jajar = Paint.Align.RIGHT)
-        kot.set(bl, by - bh / 2f, br, by + bh / 2f)
-        c.drawRoundRect(kot, bh / 2f, bh / 2f, isi(rgb(0xFFFFFF, 0.1f)))
-        val f = max(0, ramGuna) / 100f
-        val warna = when {
-            ramGuna < 70 -> 0x22C55E
-            ramGuna < 85 -> 0xF59E0B
-            else -> 0xEF4444
-        }
-        if (f > 0f) {
-            kot.set(bl, by - bh / 2f, bl + (br - bl) * f, by + bh / 2f)
-            c.drawRoundRect(kot, bh / 2f, bh / 2f, isi(rgb(warna)))
-            c.drawCircle(kot.right, by, bh * 0.9f, isi(rgb(warna)))
-        }
     }
 
-    // ----- Bateri -----
-    private fun lukisBateri(c: Canvas) {
-        if (tiadaBateri) {
-            lukisRam(c)
-            return
+    // ----- Mod susun widget -----
+    private fun lukisModUbah(c: Canvas) {
+        for (i in 0 until 6) {
+            if (i == seret && bergerak) continue
+            val k = kotak[i]
+            val sasar = seret >= 0 && bergerak && k.contains(seretX, seretY) && i != seret
+            c.drawRoundRect(k, jejari, jejari, gar(rgb(p.aksen, if (sasar) 1f else 0.7f), (if (sasar) 3f else 1.8f) * ss).also {
+                if (!sasar) it.pathEffect = DashPathEffect(floatArrayOf(10f * ss, 8f * ss), 0f)
+            })
+            if (sasar) c.drawRoundRect(k, jejari, jejari, isi(rgb(p.aksen, 0.15f)))
         }
-        val k = kotak[W_BATERI]
-        panel(c, W_BATERI)
-        sorot(c, k, jejari, T_BATERI)
-        label(c, W_BATERI, "Bateri")
-        val pd = 18f * ss
-        val kh = k.height()
-        val teks = if (bateri < 0) "--%" else "$bateri%"
-        val saiz = min(kh * 0.3f, k.width() * 0.3f)
-        tulis(c, teks, k.left + pd, k.top + kh * 0.38f, saiz, rgb(0xFFFFFF), tfTebal)
-        tulis(
-            c, if (mengecas) "SEDANG CAS" else "GUNA BATERI", k.left + pd, k.top + kh * 0.58f,
-            11f * ss, rgb(0xFFFFFF, 0.55f), tfSedang
-        )
-
-        val by = k.top + kh * 0.84f
-        val bh = max(6f * ss, kh * 0.05f)
-        val bl = k.left + pd
-        val br = k.right - pd
-        val sk = 10f * ss
-        tulis(c, "0", bl, by - bh - sk, sk, rgb(0xFFFFFF, 0.45f))
-        tulis(c, "50", (bl + br) / 2f, by - bh - sk, sk, rgb(0xFFFFFF, 0.45f), jajar = Paint.Align.CENTER)
-        tulis(c, "100", br, by - bh - sk, sk, rgb(0xFFFFFF, 0.45f), jajar = Paint.Align.RIGHT)
-        kot.set(bl, by - bh / 2f, br, by + bh / 2f)
-        c.drawRoundRect(kot, bh / 2f, bh / 2f, isi(rgb(0xFFFFFF, 0.1f)))
-        val f = max(0, bateri) / 100f
-        val warna = when {
-            mengecas || bateri > 30 -> 0x22C55E
-            bateri > 15 -> 0xF59E0B
-            else -> 0xEF4444
-        }
-        if (f > 0f) {
-            kot.set(bl, by - bh / 2f, bl + (br - bl) * f, by + bh / 2f)
-            c.drawRoundRect(kot, bh / 2f, bh / 2f, isi(rgb(warna)))
-            c.drawCircle(kot.right, by, bh * 0.9f, isi(rgb(warna)))
-        }
+        // jalur arahan + butang Siap
+        val teks = tr("Seret untuk pindah · Tekan untuk tukar widget", "Drag to move · Tap to change widget")
+        val sz = 13f * ss
+        val bw = lebarTeks(teks, sz, tfSedang) + 40f * ss
+        val sw = lebarTeks(tr("Siap", "Done"), 14f * ss, tfTebal) + 36f * ss
+        val h = 40f * ss
+        val jumlah = bw + 10f * ss + sw
+        val x = (sisi.left - jumlah) / 2f
+        val y = hh - 14f * ss - h - 8f * ss
+        kot.set(x, y, x + bw, y + h)
+        c.drawRoundRect(kot, h / 2f, h / 2f, isi(rgb(0x000000, 0.75f)))
+        tulis(c, teks, kot.centerX(), kot.centerY(), sz, rgb(0xFFFFFF), jajar = Paint.Align.CENTER)
+        kot.set(x + bw + 10f * ss, y, x + jumlah, y + h)
+        c.drawRoundRect(kot, h / 2f, h / 2f, isi(rgb(p.aksen)))
+        tulis(c, tr("Siap", "Done"), kot.centerX(), kot.centerY(), 14f * ss, rgb(0xFFFFFF), tfTebal, Paint.Align.CENTER)
+        val z = Zon(RectF(kot), { ubah = false; invalidate() })
+        sentuhan.add(z)
+        zonUbah.add(z)
     }
 
-    // ----- Peta OpenStreetMap -----
-    private fun lukisJalan(c: Canvas) {
-        val k = kotak[W_JALAN]
-        panel(c, W_JALAN)
-        c.save()
-        lt.rewind()
-        lt.addRoundRect(k, jejari, jejari, Path.Direction.CW)
-        c.clipPath(lt)
-        c.drawRect(k, isi(rgb(0x120406)))
+    // ----- Kereta -----
+    private fun lukisKereta(c: Canvas, k: RectF, aktif: Boolean) {
+        label(c, k, JenisWidget.KERETA.nama)
+        val pd = 16f * ss
+        val w = k.width() - 2f * pd
+        val kh = k.height()
+        val nama = namaKereta.ifEmpty { tr("Kereta saya", "My car") }
+        val sn = muat(nama, w, min(kh * 0.13f, 30f * ss), tfTebal)
+        var y = k.top + 34f * ss + sn * 0.6f
+        tulis(c, nama, k.left + pd, y, sn, p.teks, tfTebal)
+        y += sn * 0.65f + 10f * ss
+        val mt = model.ifEmpty { tr("Tekan untuk isi maklumat kereta", "Tap to add car details") }
+        tulis(c, potong(mt, w, 12f * ss, tfSedang), k.left + pd, y, 12f * ss, p.teks2)
+        y += 14f * ss
 
-        // titik kedudukan di bawah sedikit supaya nampak lebih banyak jalan di depan
-        val px = k.centerX()
-        val py = k.top + k.height() * 0.64f
-        val zum = if (lajuTampil > 80f) 15 else 16
-        val skala = max(1f, ss)
-        c.save()
-        c.rotate(-arahTampil, px, py)
-        c.scale(skala, skala, px, py)
-        val j = peta.jejariUntuk(k.width(), k.height(), px - k.left, py - k.top) / skala
-        peta.lukis(c, lat, lon, zum, px, py, j)
-        c.restore()
-
-        // gelapkan atas dan bawah supaya tulisan jelas
-        c.drawRect(k.left, k.top, k.right, k.top + 46f * ss, isiG(lin(0f, k.top, 0f, k.top + 46f * ss, 0f to rgb(0x14030A, 0.85f), 1f to rgb(0x14030A, 0f))))
-        c.drawRect(k.left, k.bottom - 52f * ss, k.right, k.bottom, isiG(lin(0f, k.bottom - 52f * ss, 0f, k.bottom, 0f to rgb(0x14030A, 0f), 1f to rgb(0x14030A, 0.85f))))
-
-        if (!peta.adaTile) {
-            tulis(c, "Memuat peta…", k.centerX(), k.top + k.height() * 0.4f, 12f * ss, rgb(0xFFFFFF, 0.45f), jajar = Paint.Align.CENTER)
+        // plat kenderaan (hitam, tulisan putih)
+        if (plat.isNotEmpty()) {
+            val pt = plat.uppercase(Locale.US)
+            val ps = muat(pt, w - 20f * ss, min(kh * 0.1f, 20f * ss), tfTebal)
+            val pw = lebarTeks(pt, ps, tfTebal) + 20f * ss
+            val ph = ps * 1.7f
+            kot.set(k.left + pd, y, k.left + pd + pw, y + ph)
+            c.drawRoundRect(kot, 5f * ss, 5f * ss, isi(rgb(0x0B0B0D)))
+            c.drawRoundRect(kot, 5f * ss, 5f * ss, gar(rgb(0xFFFFFF, 0.85f), 1.5f * ss))
+            tulis(c, pt, kot.centerX(), kot.centerY(), ps, rgb(0xFFFFFF), tfTebal, Paint.Align.CENTER)
+            y += ph + 8f * ss
         }
 
-        // penanda lokasi: anak panah navigasi
-        val a = 15f * ss
-        c.drawCircle(px, py, a * 2.2f, isi(rgb(MERAH, if (adaLokasi) 0.18f else 0.08f)))
-        if (adaLokasi) {
-            lt.rewind()
-            lt.moveTo(px, py - a * 1.1f)
-            lt.lineTo(px + a * 0.8f, py + a * 0.85f)
-            lt.lineTo(px, py + a * 0.4f)
-            lt.lineTo(px - a * 0.8f, py + a * 0.85f)
-            lt.close()
-            c.drawPath(lt, isi(rgb(MERAH)))
-            c.drawPath(lt, gar(rgb(0xFFFFFF), 2.2f * ss))
-        } else {
-            c.drawCircle(px, py, a * 0.45f, isi(rgb(0xFFFFFF, 0.5f)))
+        // amaran servis yang paling hampir
+        val kini = System.currentTimeMillis()
+        val odo = odoKm
+        val paling = servis.filter { it.ditetapkan }.maxByOrNull { it.guna(odo, kini) }
+        val pillH = min(kh * 0.15f, 30f * ss)
+        val pillY = k.bottom - pd - pillH
+        val ay = (y + pillY) / 2f
+        if (ay - y > 6f * ss) {
+            if (paling != null && paling.guna(odo, kini) >= 0.85f) {
+                val lewat = paling.guna(odo, kini) >= 1f
+                val wn = if (lewat) MERAH else KUNING
+                c.drawCircle(k.left + pd + 4f * ss, ay, 4f * ss, isi(rgb(wn)))
+                tulis(c, potong(paling.nama + ": " + paling.teksBaki(odo, kini), w - 14f * ss, 11f * ss, tfSedang), k.left + pd + 14f * ss, ay, 11f * ss, rgb(wn))
+            } else {
+                c.drawCircle(k.left + pd + 4f * ss, ay, 4f * ss, isi(rgb(HIJAU)))
+                tulis(c, potong(tr("Servis OK", "Service OK") + " · " + "%,d km".format(Locale.US, odo), w - 14f * ss, 11f * ss, tfSedang), k.left + pd + 14f * ss, ay, 11f * ss, p.teks2)
+            }
         }
-        c.restore()
 
-        sorot(c, k, jejari, T_JALAN)
-        label(c, W_JALAN, if (adaLokasi) "Peta" else "Peta · mencari GPS")
-        tulis(c, "© OpenStreetMap © CARTO", k.left + 14f * ss, k.bottom - 14f * ss, 9f * ss, rgb(0xFFFFFF, 0.55f))
-        val lj = Math.round(lajuTampil).toString()
-        val sz = 26f * ss
-        val lw = lebarTeks(" km/j", 12f * ss, tfSedang)
-        tulis(c, " km/j", k.right - 16f * ss - lw, k.bottom - 22f * ss, 12f * ss, rgb(0xFFFFFF, 0.6f))
-        tulis(c, lj, k.right - 16f * ss - lw, k.bottom - 24f * ss, sz, rgb(0xFFFFFF), tfTebal, Paint.Align.RIGHT)
+        // butang mod pemanduan
+        val g = 6f * ss
+        val pw = (w - 2f * g) / 3f
+        for (m in 0 until 3) {
+            val x = k.left + pd + m * (pw + g)
+            kot.set(x, pillY, x + pw, pillY + pillH)
+            val wm = Tetapan.WARNA_MOD[m]
+            if (m == mod) {
+                c.drawRoundRect(kot, pillH / 2f, pillH / 2f, isi(rgb(wm)))
+            } else {
+                c.drawRoundRect(kot, pillH / 2f, pillH / 2f, isi(p.trek))
+            }
+            val nm = Tetapan.NAMA_MOD[m]
+            val sz = muat(nm, pw - 8f * ss, 11f * ss, tfTebal)
+            tulis(c, nm, kot.centerX(), kot.centerY(), sz, if (m == mod) rgb(0xFFFFFF) else p.teks2, tfTebal, Paint.Align.CENTER)
+            if (aktif) {
+                tambahZon(kot, { mod = m; tetapan.mod = m; invalidate() })
+                sorot(c, kot, pillH / 2f)
+            }
+        }
     }
 
     // ----- Jam flip -----
     private fun kad(c: Canvas, k: RectF, teks: String, warna: Int, atasSahaja: Boolean?, sy: Float) {
-        // atasSahaja: true = separuh atas, false = separuh bawah, null = penuh
         val mid = k.centerY()
         c.save()
         when (atasSahaja) {
@@ -793,8 +983,8 @@ class Papan(private val act: Activity) : View(act), LocationListener {
         }
         if (sy != 1f) c.scale(1f, sy, k.centerX(), mid)
         val r = k.width() * 0.12f
-        c.drawRoundRect(k, r, r, isiG(lin(0f, k.top, 0f, k.bottom, 0f to rgb(0x3A0D10), 0.5f to rgb(0x2A080B), 1f to rgb(0x1E0507))))
-        c.drawRoundRect(k, r, r, gar(rgb(0xFFFFFF, 0.07f), 1.2f * ss))
+        c.drawRoundRect(k, r, r, isiG(lin(0f, k.top, 0f, k.bottom, 0f to p.kad1, 0.5f to p.kad2, 1f to p.kad3)))
+        c.drawRoundRect(k, r, r, gar(p.garisPanel, 1.2f * ss))
         tulis(c, teks, k.centerX(), mid + k.height() * 0.02f, k.height() * 0.74f, warna, tfSedang, Paint.Align.CENTER)
         c.restore()
     }
@@ -809,15 +999,12 @@ class Papan(private val act: Activity) : View(act), LocationListener {
             if (t < 0.5f) kad(c, k, lama, warna, true, 1f - t * 2f)
             else kad(c, k, baru, warna, false, t * 2f - 1f)
         }
-        val mid = k.centerY()
-        c.drawLine(k.left, mid, k.right, mid, gar(rgb(0x000000, 0.55f), 2f * ss, false))
+        c.drawLine(k.left, k.centerY(), k.right, k.centerY(), gar(p.bayang, 2f * ss, false))
     }
 
-    private fun lukisJam(c: Canvas, kini: Long) {
-        val k = kotak[W_JAM]
-        panel(c, W_JAM)
-        sorot(c, k, jejari, T_JAM)
-        label(c, W_JAM, "Jam")
+    private fun lukisJam(c: Canvas, k: RectF) {
+        label(c, k, JenisWidget.JAM.nama)
+        val kini = SystemClock.uptimeMillis()
         val kh = k.height()
         val ch = min(kh * 0.5f, k.width() * 0.3f)
         val cw = ch * 0.92f
@@ -826,14 +1013,195 @@ class Papan(private val act: Activity) : View(act), LocationListener {
         val jumlah = cw * 2f + g + g * 2f + apw
         var x = k.centerX() - jumlah / 2f
         val y = k.top + kh * 0.14f
-        kot.set(x, y, x + cw, y + ch)
-        flip(c, RectF(kot), jamTeks, jamLama, flipJam, kini, rgb(0xFFFFFF))
+        flip(c, RectF(x, y, x + cw, y + ch), jamTeks, jamLama, flipJam, kini, p.teks)
         x += cw + g
-        kot.set(x, y, x + cw, y + ch)
-        flip(c, RectF(kot), minTeks, minLama, flipMin, kini, rgb(MERAH))
+        flip(c, RectF(x, y, x + cw, y + ch), minTeks, minLama, flipMin, kini, rgb(p.aksen))
         x += cw + g * 2f
-        tulis(c, ampm, x, y + ch * 0.55f, ch * 0.2f, rgb(0xFFFFFF, 0.9f))
-        tulis(c, tarikhTeks, k.centerX(), k.top + kh * 0.85f, min(kh * 0.1f, 24f * ss), rgb(0xFFFFFF, 0.92f), tfSedang, Paint.Align.CENTER)
+        tulis(c, ampm, x, y + ch * 0.55f, ch * 0.2f, p.teks2)
+        val sz = muat(tarikhTeks, k.width() - 32f * ss, min(kh * 0.1f, 24f * ss), tfSedang)
+        tulis(c, tarikhTeks, k.centerX(), k.top + kh * 0.85f, sz, p.teks, tfSedang, Paint.Align.CENTER)
+    }
+
+    // ----- Jam analog -----
+    private fun lukisJamAnalog(c: Canvas, k: RectF) {
+        label(c, k, JenisWidget.JAM.nama)
+        val lebar = k.width() > k.height() * 1.3f
+        val r = if (lebar) min(k.height() * 0.4f, k.width() * 0.26f) else min(k.width(), k.height() * 0.8f) * 0.36f
+        val cx = if (lebar) k.left + k.width() * 0.32f else k.centerX()
+        val cy = if (lebar) k.centerY() + 6f * ss else k.top + k.height() * 0.46f
+        c.drawCircle(cx, cy, r, isiG(rad(cx, cy - r * 0.3f, r * 1.3f, 0f to p.kad1, 1f to p.kad3)))
+        c.drawCircle(cx, cy, r, gar(p.garisPanel, 1.5f * ss))
+        for (i in 0 until 60) {
+            val a = Math.toRadians(i * 6.0).toFloat()
+            val besar = i % 5 == 0
+            val r0 = r * (if (besar) 0.84f else 0.9f)
+            val r1 = r * 0.95f
+            c.drawLine(cx + sin(a) * r0, cy - cos(a) * r0, cx + sin(a) * r1, cy - cos(a) * r1,
+                gar(if (besar) p.teks2 else p.teks3, (if (besar) 2.2f else 1f) * ss))
+        }
+        for ((n, i) in listOf("12" to 0, "3" to 3, "6" to 6, "9" to 9)) {
+            val a = Math.toRadians(i * 30.0).toFloat()
+            tulis(c, n, cx + sin(a) * r * 0.68f, cy - cos(a) * r * 0.68f, r * 0.16f, p.teks2, tfTebal, Paint.Align.CENTER)
+        }
+        val ms = System.currentTimeMillis()
+        kal.timeInMillis = ms
+        val jam = kal.get(Calendar.HOUR) + kal.get(Calendar.MINUTE) / 60f
+        val minit = kal.get(Calendar.MINUTE) + kal.get(Calendar.SECOND) / 60f
+        val saat = kal.get(Calendar.SECOND).toFloat()
+        fun jarum(sudut: Float, panjangR: Float, tebal: Float, warna: Int, ekor: Float = 0.12f) {
+            val a = Math.toRadians(sudut.toDouble()).toFloat()
+            c.drawLine(cx - sin(a) * r * ekor, cy + cos(a) * r * ekor, cx + sin(a) * r * panjangR, cy - cos(a) * r * panjangR, gar(warna, tebal))
+        }
+        jarum(jam * 30f, 0.5f, 6f * ss, p.teks)
+        jarum(minit * 6f, 0.74f, 4f * ss, p.teks)
+        jarum(saat * 6f, 0.82f, 1.8f * ss, rgb(p.aksen), 0.2f)
+        c.drawCircle(cx, cy, 5f * ss, isi(rgb(p.aksen)))
+        c.drawCircle(cx, cy, 2f * ss, isi(p.kad1))
+
+        if (lebar) {
+            val tx = k.left + k.width() * 0.62f
+            val tw = k.right - 16f * ss - tx
+            val dj = "$jamKecil $ampm"
+            tulis(c, dj, tx, k.centerY() - 14f * ss, muat(dj, tw, 34f * ss, tfTebal), p.teks, tfTebal)
+            tulis(c, potong(tarikhTeks, tw, 14f * ss, tfSedang), tx, k.centerY() + 20f * ss, 14f * ss, p.teks2)
+        } else {
+            val sz = muat(tarikhTeks, k.width() - 24f * ss, 13f * ss, tfSedang)
+            tulis(c, tarikhTeks, k.centerX(), k.bottom - 18f * ss, sz, p.teks2, tfSedang, Paint.Align.CENTER)
+        }
+    }
+
+    // ----- Waktu solat (minimalis) -----
+    private fun lukisSolat(c: Canvas, k: RectF) {
+        label(c, k, JenisWidget.SOLAT.nama)
+        val nama = if (Bahasa.en) SOLAT_EN else SOLAT_MS
+        val pd = 16f * ss
+        tulis(
+            c, zon ?: tr("Pilih zon ›", "Choose zone ›"), k.right - pd, k.top + 18f * ss, 11f * ss,
+            if (zon != null) p.teks3 else rgb(p.aksen), jajar = Paint.Align.RIGHT
+        )
+        val kh = k.height()
+        val i = seterusnya
+        // waktu seterusnya, besar
+        val yA = k.top + kh * 0.3f
+        if (i >= 0) {
+            tulis(c, tr("Seterusnya · ", "Next · ") + nama[i], k.left + pd, yA, 12f * ss, p.teks2)
+            val sz = min(kh * 0.22f, 52f * ss)
+            tulis(c, solat.getOrElse(i) { "--:--" }, k.left + pd - 2f * ss, yA + sz * 0.78f, sz, p.teks, tfTebal)
+            val m = when {
+                minit < 0 -> tr("esok", "tomorrow")
+                minit < 60 -> tr("dalam $minit min", "in $minit min")
+                else -> tr("dalam ${minit / 60}j ${minit % 60}m", "in ${minit / 60}h ${minit % 60}m")
+            }
+            tulis(c, m, k.left + pd, yA + sz * 1.48f, 12f * ss, rgb(p.aksen), tfTebal)
+        } else {
+            tulis(c, if (zon == null) tr("Tekan untuk pilih zon", "Tap to choose zone") else tr("Memuat…", "Loading…"),
+                k.left + pd, yA + 20f * ss, 14f * ss, p.teks2)
+        }
+        // baris kecil 6 waktu
+        val by = k.bottom - pd - 14f * ss
+        val cw = (k.width() - 2f * pd) / 6f
+        c.drawLine(k.left + pd, by - 24f * ss, k.right - pd, by - 24f * ss, gar(p.trek, 1f * ss))
+        for (j in 0 until 6) {
+            val x = k.left + pd + cw * (j + 0.5f)
+            val hi = j == i
+            val sn = muat(nama[j], cw - 4f * ss, 10f * ss, tfSedang)
+            tulis(c, nama[j], x, by - 9f * ss, sn, if (hi) rgb(p.aksen) else p.teks3, tfSedang, Paint.Align.CENTER)
+            val st = muat("00:00", cw - 4f * ss, 12f * ss, tfTebal)
+            tulis(c, solat.getOrElse(j) { "--:--" }, x, by + 7f * ss, st, if (hi) p.teks else p.teks2, tfTebal, Paint.Align.CENTER)
+            if (hi) c.drawCircle(x, by - 24f * ss, 3f * ss, isi(rgb(p.aksen)))
+        }
+    }
+
+    // ----- Peta + meter laju bertindih -----
+    private fun lukisPeta(c: Canvas, k: RectF, aktif: Boolean) {
+        c.save()
+        lt.rewind()
+        lt.addRoundRect(k, jejari, jejari, Path.Direction.CW)
+        c.clipPath(lt)
+        c.drawRect(k, isi(if (p.gelap) rgb(0x0E0E10) else rgb(0xEDEDED)))
+
+        val px = k.centerX()
+        val py = k.top + k.height() * 0.58f
+        val zum = if (lajuTampil > 80f) 15 else 16
+        val skala = max(1f, ss)
+        c.save()
+        c.rotate(-arahTampil, px, py)
+        c.scale(skala, skala, px, py)
+        val j = peta.jejariUntuk(k.width(), k.height(), px - k.left, py - k.top) / skala
+        peta.lukis(c, lat, lon, zum, px, py, j)
+        c.restore()
+
+        val bayang = if (p.gelap) 0x0A0A0C else 0xFFFFFF
+        c.drawRect(k.left, k.top, k.right, k.top + 46f * ss, isiG(lin(0f, k.top, 0f, k.top + 46f * ss, 0f to rgb(bayang, 0.85f), 1f to rgb(bayang, 0f))))
+        val bb = k.height() * 0.4f
+        c.drawRect(k.left, k.bottom - bb, k.right, k.bottom, isiG(lin(0f, k.bottom - bb, 0f, k.bottom, 0f to rgb(bayang, 0f), 1f to rgb(bayang, 0.8f))))
+
+        if (!peta.adaTile) {
+            tulis(c, tr("Memuat peta…", "Loading map…"), k.centerX(), k.top + k.height() * 0.3f, 12f * ss, p.teks3, jajar = Paint.Align.CENTER)
+        }
+
+        // penanda lokasi
+        val a = 13f * ss
+        c.drawCircle(px, py, a * 2.2f, isi(rgb(p.aksen, if (adaLokasi) 0.2f else 0.08f)))
+        if (adaLokasi) {
+            lt.rewind()
+            lt.moveTo(px, py - a * 1.1f)
+            lt.lineTo(px + a * 0.8f, py + a * 0.85f)
+            lt.lineTo(px, py + a * 0.4f)
+            lt.lineTo(px - a * 0.8f, py + a * 0.85f)
+            lt.close()
+            c.drawPath(lt, isi(rgb(p.aksen)))
+            c.drawPath(lt, gar(rgb(0xFFFFFF), 2f * ss))
+        } else {
+            c.drawCircle(px, py, a * 0.45f, isi(p.teks3))
+        }
+        c.restore()
+
+        label(c, k, if (adaLokasi) JenisWidget.PETA.nama else tr("Peta · mencari GPS", "Map · finding GPS"))
+
+        // lencana mod pemanduan
+        val nm = Tetapan.NAMA_MOD[mod]
+        val wm = Tetapan.WARNA_MOD[mod]
+        val lw = lebarTeks(nm, 10f * ss, tfTebal) + 16f * ss
+        kot.set(k.right - 12f * ss - lw, k.top + 9f * ss, k.right - 12f * ss, k.top + 29f * ss)
+        c.drawRoundRect(kot, 10f * ss, 10f * ss, isi(rgb(wm)))
+        tulis(c, nm, kot.centerX(), kot.centerY(), 10f * ss, rgb(0xFFFFFF), tfTebal, Paint.Align.CENTER)
+
+        // meter laju bulat (kiri bawah)
+        val u = min(k.width(), k.height())
+        val r = max(30f * ss, min(u * 0.2f, 58f * ss))
+        val mx = k.left + 14f * ss + r
+        val my = k.bottom - 24f * ss - r
+        val lebih = lebihHad
+        val denyut = if (lebih) (0.5f + 0.5f * sin(SystemClock.uptimeMillis() / 120f)) else 0f
+        c.drawCircle(mx, my, r, isi(if (lebih) rgb(MERAH, 0.75f + 0.25f * denyut) else if (p.gelap) rgb(0x0B0B0D, 0.85f) else rgb(0xFFFFFF, 0.92f)))
+        kot.set(mx - r + 4f * ss, my - r + 4f * ss, mx + r - 4f * ss, my + r - 4f * ss)
+        val tebal = r * 0.12f
+        c.drawArc(kot, 135f, 270f, false, gar(p.trek, tebal))
+        val f = (lajuTampil / 200f).coerceIn(0f, 1f)
+        if (f > 0.003f) {
+            c.drawArc(kot, 135f, 270f * f, false, gar(if (lebih) rgb(0xFFFFFF) else rgb(wm), tebal))
+        }
+        val lj = Math.round(lajuTampil).toString()
+        val warnaTeks = if (lebih) rgb(0xFFFFFF) else p.teks
+        tulis(c, lj, mx, my - r * 0.06f, muat(lj, r * 1.3f, r * 0.62f, tfTebal), warnaTeks, tfTebal, Paint.Align.CENTER)
+        tulis(c, tr("km/j", "km/h"), mx, my + r * 0.42f, r * 0.2f, if (lebih) rgb(0xFFFFFF, 0.85f) else p.teks2, tfSedang, Paint.Align.CENTER)
+
+        // papan had laju
+        if (hadAktif) {
+            val hr = r * 0.52f
+            val hx = mx + r + 8f * ss + hr
+            val hy = my + r - hr
+            c.drawCircle(hx, hy, hr, isi(rgb(0xFFFFFF)))
+            c.drawCircle(hx, hy, hr - hr * 0.1f, gar(rgb(0xE11D2A), hr * 0.2f))
+            val ht = had.toString()
+            tulis(c, ht, hx, hy, muat(ht, hr * 1.1f, hr * 0.8f, tfTebal), rgb(0x111111), tfTebal, Paint.Align.CENTER)
+            if (aktif) {
+                kot.set(hx - hr, hy - hr, hx + hr, hy + hr)
+                tambahZon(kot, { act.ubahHad() })
+            }
+        }
+        tulis(c, "© OpenStreetMap © CARTO", k.right - 10f * ss, k.bottom - 10f * ss, 8f * ss, p.teks3, jajar = Paint.Align.RIGHT)
     }
 
     // ----- Muzik -----
@@ -841,7 +1209,7 @@ class Papan(private val act: Activity) : View(act), LocationListener {
         val cx = k.centerX()
         val cy = k.centerY()
         val s = k.width() * 0.22f
-        val p = isi(warna)
+        val pt = isi(warna)
         when (jenis) {
             0, 2 -> {
                 val a = if (jenis == 0) -1f else 1f
@@ -850,15 +1218,15 @@ class Papan(private val act: Activity) : View(act), LocationListener {
                 lt.lineTo(cx + a * s * 0.6f, cy)
                 lt.lineTo(cx - a * s * 0.7f, cy + s)
                 lt.close()
-                c.drawPath(lt, p)
+                c.drawPath(lt, pt)
                 c.drawRoundRect(
                     if (a > 0) cx + s * 0.6f else cx - s * 0.85f, cy - s,
-                    if (a > 0) cx + s * 0.85f else cx - s * 0.6f, cy + s, s * 0.1f, s * 0.1f, p
+                    if (a > 0) cx + s * 0.85f else cx - s * 0.6f, cy + s, s * 0.1f, s * 0.1f, pt
                 )
             }
             3 -> {
-                c.drawRoundRect(cx - s * 0.75f, cy - s, cx - s * 0.2f, cy + s, s * 0.12f, s * 0.12f, p)
-                c.drawRoundRect(cx + s * 0.2f, cy - s, cx + s * 0.75f, cy + s, s * 0.12f, s * 0.12f, p)
+                c.drawRoundRect(cx - s * 0.75f, cy - s, cx - s * 0.2f, cy + s, s * 0.12f, s * 0.12f, pt)
+                c.drawRoundRect(cx + s * 0.2f, cy - s, cx + s * 0.75f, cy + s, s * 0.12f, s * 0.12f, pt)
             }
             else -> {
                 lt.rewind()
@@ -866,264 +1234,462 @@ class Papan(private val act: Activity) : View(act), LocationListener {
                 lt.lineTo(cx + s * 0.95f, cy)
                 lt.lineTo(cx - s * 0.6f, cy + s)
                 lt.close()
-                c.drawPath(lt, p)
+                c.drawPath(lt, pt)
             }
         }
     }
 
     private fun lukisNota(c: Canvas, cx: Float, cy: Float, s: Float, warna: Int) {
-        val p = isi(warna)
-        c.drawOval(cx - s * 0.55f, cy + s * 0.35f, cx - s * 0.05f, cy + s * 0.72f, p)
-        c.drawOval(cx + s * 0.35f, cy + s * 0.2f, cx + s * 0.85f, cy + s * 0.57f, p)
-        c.drawRect(cx - s * 0.14f, cy - s * 0.6f, cx - s * 0.05f, cy + s * 0.55f, p)
-        c.drawRect(cx + s * 0.76f, cy - s * 0.75f, cx + s * 0.85f, cy + s * 0.4f, p)
+        val pt = isi(warna)
+        c.drawOval(cx - s * 0.55f, cy + s * 0.35f, cx - s * 0.05f, cy + s * 0.72f, pt)
+        c.drawOval(cx + s * 0.35f, cy + s * 0.2f, cx + s * 0.85f, cy + s * 0.57f, pt)
+        c.drawRect(cx - s * 0.14f, cy - s * 0.6f, cx - s * 0.05f, cy + s * 0.55f, pt)
+        c.drawRect(cx + s * 0.76f, cy - s * 0.75f, cx + s * 0.85f, cy + s * 0.4f, pt)
         lt.rewind()
         lt.moveTo(cx - s * 0.14f, cy - s * 0.6f)
         lt.lineTo(cx + s * 0.85f, cy - s * 0.75f)
         lt.lineTo(cx + s * 0.85f, cy - s * 0.5f)
         lt.lineTo(cx - s * 0.14f, cy - s * 0.35f)
         lt.close()
-        c.drawPath(lt, p)
+        c.drawPath(lt, pt)
     }
 
-    private fun lukisMedia(c: Canvas) {
-        val k = kotak[W_MEDIA]
-        panel(c, W_MEDIA)
-        val mc = pengawal
+    private fun lukisSeni(c: Canvas, k: RectF, seni: Bitmap) {
+        val nk = k.width() / k.height()
+        val nb = seni.width.toFloat() / seni.height
+        if (nb > nk) {
+            val lw = (seni.height * nk).toInt()
+            val x0 = (seni.width - lw) / 2
+            sumber.set(x0, 0, x0 + lw, seni.height)
+        } else {
+            val lh = (seni.width / nk).toInt()
+            val y0 = (seni.height - lh) / 2
+            sumber.set(0, y0, seni.width, y0 + lh)
+        }
+        c.drawBitmap(seni, sumber, k, gp)
+        c.drawRect(k, isiG(lin(k.left, 0f, k.right, 0f, 0f to rgb(0x0A0A0C, 0.92f), 0.55f to rgb(0x0A0A0C, 0.55f), 1f to rgb(0x0A0A0C, 0.1f))))
+        c.drawRect(k, isiG(lin(0f, k.top, 0f, k.bottom, 0.45f to rgb(0x000000, 0f), 1f to rgb(0x000000, 0.65f))))
+    }
+
+    // bar ekualiser kecil (bergerak bila lagu dimainkan)
+    private fun barEq(c: Canvas, k: RectF, warna: Int, gerak: Boolean) {
+        val n = 4
+        val g = k.width() / (n * 2f - 1f)
+        val t = SystemClock.uptimeMillis() / 1000f
+        for (i in 0 until n) {
+            val f = if (gerak) 0.3f + 0.7f * abs(sin(t * (3.1f + i * 1.7f) + i * 1.3f)) else 0.25f + 0.1f * i
+            val x = k.left + i * g * 2f
+            c.drawRoundRect(x, k.bottom - k.height() * f, x + g, k.bottom, g / 2f, g / 2f, isi(warna))
+        }
+    }
+
+    private fun butangMedia(c: Canvas, k: RectF, mc: MediaController, aktif: Boolean, terang: Boolean) {
+        val bs = min(k.height() * 0.2f, min(k.width() * 0.14f, 52f * ss))
+        val by = k.bottom - 16f * ss - bs / 2f
+        var bx = k.left + 16f * ss + bs / 2f
+        val sedang = main(mc)
+        val tc = mc.transportControls
+        for (i in 0 until 3) {
+            val s = if (i == 1) bs * 1.15f else bs * 0.85f
+            kot.set(bx - s / 2f, by - s / 2f, bx + s / 2f, by + s / 2f)
+            if (i == 1) {
+                c.drawCircle(kot.centerX(), kot.centerY(), s / 2f, isiG(lin(0f, kot.top, 0f, kot.bottom, 0f to rgb(p.aksen), 1f to p.aksenGelap)))
+                glifMedia(c, if (sedang) 3 else 1, kot, rgb(0xFFFFFF))
+            } else {
+                c.drawCircle(kot.centerX(), kot.centerY(), s / 2f, isi(if (terang) rgb(0xFFFFFF, 0.14f) else p.trek))
+                glifMedia(c, if (i == 0) 0 else 2, kot, if (terang) rgb(0xFFFFFF) else p.teks)
+            }
+            if (aktif) {
+                val tindak: () -> Unit = when (i) {
+                    0 -> { { tc.skipToPrevious() } }
+                    1 -> { { if (main(mc)) tc.pause() else tc.play() } }
+                    else -> { { tc.skipToNext() } }
+                }
+                tambahZon(kot, tindak)
+                if (ditekan?.k == kot) c.drawCircle(kot.centerX(), kot.centerY(), s / 2f, isi(rgb(0xFFFFFF, 0.2f)))
+            }
+            bx += bs * 1.3f
+        }
+    }
+
+    private fun lukisMuzik(c: Canvas, k: RectF, aktif: Boolean): Boolean {
+        val pd = 16f * ss
+
+        // mod video YouTube
+        if (video) {
+            kotakVideo.set(k)
+            if (lajuTampil >= 8f) {
+                label(c, k, "YouTube")
+                tulis(c, tr("Video dijeda semasa kereta bergerak", "Video paused while driving"), k.centerX(), k.centerY() - 10f * ss,
+                    muat(tr("Video dijeda semasa kereta bergerak", "Video paused while driving"), k.width() - 2 * pd, 15f * ss, tfTebal), p.teks, tfTebal, Paint.Align.CENTER)
+                tulis(c, tr("Berhenti untuk sambung menonton", "Stop the car to keep watching"), k.centerX(), k.centerY() + 14f * ss, 12f * ss, p.teks2, jajar = Paint.Align.CENTER)
+            } else if (!aktif || ubah) {
+                label(c, k, "YouTube")
+                lukisLogoYt(c, k.centerX(), k.centerY(), min(k.width(), k.height()) * 0.25f)
+            }
+            if (aktif) {
+                kot.set(k.right - 40f * ss, k.top + 6f * ss, k.right - 8f * ss, k.top + 38f * ss)
+                if (lajuTampil >= 8f || ubah) {
+                    c.drawCircle(kot.centerX(), kot.centerY(), 14f * ss, isi(p.trek))
+                    tulis(c, "✕", kot.centerX(), kot.centerY(), 14f * ss, p.teks, tfTebal, Paint.Align.CENTER)
+                    tambahZon(kot, { video = false })
+                }
+            }
+            return true
+        }
+
+        val mc = muzik
         val meta = mc?.metadata
         val seni: Bitmap? = meta?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
             ?: meta?.getBitmap(MediaMetadata.METADATA_KEY_ART)
             ?: meta?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        val adaSeni = seni != null && !seni.isRecycled && seni.width > 0 && seni.height > 0
 
         c.save()
         lt.rewind()
         lt.addRoundRect(k, jejari, jejari, Path.Direction.CW)
         c.clipPath(lt)
-        if (seni != null && !seni.isRecycled && seni.width > 0 && seni.height > 0) {
-            // potong tengah supaya penuh
-            val nk = k.width() / k.height()
-            val nb = seni.width.toFloat() / seni.height
-            if (nb > nk) {
-                val lw = (seni.height * nk).toInt()
-                val x0 = (seni.width - lw) / 2
-                sumber.set(x0, 0, x0 + lw, seni.height)
-            } else {
-                val lh = (seni.width / nk).toInt()
-                val y0 = (seni.height - lh) / 2
-                sumber.set(0, y0, seni.width, y0 + lh)
-            }
-            c.drawBitmap(seni, sumber, k, gp)
-            c.drawRect(k, isiG(lin(k.left, 0f, k.right, 0f, 0f to rgb(0x14030A, 0.92f), 0.55f to rgb(0x14030A, 0.55f), 1f to rgb(0x14030A, 0.1f))))
-            c.drawRect(k, isiG(lin(0f, k.top, 0f, k.bottom, 0.45f to rgb(0x000000, 0f), 1f to rgb(0x000000, 0.65f))))
-        } else {
-            lukisNota(c, k.right - k.width() * 0.2f, k.centerY() - k.height() * 0.05f, k.height() * 0.32f, rgb(MERAH, 0.25f))
-        }
+        if (adaSeni) lukisSeni(c, k, seni!!)
+        else lukisNota(c, k.right - k.width() * 0.2f, k.centerY() - k.height() * 0.05f, k.height() * 0.32f, rgb(p.aksen, 0.18f))
         c.restore()
-        if (ditekan == T_MEDIA) c.drawRoundRect(k, jejari, jejari, isi(rgb(0xFFFFFF, 0.06f)))
 
-        val pd = 18f * ss
-        val lebarTks = k.width() * 0.62f
+        val t1 = if (adaSeni) rgb(0xFFFFFF) else p.teks
+        val t2 = if (adaSeni) rgb(0xFFFFFF, 0.7f) else p.teks2
+        val app = namaApp(mc?.packageName)
+        label(c, k, if (app != null) JenisWidget.MUZIK.nama + " · " + app else JenisWidget.MUZIK.nama, t2)
+
+        // butang kecil: equalizer dan YouTube
+        val bh = 26f * ss
+        kot.set(k.right - pd - bh, k.top + 8f * ss, k.right - pd, k.top + 8f * ss + bh)
+        c.drawRoundRect(kot, bh * 0.3f, bh * 0.3f, isi(if (adaSeni) rgb(0xFFFFFF, 0.14f) else p.trek))
+        val ke = RectF(kot.left + bh * 0.25f, kot.top + bh * 0.25f, kot.right - bh * 0.25f, kot.bottom - bh * 0.25f)
+        barEq(c, ke, rgb(p.aksen), main(mc))
+        if (aktif) tambahZon(kot, { act.bukaEq() })
+        val yw = bh * 1.5f
+        kot.set(k.right - pd - bh - 8f * ss - yw, k.top + 8f * ss, k.right - pd - bh - 8f * ss, k.top + 8f * ss + bh)
+        c.drawRoundRect(kot, bh * 0.3f, bh * 0.3f, isi(rgb(0xFF0033)))
+        lt.rewind()
+        lt.moveTo(kot.centerX() - bh * 0.16f, kot.centerY() - bh * 0.22f)
+        lt.lineTo(kot.centerX() + bh * 0.22f, kot.centerY())
+        lt.lineTo(kot.centerX() - bh * 0.16f, kot.centerY() + bh * 0.22f)
+        lt.close()
+        c.drawPath(lt, isi(rgb(0xFFFFFF)))
+        if (aktif) tambahZon(kot, { video = true })
+
+        val lebarTks = k.width() * 0.66f
         val kh = k.height()
-        val akses = adaAkses()
-        val app = mc?.packageName?.let { pk ->
-            runCatching { act.packageManager.getApplicationLabel(act.packageManager.getApplicationInfo(pk, 0)).toString() }.getOrNull()
-        }
-        label(c, W_MEDIA, if (app != null) "Muzik · $app" else "Muzik")
-
         val tajuk: String
         val artis: String
         when {
-            !akses -> {
-                tajuk = "Paparkan lagu di sini"
-                artis = "Tekan untuk beri akses notifikasi"
+            !adaAkses() -> {
+                tajuk = tr("Paparkan lagu di sini", "Show your music here")
+                artis = tr("Tekan untuk beri akses notifikasi", "Tap to allow notification access")
             }
             mc == null -> {
-                tajuk = "Tiada lagu dimainkan"
-                artis = "Tekan untuk buka app muzik"
+                tajuk = tr("Tiada lagu dimainkan", "Nothing playing")
+                artis = tr("Tekan untuk buka app muzik", "Tap to open a music app")
             }
             else -> {
                 tajuk = meta?.getString(MediaMetadata.METADATA_KEY_TITLE)
-                    ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) ?: "Tanpa tajuk"
+                    ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) ?: tr("Tanpa tajuk", "Untitled")
                 artis = meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)
                     ?: meta?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
                     ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE) ?: ""
             }
         }
         val st = min(kh * 0.12f, 30f * ss)
-        tulis(c, potong(tajuk, lebarTks, st, tfTebal), k.left + pd, k.top + kh * 0.3f, st, rgb(0xFFFFFF), tfTebal)
-        tulis(c, potong(artis, lebarTks, st * 0.55f, tfSedang), k.left + pd, k.top + kh * 0.3f + st * 1.05f, st * 0.55f, rgb(0xFFFFFF, 0.7f))
+        tulis(c, potong(tajuk, lebarTks, st, tfTebal), k.left + pd, k.top + kh * 0.3f, st, t1, tfTebal)
+        tulis(c, potong(artis, lebarTks, st * 0.55f, tfSedang), k.left + pd, k.top + kh * 0.3f + st * 1.05f, st * 0.55f, t2)
 
-        if (mc == null) return
+        if (mc == null) return false
 
         // bar kemajuan
         val ps = mc.playbackState
         val tempoh = meta?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+        val bs = min(kh * 0.2f, min(k.width() * 0.14f, 52f * ss))
         if (ps != null && tempoh > 0L) {
             var kedudukan = ps.position
             if (ps.state == PlaybackState.STATE_PLAYING && ps.lastPositionUpdateTime > 0L) {
                 kedudukan += ((SystemClock.elapsedRealtime() - ps.lastPositionUpdateTime) * ps.playbackSpeed).toLong()
             }
             val f = (kedudukan.toFloat() / tempoh).coerceIn(0f, 1f)
-            val py = butMedia[0].top - 14f * ss
+            val py = k.bottom - 16f * ss - bs * 1.15f - 14f * ss
             val pl = k.left + pd
             val pr = k.right - pd
-            c.drawLine(pl, py, pr, py, gar(rgb(0xFFFFFF, 0.18f), 3f * ss))
-            c.drawLine(pl, py, pl + (pr - pl) * f, py, gar(rgb(MERAH), 3f * ss))
-            c.drawCircle(pl + (pr - pl) * f, py, 5f * ss, isi(rgb(0xFFFFFF)))
+            c.drawLine(pl, py, pr, py, gar(if (adaSeni) rgb(0xFFFFFF, 0.18f) else p.trek, 3f * ss))
+            c.drawLine(pl, py, pl + (pr - pl) * f, py, gar(rgb(p.aksen), 3f * ss))
+            c.drawCircle(pl + (pr - pl) * f, py, 5f * ss, isi(t1))
             val sisa = max(0L, tempoh - kedudukan) / 1000L
-            tulis(c, "-${sisa / 60}:${dua((sisa % 60).toInt())}", pr, py - 12f * ss, 11f * ss, rgb(0xFFFFFF, 0.6f), jajar = Paint.Align.RIGHT)
+            tulis(c, "-${sisa / 60}:${dua((sisa % 60).toInt())}", pr, py - 12f * ss, 11f * ss, t2, jajar = Paint.Align.RIGHT)
         }
+        butangMedia(c, k, mc, aktif, adaSeni)
+        return false
+    }
 
-        // butang
-        val main = sedangMain()
+    private fun lukisLogoYt(c: Canvas, cx: Float, cy: Float, s: Float) {
+        kot.set(cx - s, cy - s * 0.7f, cx + s, cy + s * 0.7f)
+        c.drawRoundRect(kot, s * 0.35f, s * 0.35f, isi(rgb(0xFF0033)))
+        lt.rewind()
+        lt.moveTo(cx - s * 0.3f, cy - s * 0.38f)
+        lt.lineTo(cx + s * 0.42f, cy)
+        lt.lineTo(cx - s * 0.3f, cy + s * 0.38f)
+        lt.close()
+        c.drawPath(lt, isi(rgb(0xFFFFFF)))
+    }
+
+    // ----- Radio -----
+    private fun lukisIkonRadio(c: Canvas, cx: Float, cy: Float, s: Float, warna: Int) {
+        kot.set(cx - s, cy - s * 0.55f, cx + s, cy + s * 0.75f)
+        c.drawRoundRect(kot, s * 0.18f, s * 0.18f, gar(warna, s * 0.1f))
+        c.drawLine(cx - s * 0.7f, cy - s * 0.55f, cx + s * 0.55f, cy - s * 1.05f, gar(warna, s * 0.1f))
+        c.drawCircle(cx + s * 0.45f, cy + s * 0.1f, s * 0.32f, gar(warna, s * 0.1f))
         for (i in 0 until 3) {
-            val b = butMedia[i]
-            val t = T_PREV + i
-            if (i == 1) {
-                c.drawCircle(b.centerX(), b.centerY(), b.width() / 2f, isiG(lin(0f, b.top, 0f, b.bottom, 0f to rgb(MERAH), 1f to rgb(MERAH_GELAP))))
-                if (ditekan == t) c.drawCircle(b.centerX(), b.centerY(), b.width() / 2f, isi(rgb(0xFFFFFF, 0.2f)))
-                glifMedia(c, if (main) 3 else 1, b, rgb(0xFFFFFF))
-            } else {
-                c.drawCircle(b.centerX(), b.centerY(), b.width() / 2f, isi(rgb(0xFFFFFF, if (ditekan == t) 0.22f else 0.1f)))
-                glifMedia(c, if (i == 0) 0 else 2, b, rgb(0xFFFFFF, 0.9f))
-            }
+            val y = cy - s * 0.15f + i * s * 0.25f
+            c.drawLine(cx - s * 0.7f, y, cx - s * 0.1f, y, gar(warna, s * 0.08f))
         }
     }
 
-    // ----- Waktu solat -----
-    private fun lukisSolat(c: Canvas) {
-        val k = kotak[W_SOLAT]
-        panel(c, W_SOLAT)
-        sorot(c, k, jejari, T_ZON)
-        label(c, W_SOLAT, "Waktu Solat")
-        tulis(
-            c, if (zon != null) "Zon $zon" else "Pilih zon ›", k.right - 16f * ss, k.top + 18f * ss,
-            12f * ss, rgb(if (zon != null) 0xFFFFFF else MERAH, 0.75f), jajar = Paint.Align.RIGHT
-        )
-        val pd = 12f * ss
-        val atas = k.top + 38f * ss
-        val bawah = k.bottom - pd
-        val lw = (k.width() - pd * 3f) / 2f
-        val lh = (bawah - atas - pd * 2f) / 3f
-        for (i in 0 until 6) {
-            val col = i / 3
-            val row = i % 3
-            val x = k.left + pd + col * (lw + pd)
-            val y = atas + row * (lh + pd)
-            kot.set(x, y, x + lw, y + lh)
-            val hi = i == seterusnya
-            val r = min(lh * 0.3f, 12f * ss)
-            if (hi) {
-                c.drawRoundRect(kot, r, r, isiG(lin(0f, kot.top, 0f, kot.bottom, 0f to rgb(MERAH), 1f to rgb(MERAH_GELAP))))
-            } else {
-                c.drawRoundRect(kot, r, r, isi(rgb(0x000000, 0.22f)))
+    private fun lukisRadio(c: Canvas, k: RectF, aktif: Boolean) {
+        val pd = 16f * ss
+        val mc = radio
+        val app = namaApp(appRadio)
+        label(c, k, if (app != null) "Radio · $app" else "Radio")
+        val u = min(k.width(), k.height())
+        if (mc == null) {
+            lukisIkonRadio(c, k.right - u * 0.3f, k.centerY(), u * 0.16f, rgb(p.aksen, 0.35f))
+            val t = if (appRadio.isEmpty()) tr("Pilih app radio", "Choose radio app") else "FM / AM"
+            val s = if (appRadio.isEmpty()) tr("Tekan untuk pilih", "Tap to choose")
+            else if (!adaAkses()) tr("Tekan untuk buka radio", "Tap to open radio") else tr("Tekan untuk buka radio", "Tap to open radio")
+            tulis(c, t, k.left + pd, k.top + k.height() * 0.42f, min(k.height() * 0.14f, 28f * ss), p.teks, tfTebal)
+            tulis(c, potong(s, k.width() * 0.6f, 12f * ss, tfSedang), k.left + pd, k.top + k.height() * 0.42f + 26f * ss, 12f * ss, p.teks2)
+            return
+        }
+        val meta = mc.metadata
+        val stesen = meta?.getString(MediaMetadata.METADATA_KEY_TITLE)
+            ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) ?: "Radio"
+        val lagi = meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+            ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
+            ?: meta?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
+        lukisIkonRadio(c, k.right - u * 0.25f, k.top + k.height() * 0.42f, u * 0.12f, rgb(p.aksen, 0.4f))
+        val lebarT = k.width() * 0.62f
+        val sz = muat(stesen, lebarT, min(k.height() * 0.16f, 34f * ss), tfTebal)
+        tulis(c, stesen, k.left + pd, k.top + k.height() * 0.34f, sz, p.teks, tfTebal)
+        tulis(c, potong(lagi, lebarT, 12f * ss, tfSedang), k.left + pd, k.top + k.height() * 0.34f + sz * 0.6f + 12f * ss, 12f * ss, p.teks2)
+        if (main(mc)) barEq(c, RectF(k.right - pd - 22f * ss, k.top + 8f * ss, k.right - pd, k.top + 26f * ss), rgb(p.aksen), true)
+        butangMedia(c, k, mc, aktif, false)
+    }
+
+    // ----- Penyelenggaraan -----
+    private fun lukisServis(c: Canvas, k: RectF) {
+        label(c, k, JenisWidget.SERVIS.nama)
+        val pd = 16f * ss
+        tulis(c, "%,d km".format(Locale.US, odoKm), k.right - pd, k.top + 18f * ss, 11f * ss, p.teks3, jajar = Paint.Align.RIGHT)
+        val kini = System.currentTimeMillis()
+        val odo = odoKm
+        val senarai = servis.sortedByDescending { if (it.ditetapkan) it.guna(odo, kini) else -1f }
+        val baris = 40f * ss
+        val muatN = max(1, ((k.height() - 44f * ss) / baris).toInt())
+        var y = k.top + 40f * ss
+        for (s in senarai.take(muatN)) {
+            val f = if (s.ditetapkan) s.guna(odo, kini) else 0f
+            val wn = when {
+                !s.ditetapkan -> p.teks3
+                f >= 1f -> rgb(MERAH)
+                f >= 0.85f -> rgb(KUNING)
+                else -> rgb(HIJAU)
             }
-            val sz = min(lh * 0.36f, lw * 0.14f)
-            tulis(c, NAMA_SOLAT[i], x + 10f * ss, kot.centerY() - (if (hi) sz * 0.45f else 0f), sz * 0.66f, rgb(0xFFFFFF, if (hi) 0.95f else 0.6f))
-            tulis(c, solat.getOrElse(i) { "--:--" }, kot.right - 10f * ss, kot.centerY() - (if (hi) sz * 0.45f else 0f), sz, rgb(0xFFFFFF), tfTebal, Paint.Align.RIGHT)
-            if (hi) {
-                val m = when {
-                    minit < 0 -> "esok"
-                    minit < 60 -> "dalam $minit min"
-                    else -> "dalam ${minit / 60}j ${minit % 60}m"
+            val baki = s.teksBaki(odo, kini)
+            val bw = lebarTeks(baki, 11f * ss, tfSedang)
+            tulis(c, potong(s.nama, k.width() - 2 * pd - bw - 8f * ss, 13f * ss, tfSedang), k.left + pd, y + 8f * ss, 13f * ss, p.teks)
+            tulis(c, baki, k.right - pd, y + 8f * ss, 11f * ss, wn, jajar = Paint.Align.RIGHT)
+            val by = y + 24f * ss
+            c.drawLine(k.left + pd, by, k.right - pd, by, gar(p.trek, 4f * ss))
+            if (s.ditetapkan) c.drawLine(k.left + pd, by, k.left + pd + (k.width() - 2 * pd) * f.coerceIn(0.02f, 1f), by, gar(wn, 4f * ss))
+            y += baris
+        }
+    }
+
+    // ----- Bateri / RAM -----
+    private fun lukisSistem(c: Canvas, k: RectF) {
+        val pd = 18f * ss
+        val kh = k.height()
+        val nilai: Int
+        val warnaBar: Int
+        if (tiadaBateri) {
+            val kini = SystemClock.uptimeMillis()
+            if (ramGuna < 0 || kini - masaRam > 3000L) {
+                masaRam = kini
+                runCatching {
+                    pengurusAktiviti.getMemoryInfo(infoMemori)
+                    if (infoMemori.totalMem > 0L) {
+                        ramGuna = ((infoMemori.totalMem - infoMemori.availMem) * 100L / infoMemori.totalMem).toInt()
+                        ramJumlahGb = infoMemori.totalMem / 1_073_741_824f
+                    }
                 }
-                tulis(c, m, x + 10f * ss, kot.centerY() + sz * 0.55f, sz * 0.58f, rgb(0xFFFFFF, 0.9f))
+            }
+            label(c, k, tr("Memori", "Memory"))
+            nilai = ramGuna
+            val gb = if (ramJumlahGb > 0f) String.format(Locale.US, " / %.1f GB", ramJumlahGb) else ""
+            tulis(c, tr("RAM DIGUNA", "RAM USED") + gb, k.left + pd, k.top + kh * 0.58f, 11f * ss, p.teks2)
+            warnaBar = when {
+                ramGuna < 70 -> HIJAU
+                ramGuna < 85 -> KUNING
+                else -> MERAH
+            }
+        } else {
+            label(c, k, tr("Bateri", "Battery"))
+            nilai = bateri
+            tulis(c, if (mengecas) tr("SEDANG CAS", "CHARGING") else tr("GUNA BATERI", "ON BATTERY"), k.left + pd, k.top + kh * 0.58f, 11f * ss, p.teks2)
+            warnaBar = when {
+                mengecas || bateri > 30 -> HIJAU
+                bateri > 15 -> KUNING
+                else -> MERAH
             }
         }
-    }
-
-    // ----- Meter laju -----
-    private fun lukisLaju(c: Canvas) {
-        val k = kotak[W_LAJU]
-        panel(c, W_LAJU)
-        label(c, W_LAJU, "Laju")
-        val r = min(k.width(), k.height()) * 0.36f
-        val cx = k.centerX()
-        val cy = k.centerY() + k.height() * 0.06f
-        kot.set(cx - r, cy - r, cx + r, cy + r)
-        val tebal = r * 0.13f
-        c.drawArc(kot, 135f, 270f, false, gar(rgb(0xFFFFFF, 0.1f), tebal))
-        // tanda
-        for (i in 0..20) {
-            val sudut = Math.toRadians((135.0 + i * 13.5))
-            val besar = i % 5 == 0
-            val r0 = r - tebal * (if (besar) 1.6f else 1.2f)
-            val r1 = r - tebal * 0.9f
-            val cs = Math.cos(sudut).toFloat()
-            val sn = Math.sin(sudut).toFloat()
-            c.drawLine(cx + cs * r0, cy + sn * r0, cx + cs * r1, cy + sn * r1, gar(rgb(0xFFFFFF, if (besar) 0.45f else 0.18f), (if (besar) 2f else 1.2f) * ss))
+        val teks = if (nilai < 0) "--%" else "$nilai%"
+        tulis(c, teks, k.left + pd, k.top + kh * 0.38f, min(kh * 0.3f, k.width() * 0.28f), p.teks, tfTebal)
+        val by = k.top + kh * 0.84f
+        val bh = max(6f * ss, kh * 0.05f)
+        val bl = k.left + pd
+        val br = k.right - pd
+        val sk = 10f * ss
+        tulis(c, "0", bl, by - bh - sk, sk, p.teks3)
+        tulis(c, "50", (bl + br) / 2f, by - bh - sk, sk, p.teks3, jajar = Paint.Align.CENTER)
+        tulis(c, "100", br, by - bh - sk, sk, p.teks3, jajar = Paint.Align.RIGHT)
+        kot.set(bl, by - bh / 2f, br, by + bh / 2f)
+        c.drawRoundRect(kot, bh / 2f, bh / 2f, isi(p.trek))
+        val f = max(0, nilai) / 100f
+        if (f > 0f) {
+            kot.set(bl, by - bh / 2f, bl + (br - bl) * f, by + bh / 2f)
+            c.drawRoundRect(kot, bh / 2f, bh / 2f, isi(rgb(warnaBar)))
+            c.drawCircle(kot.right, by, bh * 0.9f, isi(rgb(warnaBar)))
         }
-        val f = (lajuTampil / 200f).coerceIn(0f, 1f)
-        if (f > 0.002f) {
-            val sg = SweepGradient(cx, cy, intArrayOf(rgb(MERAH_GELAP), rgb(MERAH), rgb(0xFF8A8A)), floatArrayOf(0f, 0.5f, 0.75f))
-            c.save()
-            c.rotate(135f, cx, cy)
-            c.drawArc(kot, 0f, 270f * f, false, gar(rgb(0xFFFFFF), tebal).also { it.shader = sg })
-            c.restore()
-        }
-        tulis(c, Math.round(lajuTampil).toString(), cx, cy - r * 0.05f, r * 0.62f, rgb(0xFFFFFF), tfTebal, Paint.Align.CENTER)
-        tulis(c, "km/j", cx, cy + r * 0.42f, r * 0.18f, rgb(0xFFFFFF, 0.6f), tfSedang, Paint.Align.CENTER)
-        tulis(c, "0", cx - r * 0.55f, cy + r * 0.82f, r * 0.13f, rgb(0xFFFFFF, 0.4f), tfNipis, Paint.Align.CENTER)
-        tulis(c, "200", cx + r * 0.55f, cy + r * 0.82f, r * 0.13f, rgb(0xFFFFFF, 0.4f), tfNipis, Paint.Align.CENTER)
     }
 
     // ----- Bar sisi -----
+    private fun glif(c: Canvas, t: Int, x: Float, y: Float, s: Float, warna: Int) {
+        when (t) {
+            0 -> {
+                lt.rewind()
+                lt.moveTo(x, y - 0.42f * s)
+                lt.lineTo(x + 0.3f * s, y + 0.36f * s)
+                lt.lineTo(x, y + 0.17f * s)
+                lt.lineTo(x - 0.3f * s, y + 0.36f * s)
+                lt.close()
+                c.drawPath(lt, isi(warna))
+            }
+            1 -> {
+                lt.rewind()
+                lt.moveTo(x, y + 0.44f * s)
+                lt.cubicTo(x - 0.38f * s, y + 0.02f * s, x - 0.32f * s, y - 0.42f * s, x, y - 0.42f * s)
+                lt.cubicTo(x + 0.32f * s, y - 0.42f * s, x + 0.38f * s, y + 0.02f * s, x, y + 0.44f * s)
+                lt.close()
+                c.drawPath(lt, isi(warna))
+                c.drawCircle(x, y - 0.14f * s, 0.12f * s, isi(rgb(0x000000, 0.35f)))
+            }
+            2 -> lukisNota(c, x - 0.15f * s, y, 0.5f * s, warna)
+            3 -> {
+                val oy = y + 0.3f * s
+                c.drawCircle(x, oy, 0.07f * s, isi(warna))
+                for (jr in floatArrayOf(0.2f, 0.36f, 0.52f)) {
+                    kot.set(x - jr * s, oy - jr * s, x + jr * s, oy + jr * s)
+                    c.drawArc(kot, 225f, 90f, false, gar(warna, 0.07f * s, true))
+                }
+            }
+            4 -> {
+                lt.rewind()
+                lt.moveTo(x - 0.2f * s, y - 0.2f * s)
+                lt.lineTo(x + 0.2f * s, y + 0.2f * s)
+                lt.lineTo(x, y + 0.4f * s)
+                lt.lineTo(x, y - 0.4f * s)
+                lt.lineTo(x + 0.2f * s, y - 0.2f * s)
+                lt.lineTo(x - 0.2f * s, y + 0.2f * s)
+                c.drawPath(lt, gar(warna, 0.075f * s, true))
+            }
+            else -> {
+                val g = s * 0.14f
+                for (a in 0 until 3) for (b in 0 until 3) {
+                    val gx = x - g * 1.6f + a * g * 1.1f
+                    val gy = y - g * 1.6f + b * g * 1.1f
+                    c.drawRoundRect(gx, gy, gx + g * 0.85f, gy + g * 0.85f, g * 0.3f, g * 0.3f, isi(warna))
+                }
+            }
+        }
+    }
+
+    private fun lukisGear(c: Canvas, cx: Float, cy: Float, r: Float, warna: Int) {
+        for (i in 0 until 8) {
+            c.save()
+            c.rotate(i * 45f, cx, cy)
+            c.drawRoundRect(cx - r * 0.17f, cy - r, cx + r * 0.17f, cy - r * 0.6f, r * 0.06f, r * 0.06f, isi(warna))
+            c.restore()
+        }
+        c.drawCircle(cx, cy, r * 0.72f, isi(warna))
+        c.drawCircle(cx, cy, r * 0.3f, isi(p.sisi or (0xFF shl 24)))
+    }
+
     private fun lukisSisi(c: Canvas) {
         val k = sisi
         val r = k.width() * 0.35f
-        c.drawRoundRect(k, r, r, isi(rgb(0x14030A, 0.75f)))
-        c.drawRoundRect(k, r, r, gar(rgb(0xFF6B6B, 0.14f), 1.2f * ss))
+        c.drawRoundRect(k, r, r, isi(p.sisi))
+        c.drawRoundRect(k, r, r, gar(p.garisPanel, 1.2f * ss))
         val cx = k.centerX()
-        tulis(c, jamKecil, cx, k.top + k.height() * 0.06f, k.width() * 0.26f, rgb(0xFFFFFF), tfTebal, Paint.Align.CENTER)
-        // ikon bateri kecil (player tanpa bateri: tak perlu)
-        if (!tiadaBateri) lukisIkonBateri(c, k, cx)
-        lukisSlot(c)
-    }
-
-    private fun lukisIkonBateri(c: Canvas, k: RectF, cx: Float) {
-        val bw = k.width() * 0.34f
-        val bh = bw * 0.48f
-        val by = k.top + k.height() * 0.12f
-        kot.set(cx - bw / 2f, by - bh / 2f, cx + bw / 2f, by + bh / 2f)
-        c.drawRoundRect(kot, bh * 0.25f, bh * 0.25f, gar(rgb(0xFFFFFF, 0.7f), 1.4f * ss))
-        c.drawRect(kot.right, by - bh * 0.2f, kot.right + 2.5f * ss, by + bh * 0.2f, isi(rgb(0xFFFFFF, 0.7f)))
-        val f = max(0, bateri) / 100f
-        if (f > 0f) {
-            val i = 2.5f * ss
-            c.drawRoundRect(kot.left + i, kot.top + i, kot.left + i + (kot.width() - 2 * i) * f, kot.bottom - i, 1.5f * ss, 1.5f * ss,
-                isi(rgb(if (mengecas || bateri > 15) 0x22C55E else 0xEF4444)))
+        tulis(c, jamKecil, cx, k.top + k.height() * 0.05f, muat("12:00", k.width() * 0.8f, k.width() * 0.26f, tfTebal), p.teks, tfTebal, Paint.Align.CENTER)
+        if (!tiadaBateri) {
+            val bw = k.width() * 0.3f
+            val bh = bw * 0.48f
+            val by = k.top + k.height() * 0.09f
+            kot.set(cx - bw / 2f, by - bh / 2f, cx + bw / 2f, by + bh / 2f)
+            c.drawRoundRect(kot, bh * 0.25f, bh * 0.25f, gar(p.teks2, 1.4f * ss))
+            val f = max(0, bateri) / 100f
+            if (f > 0f) {
+                val i = 2.5f * ss
+                c.drawRoundRect(kot.left + i, kot.top + i, kot.left + i + (kot.width() - 2 * i) * f, kot.bottom - i, 1.5f * ss, 1.5f * ss,
+                    isi(rgb(if (mengecas || bateri > 15) HIJAU else MERAH)))
+            }
         }
-    }
+        // butang tetapan
+        lukisGear(c, butTetapan.centerX(), butTetapan.centerY(), butTetapan.width() * 0.36f, p.teks2)
+        tambahZon(butTetapan, { act.bukaTetapan(null) })
+        sorot(c, butTetapan, butTetapan.width() / 2f)
 
-    private fun lukisSlot(c: Canvas) {
         for (i in 0 until 6) {
             val s = slot[i]
+            val rr = s.width() * 0.3f
             if (i == 5) {
-                c.drawCircle(s.centerX(), s.centerY(), s.width() / 2f, isi(rgb(MERAH, 0.12f)))
-                c.drawCircle(s.centerX(), s.centerY(), s.width() / 2f, gar(rgb(MERAH), 1.8f * ss))
-                val g = s.width() * 0.11f
-                val p = isi(rgb(MERAH))
-                for (a in 0 until 2) for (b in 0 until 2) {
-                    val x0 = s.centerX() - g * 1.1f + a * g * 1.2f
-                    val y0 = s.centerY() - g * 1.1f + b * g * 1.2f
-                    c.drawRoundRect(x0, y0, x0 + g, y0 + g, g * 0.25f, g * 0.25f, p)
-                }
+                c.drawRoundRect(s, rr, rr, isiG(lin(0f, s.top, 0f, s.bottom, 0f to rgb(p.aksen), 1f to p.aksenGelap)))
+                glif(c, 5, s.centerX(), s.centerY(), s.width(), rgb(0xFFFFFF))
             } else {
                 val d = ikon.getOrNull(i)
+                // bekas ikon (squircle) supaya semua ikon nampak seragam
+                c.drawRoundRect(s.left, s.top + 2f * ss, s.right, s.bottom + 2f * ss, rr, rr, isi(p.bayang))
+                c.drawRoundRect(s, rr, rr, isiG(lin(0f, s.top, 0f, s.bottom, 0f to p.kad1, 1f to p.kad3)))
+                c.drawRoundRect(s, rr, rr, gar(p.garisPanel, 1.2f * ss))
                 if (d != null) {
-                    d.setBounds(Math.round(s.left), Math.round(s.top), Math.round(s.right), Math.round(s.bottom))
+                    val m = s.width() * 0.13f
+                    d.setBounds(Math.round(s.left + m), Math.round(s.top + m), Math.round(s.right - m), Math.round(s.bottom - m))
                     d.draw(c)
                 } else {
-                    val rr = s.width() * 0.26f
-                    c.drawRoundRect(s, rr, rr, isiG(lin(0f, s.top, 0f, s.bottom, 0f to rgb(0x5A1218), 1f to rgb(0x2A070A))))
-                    c.drawRoundRect(s, rr, rr, gar(rgb(MERAH, 0.5f), 1.2f * ss))
-                    tulis(c, NAMA_SLOT[i].substring(0, 1), s.centerX(), s.centerY(), s.width() * 0.45f, rgb(0xFFFFFF), tfTebal, Paint.Align.CENTER)
+                    glif(c, i, s.centerX(), s.centerY(), s.width() * 0.85f, rgb(p.aksen))
                 }
             }
-            if (ditekan == i) {
-                kot.set(s.left - 5f * ss, s.top - 5f * ss, s.right + 5f * ss, s.bottom + 5f * ss)
-                c.drawRoundRect(kot, s.width() * 0.3f, s.width() * 0.3f, isi(rgb(0xFFFFFF, 0.15f)))
+            tambahZon(s, { act.ketikSlot(i, false) }, { act.ketikSlot(i, true) })
+            if (ditekan?.k == s) {
+                kot.set(s.left - 4f * ss, s.top - 4f * ss, s.right + 4f * ss, s.bottom + 4f * ss)
+                c.drawRoundRect(kot, rr * 1.1f, rr * 1.1f, isi(p.sorot))
             }
         }
+    }
+
+    // untuk ujian/pratonton
+    internal fun pasangUntukUjian(l: Double, g: Double, kelajuan: Float, a: Float) {
+        lat = l
+        lon = g
+        adaLokasi = true
+        laju = kelajuan
+        lajuTampil = kelajuan
+        masaGps = SystemClock.uptimeMillis()
+        arah = a
+        arahTampil = a
     }
 }
