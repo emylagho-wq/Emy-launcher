@@ -140,8 +140,10 @@ class TetapanActivity : Activity() {
             t.mod = it
             if (t.warnaIkutMod) recreate()
         }
-        nota(kad2, tr("Eco: hijau, meter ringkas. Comfort: biru, meter lembut. Sport: merah, meter berapi. Mod ini untuk paparan sahaja; player tidak boleh ubah enjin kereta.",
-            "Eco: green, simple meter. Comfort: blue, smooth meter. Sport: red, flaming meter. Display only; the player cannot change the car's engine."))
+        val gayaM = listOf(tr("Ikut mod", "Follow mode")) + Tetapan.GAYA_METER.toList()
+        pilihan(kad2, tr("Reka bentuk meter", "Meter design"), gayaM, t.gayaMeter + 1) { t.gayaMeter = it - 1 }
+        nota(kad2, tr("Ikut mod: Eco guna meter Eco, Comfort guna Comfort, Sport guna Performance. Boleh juga tekan nama reka bentuk di widget Meter laju untuk tukar. Mod ini untuk paparan sahaja; player tidak boleh ubah enjin kereta.",
+            "Follow mode: Eco uses the Eco meter, Comfort uses Comfort, Sport uses Performance. You can also tap the design name on the Speedometer widget to change it. Display only; the player cannot change the car's engine."))
         barisHad(kad2)
         suis(kad2, tr("Amaran had laju", "Speed limit warning"), t.hadAktif) { t.hadAktif = it }
         suis(kad2, tr("Bunyi amaran", "Warning sound"), t.bunyi) { t.bunyi = it }

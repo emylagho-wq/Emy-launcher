@@ -176,6 +176,8 @@ class Tetapan(ctx: Context) {
     var model: String get() = s("model", ""); set(v) = ps("model", v)
     var plat: String get() = s("plat", ""); set(v) = ps("plat", v)
     var mod: Int get() = i("mod", 1); set(v) = pi("mod", v)                        // 0 eco, 1 comfort, 2 sport
+    // reka bentuk meter: -1 ikut mod, atau 0..4 (lihat GAYA_METER)
+    var gayaMeter: Int get() = i("gayaMeter", -1); set(v) = pi("gayaMeter", v.coerceIn(-1, GAYA_METER.size - 1))
     var had: Int get() = i("had", 110); set(v) = pi("had", v.coerceIn(20, 250))
     var hadAktif: Boolean get() = b("hadAktif", true); set(v) = pb("hadAktif", v)
     var bunyi: Boolean get() = b("bunyi", true); set(v) = pb("bunyi", v)
@@ -238,6 +240,7 @@ class Tetapan(ctx: Context) {
             JenisWidget.PETA, JenisWidget.MUZIK, JenisWidget.RADIO
         )
         val NAMA_MOD = arrayOf("ECO", "COMFORT", "SPORT")
+        val GAYA_METER = arrayOf("Eco", "Comfort", "Performance", "Klasik", "Digital")
         val WARNA_MOD = intArrayOf(0x22C55E, 0x3B82F6, 0xFF2D2D)
     }
 }
