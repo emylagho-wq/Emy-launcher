@@ -83,6 +83,8 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
     private var servis: List<Servis> = emptyList()
     private var wallpaper: Bitmap? = null
     private var wallpaperVersi = -1
+    private var logo: Bitmap? = null        // logo asal, atau topeng ALPHA_8 jika satu warna
+    private var logoKunci = ""
 
     // ===== Bateri / RAM =====
     private var bateri = -1
@@ -295,6 +297,16 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
             if (v > 0) {
                 val f = File(act.filesDir, "wallpaper.jpg")
                 if (f.exists()) wallpaper = runCatching { BitmapFactory.decodeFile(f.path) }.getOrNull()
+            }
+        }
+        val lk = "${tetapan.logoVersi}/${tetapan.logoWarna}"
+        if (lk != logoKunci) {
+            logoKunci = lk
+            logo = null
+            if (tetapan.logoVersi > 0) {
+                val f = File(act.filesDir, "logo.png")
+                val asal = if (f.exists()) runCatching { BitmapFactory.decodeFile(f.path) }.getOrNull() else null
+                logo = if (asal != null && tetapan.logoWarna) runCatching { topengLogo(asal) }.getOrNull() ?: asal else asal
             }
         }
         masaAkses = 0L
@@ -1167,18 +1179,75 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
     }
 
     // ----- Kereta -----
+    // Jadikan logo satu warna: buang latar (lutsinar / putih / gelap) dan potong ruang kosong.
+    // Hasilnya bitmap ALPHA_8 yang dilukis dengan warna cat.
+    private fun topengLogo(b: Bitmap): Bitmap {
+        val w = b.width
+        val h = b.height
+        val px = IntArray(w * h)
+        b.getPixels(px, 0, w, 0, 0, w, h)
+        val lutsinar = px.count { (it ushr 24) < 200 } > px.size / 20
+        // kecerahan purata di tepi gambar = warna latar
+        var jum = 0f
+        var n = 0
+        for (x in 0 until w) for (y in intArrayOf(0, h - 1)) { jum += terang(px[y * w + x]); n++ }
+        for (y in 0 until h) for (x in intArrayOf(0, w - 1)) { jum += terang(px[y * w + x]); n++ }
+        val latarCerah = jum / n > 0.5f
+        val a = ByteArray(w * h)
+        var x0 = w; var y0 = h; var x1 = -1; var y1 = -1
+        for (i in px.indices) {
+            val pp = px[i]
+            val al = (pp ushr 24) / 255f
+            val l = terang(pp)
+            var v = if (lutsinar) al else if (latarCerah) (1f - l) else l
+            // tegaskan tepi supaya tak kabur
+            v = ((v - 0.12f) / 0.6f).coerceIn(0f, 1f)
+            if (lutsinar) v = min(v, al)
+            val nilai = (v * 255f).toInt()
+            a[i] = nilai.toByte()
+            if (nilai > 40) {
+                val x = i % w; val y = i / w
+                if (x < x0) x0 = x; if (x > x1) x1 = x
+                if (y < y0) y0 = y; if (y > y1) y1 = y
+            }
+        }
+        if (x1 < x0 || y1 < y0) return b
+        val m = Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8)
+        m.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(a))
+        return Bitmap.createBitmap(m, x0, y0, x1 - x0 + 1, y1 - y0 + 1)
+    }
+
+    private fun terang(c: Int): Float =
+        (0.299f * ((c shr 16) and 255) + 0.587f * ((c shr 8) and 255) + 0.114f * (c and 255)) / 255f
+
     private fun lukisKereta(c: Canvas, k: RectF, aktif: Boolean) {
         label(c, k, JenisWidget.KERETA.nama)
         val pd = 16f * ss
         val w = k.width() - 2f * pd
         val kh = k.height()
+        // logo kereta di kanan atas
+        var ruangLogo = 0f
+        val lg = logo
+        if (lg != null && !lg.isRecycled) {
+            val lh = min(kh * 0.24f, 58f * ss)
+            var lw = lh * lg.width / lg.height
+            var lhh = lh
+            val maksW = k.width() * 0.38f
+            if (lw > maksW) { lhh = lh * maksW / lw; lw = maksW }
+            kot.set(k.right - pd - lw, k.top + 14f * ss + (lh - lhh) / 2f, k.right - pd, k.top + 14f * ss + (lh - lhh) / 2f + lhh)
+            val cat = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+            if (lg.config == Bitmap.Config.ALPHA_8) cat.color = p.teks
+            sumber.set(0, 0, lg.width, lg.height)
+            c.drawBitmap(lg, sumber, kot, cat)
+            ruangLogo = lw + 10f * ss
+        }
         val nama = namaKereta.ifEmpty { tr("Kereta saya", "My car") }
-        val sn = muat(nama, w, min(kh * 0.13f, 30f * ss), tfTebal)
+        val sn = muat(nama, w - ruangLogo, min(kh * 0.13f, 30f * ss), tfTebal)
         var y = k.top + 34f * ss + sn * 0.6f
         tulis(c, nama, k.left + pd, y, sn, p.teks, tfTebal)
         y += sn * 0.65f + 10f * ss
         val mt = model.ifEmpty { tr("Tekan untuk isi maklumat kereta", "Tap to add car details") }
-        tulis(c, potong(mt, w, 12f * ss, tfSedang), k.left + pd, y, 12f * ss, p.teks2)
+        tulis(c, potong(mt, w - ruangLogo, 12f * ss, tfSedang), k.left + pd, y, 12f * ss, p.teks2)
         y += 14f * ss
 
         // plat kenderaan (hitam, tulisan putih)

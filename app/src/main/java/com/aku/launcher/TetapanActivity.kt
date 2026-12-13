@@ -24,6 +24,7 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import java.io.File
+import kotlin.math.max
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -46,6 +47,7 @@ class TetapanActivity : Activity() {
     companion object {
         const val BAHAGIAN = "bahagian"
         private const val PILIH_GAMBAR = 7
+        private const val PILIH_LOGO = 8
     }
 
     private fun dp(v: Float): Int = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics).toInt()
@@ -133,6 +135,21 @@ class TetapanActivity : Activity() {
         }
         nota(kad1, tr("Odometer ditambah sendiri ikut GPS semasa memandu. Betulkan di sini bila perlu.",
             "The odometer adds distance from GPS while driving. Correct it here when needed."))
+        butang(kad1, if (t.logoVersi > 0) tr("Tukar logo kereta", "Change car logo") else tr("Pilih logo kereta dari galeri", "Choose car logo from gallery")) {
+            val niat = Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
+            runCatching { startActivityForResult(Intent.createChooser(niat, tr("Pilih logo", "Choose logo")), PILIH_LOGO) }
+                .onFailure { Toast.makeText(this, tr("Tiada app galeri", "No gallery app"), Toast.LENGTH_LONG).show() }
+        }
+        if (t.logoVersi > 0) {
+            suis(kad1, tr("Logo satu warna (ikut tema)", "Single-colour logo (follows theme)"), t.logoWarna) { t.logoWarna = it }
+            butang(kad1, tr("Buang logo", "Remove logo")) {
+                File(filesDir, "logo.png").delete()
+                t.logoVersi = 0
+                recreate()
+            }
+        }
+        nota(kad1, tr("Simpan gambar logo dari internet (latar putih atau lutsinar), kemudian pilih di sini. Satu warna: latar dibuang dan logo diwarnakan ikut tema.",
+            "Save a logo image from the internet (white or transparent background), then choose it here. Single colour: the background is removed and the logo is tinted to the theme."))
 
         // ===== Pemanduan =====
         val kad2 = kad("pandu", tr("Pemanduan", "Driving"))
@@ -511,8 +528,37 @@ class TetapanActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != PILIH_GAMBAR || resultCode != RESULT_OK) return
+        if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
+        if (requestCode == PILIH_LOGO) {
+            thread {
+                val ok = runCatching {
+                    val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
+                    var skala = 1
+                    while (o.outWidth / (skala * 2) >= 512 && o.outHeight / (skala * 2) >= 512) skala *= 2
+                    var b = contentResolver.openInputStream(uri)?.use {
+                        BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = skala })
+                    } ?: error("tiada gambar")
+                    val m = max(b.width, b.height)
+                    if (m > 512) {
+                        val k = 512f / m
+                        b = Bitmap.createScaledBitmap(b, (b.width * k).toInt().coerceAtLeast(1), (b.height * k).toInt().coerceAtLeast(1), true)
+                    }
+                    FileOutputStream(File(filesDir, "logo.png")).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                }.isSuccess
+                runOnUiThread {
+                    if (ok) {
+                        t.logoVersi = t.logoVersi + 1
+                        recreate()
+                    } else {
+                        Toast.makeText(this, tr("Gambar tak dapat dibuka", "Couldn't open the image"), Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            return
+        }
+        if (requestCode != PILIH_GAMBAR) return
         Toast.makeText(this, tr("Menyimpan wallpaper…", "Saving wallpaper…"), Toast.LENGTH_SHORT).show()
         thread {
             val ok = runCatching {

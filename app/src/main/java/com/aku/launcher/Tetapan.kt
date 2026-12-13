@@ -169,6 +169,8 @@ class Tetapan(ctx: Context) {
 
     // warna aksen sebenar: ikut mod pemanduan (Eco hijau, Comfort biru, Sport merah) atau warna tema
     val aksen: Int get() = if (warnaIkutMod) WARNA_MOD[mod.coerceIn(0, 2)] else Tema.warna(warna)
+    var logoVersi: Int get() = i("logo", 0); set(v) = pi("logo", v)                 // 0 = tiada logo
+    var logoWarna: Boolean get() = b("logoWarna", true); set(v) = pb("logoWarna", v) // logo satu warna ikut tema
     var wallpaperVersi: Int get() = i("wallpaper", 0); set(v) = pi("wallpaper", v) // 0 = tiada wallpaper
 
     // ===== Kereta =====
