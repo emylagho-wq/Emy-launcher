@@ -136,9 +136,7 @@ class TetapanActivity : Activity() {
         nota(kad1, tr("Odometer ditambah sendiri ikut GPS semasa memandu. Betulkan di sini bila perlu.",
             "The odometer adds distance from GPS while driving. Correct it here when needed."))
         butang(kad1, if (t.logoVersi > 0) tr("Tukar logo kereta", "Change car logo") else tr("Pilih logo kereta dari galeri", "Choose car logo from gallery")) {
-            val niat = Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
-            runCatching { startActivityForResult(Intent.createChooser(niat, tr("Pilih logo", "Choose logo")), PILIH_LOGO) }
-                .onFailure { Toast.makeText(this, tr("Tiada app galeri", "No gallery app"), Toast.LENGTH_LONG).show() }
+            pilihGambar(PILIH_LOGO)
         }
         if (t.logoVersi > 0) {
             suis(kad1, tr("Logo satu warna (ikut tema)", "Single-colour logo (follows theme)"), t.logoWarna) { t.logoWarna = it }
@@ -194,9 +192,7 @@ class TetapanActivity : Activity() {
         }
         pilihan(kad4, tr("Jam", "Clock"), listOf("Digital", "Analog"), if (t.jamAnalog) 1 else 0) { t.jamAnalog = it == 1 }
         butang(kad4, tr("Pilih wallpaper dari galeri", "Choose wallpaper from gallery")) {
-            val niat = Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
-            runCatching { startActivityForResult(Intent.createChooser(niat, tr("Pilih gambar", "Choose image")), PILIH_GAMBAR) }
-                .onFailure { Toast.makeText(this, tr("Tiada app galeri", "No gallery app"), Toast.LENGTH_LONG).show() }
+            pilihGambar(PILIH_GAMBAR)
         }
         if (t.wallpaperVersi > 0) butang(kad4, tr("Buang wallpaper (guna warna tema)", "Remove wallpaper (use theme colour)")) {
             File(filesDir, "wallpaper.jpg").delete()
@@ -530,6 +526,43 @@ class TetapanActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
+        prosesGambar(requestCode, uri)
+    }
+
+    // ===== Pilih gambar (pemilih sendiri; app luar jika ada) =====
+    private var kodMenunggu = 0
+
+    private fun pilihGambar(kod: Int) {
+        if (android.os.Build.VERSION.SDK_INT >= 23 &&
+            checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            kodMenunggu = kod
+            requestPermissions(arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE), 21)
+            return
+        }
+        bukaPemilih(kod)
+    }
+
+    private fun bukaPemilih(kod: Int) {
+        val luar = PilihGambar.niatLuar(this)
+        val lain: (() -> Unit)? = luar?.let { n ->
+            { runCatching { startActivityForResult(n, kod) } }
+        }
+        val tajuk = if (kod == PILIH_LOGO) tr("Pilih logo kereta", "Choose car logo") else tr("Pilih wallpaper", "Choose wallpaper")
+        PilihGambar(this, tajuk, lain) { prosesGambar(kod, it) }.tunjuk()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != 21 || kodMenunggu == 0) return
+        val kod = kodMenunggu
+        kodMenunggu = 0
+        // tetap buka; tanpa kebenaran, senarai mungkin kosong
+        bukaPemilih(kod)
+    }
+
+    private fun prosesGambar(requestCode: Int, uri: android.net.Uri) {
         if (requestCode == PILIH_LOGO) {
             thread {
                 val ok = runCatching {
