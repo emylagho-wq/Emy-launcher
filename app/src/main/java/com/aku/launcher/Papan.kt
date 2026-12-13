@@ -1474,17 +1474,22 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
             kot.set(k.right - 90f * ss, k.top, k.right, k.top + 36f * ss)
             tambahZon(kot, { tukarMod((mod + 1) % 3) })
         }
-        val r = min(k.width(), k.height() - 30f * ss) * (if (mod == 2) 0.34f else 0.4f)
+        // jalur radio kecil di bawah (jika widget Radio tiada di skrin)
+        val adaRadio = !petak.contains(JenisWidget.RADIO) && k.height() > 200f * ss
+        val jh = if (adaRadio) min(56f * ss, k.height() * 0.22f) else 0f
+        val km = RectF(k.left, k.top, k.right, k.bottom - jh)
+        val r = min(km.width(), km.height() - 30f * ss) * (if (mod == 2) 0.34f else 0.4f)
         c.save()
         lt.rewind()
         lt.addRoundRect(k, jejari, jejari, Path.Direction.CW)
         c.clipPath(lt)
-        lukisMeter(c, k.centerX(), k.centerY() + 12f * ss, r, false)
+        lukisMeter(c, km.centerX(), km.centerY() + 12f * ss, r, false)
         c.restore()
+        if (adaRadio) lukisRadioMini(c, RectF(k.left + 10f * ss, k.bottom - jh, k.right - 10f * ss, k.bottom - 10f * ss), aktif)
         if (hadAktif) {
             val hr = min(r * 0.3f, 26f * ss)
-            val hx = k.right - 14f * ss - hr
-            val hy = k.bottom - 14f * ss - hr
+            val hx = km.right - 14f * ss - hr
+            val hy = km.bottom - (if (adaRadio) 4f else 14f) * ss - hr
             c.drawCircle(hx, hy, hr, isi(rgb(0xFFFFFF)))
             c.drawCircle(hx, hy, hr - hr * 0.1f, gar(rgb(0xE11D2A), hr * 0.2f))
             tulis(c, had.toString(), hx, hy, muat(had.toString(), hr * 1.1f, hr * 0.8f, tfTebal), rgb(0x111111), tfTebal, Paint.Align.CENTER)
@@ -1492,6 +1497,52 @@ class Papan(private val act: MainActivity) : View(act), LocationListener {
                 kot.set(hx - hr, hy - hr, hx + hr, hy + hr)
                 tambahZon(kot, { act.ubahHad() })
             }
+        }
+    }
+
+    private fun lukisRadioMini(c: Canvas, k: RectF, aktif: Boolean) {
+        val rr = k.height() / 2f
+        c.drawRoundRect(k, rr, rr, isi(rgb(0x000000, if (p.gelap) 0.35f else 0.08f)))
+        c.drawRoundRect(k, rr, rr, gar(rgb(p.aksen, 0.35f), 1f * ss))
+        val mc = radio
+        val sedang = main(mc)
+        // butang main/jeda bulat di kanan
+        val bs = k.height() - 10f * ss
+        val bk = RectF(k.right - 5f * ss - bs, k.centerY() - bs / 2f, k.right - 5f * ss, k.centerY() + bs / 2f)
+        // ikon / bar eq di kiri
+        val ix = k.left + rr
+        if (sedang) barEq(c, RectF(ix - 9f * ss, k.centerY() - 8f * ss, ix + 9f * ss, k.centerY() + 8f * ss), rgb(p.aksen), true)
+        else lukisIkonRadio(c, ix, k.centerY(), min(rr * 0.42f, 11f * ss), rgb(p.aksen))
+        val tx = k.left + rr * 2f
+        val lebar = bk.left - 8f * ss - tx
+        val meta = mc?.metadata
+        val stesen = meta?.getString(MediaMetadata.METADATA_KEY_TITLE)
+            ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+            ?: if (appRadio.isEmpty()) tr("Pilih app radio", "Choose radio app") else (namaApp(appRadio) ?: "Radio")
+        val sub = if (mc == null) "Radio" else meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+            ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE) ?: "Radio"
+        val sz = min(15f * ss, k.height() * 0.32f)
+        tulis(c, potong(stesen, lebar, sz, tfTebal), tx, k.centerY() - sz * 0.45f, sz, p.teks, tfTebal)
+        tulis(c, potong(sub, lebar, sz * 0.72f, tfSedang), tx, k.centerY() + sz * 0.6f, sz * 0.72f, p.teks2)
+        c.drawCircle(bk.centerX(), bk.centerY(), bs / 2f, isiG(lin(0f, bk.top, 0f, bk.bottom, 0f to rgb(p.aksen), 1f to p.aksenGelap)))
+        val g = RectF(bk); g.inset(bs * 0.08f, bs * 0.08f)
+        glifMedia(c, if (sedang) 3 else 1, g, rgb(0xFFFFFF))
+        if (aktif) {
+            tambahZon(k, {
+                when {
+                    appRadio.isEmpty() -> act.pilihAppRadio()
+                    !buka(appRadio) -> act.pilihAppRadio()
+                }
+            })
+            tambahZon(bk, {
+                val tc = mc?.transportControls
+                when {
+                    tc == null && appRadio.isEmpty() -> act.pilihAppRadio()
+                    tc == null -> buka(appRadio)
+                    main(mc) -> tc.pause()
+                    else -> tc.play()
+                }
+            })
         }
     }
 
