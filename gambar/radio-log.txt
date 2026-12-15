@@ -1,0 +1,60 @@
+12-16 00:50:59.301  3890  3890 D AndroidRuntime: Shutting down VM
+12-16 00:50:59.304  3890  3909 I AndroidRuntime: NOTE: attach of thread 'Binder:3890_1' failed
+12-16 00:51:00.350  3963  3963 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 00:51:00.351  3963  3963 I AndroidRuntime: Using default boot image
+12-16 00:51:00.351  3963  3963 I AndroidRuntime: Leaving lock profiling enabled
+12-16 00:51:00.410  3963  3963 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 00:51:00.447  3963  3963 D AndroidRuntime: Shutting down VM
+12-16 00:51:06.158   671   671 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-16 00:51:06.158   671   671 D AvrcpMediaPlayerList: Name of package changed: com.android.vending
+12-16 00:51:06.185   671   671 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-16 00:51:06.185   671   671 D AvrcpMediaPlayerList: Name of package changed: com.google.android.gms
+12-16 00:51:09.275  4043  4043 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 00:51:09.277  4043  4043 I AndroidRuntime: Using default boot image
+12-16 00:51:09.277  4043  4043 I AndroidRuntime: Leaving lock profiling enabled
+12-16 00:51:09.326  4043  4043 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 00:51:09.341  4043  4043 D AndroidRuntime: Shutting down VM
+12-16 00:51:10.415  4057  4057 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 00:51:10.432  4057  4057 I AndroidRuntime: Using default boot image
+12-16 00:51:10.432  4057  4057 I AndroidRuntime: Leaving lock profiling enabled
+12-16 00:51:10.543  4057  4057 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 00:51:10.660  4057  4057 D AndroidRuntime: Shutting down VM
+12-16 00:51:11.672  4070  4070 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 00:51:11.673  4070  4070 I AndroidRuntime: Using default boot image
+12-16 00:51:11.673  4070  4070 I AndroidRuntime: Leaving lock profiling enabled
+12-16 00:51:11.720  4070  4070 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 00:51:11.723  4070  4070 D AndroidRuntime: Shutting down VM
+12-16 00:51:12.751  4086  4086 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 00:51:12.753  4086  4086 I AndroidRuntime: Using default boot image
+12-16 00:51:12.753  4086  4086 I AndroidRuntime: Leaving lock profiling enabled
+12-16 00:51:12.810  4086  4086 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 00:51:12.820  4086  4086 D AndroidRuntime: Shutting down VM
+12-16 00:51:12.824  4086  4098 I AndroidRuntime: NOTE: attach of thread 'Binder:4086_2' failed
+12-16 00:51:13.854  4099  4099 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 00:51:13.865  4099  4099 I AndroidRuntime: Using default boot image
+12-16 00:51:13.865  4099  4099 I AndroidRuntime: Leaving lock profiling enabled
+12-16 00:51:13.926  4099  4099 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 00:51:13.949  4099  4099 D AndroidRuntime: Shutting down VM
+12-16 00:51:14.957  4112  4112 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 00:51:14.960  4112  4112 I AndroidRuntime: Using default boot image
+12-16 00:51:14.960  4112  4112 I AndroidRuntime: Leaving lock profiling enabled
+12-16 00:51:15.019  4112  4112 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 00:51:15.022  4112  4112 D AndroidRuntime: Shutting down VM
+12-16 00:51:15.972  4126  4126 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 00:51:15.986  4126  4126 I AndroidRuntime: Using default boot image
+12-16 00:51:15.986  4126  4126 I AndroidRuntime: Leaving lock profiling enabled
+12-16 00:51:16.069  4126  4126 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 00:51:16.073  4126  4126 D AndroidRuntime: Shutting down VM
+12-16 00:51:18.625   671   671 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_REMOVED
+12-16 00:51:18.634   671   671 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_ADDED
+12-16 00:51:18.634   671   671 D AvrcpMediaPlayerList: Name of package changed: com.android.vending
+12-16 00:51:19.249  4223  4223 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 00:51:19.261  4223  4223 I AndroidRuntime: Using default boot image
+12-16 00:51:19.261  4223  4223 I AndroidRuntime: Leaving lock profiling enabled
+12-16 00:51:19.323  4223  4223 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 00:51:19.326  4223  4223 D AndroidRuntime: Shutting down VM
+12-16 00:51:24.012  4243  4243 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 00:51:24.013  4243  4243 I AndroidRuntime: Using default boot image
+12-16 00:51:24.013  4243  4243 I AndroidRuntime: Leaving lock profiling enabled
+12-16 00:51:24.063  4243  4243 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 00:51:24.067  4243  4243 D AndroidRuntime: Shutting down VM
