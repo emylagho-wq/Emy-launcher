@@ -221,13 +221,17 @@ class Skrin(private val act: MainActivity) : View(act) {
     private fun denyut(kini: Long): Float =
         if (animIkon) 0.62f + 0.38f * sin((kini % 600_000L) / 1000f * 2.6f) else 0.85f
 
-    /** Cahaya bernafas + titik cahaya berlari mengelilingi bingkai. */
-    private fun lukisCahayaNeon(c: Canvas, kotak: RectF, r: Float, tebal: Float, kini: Long) {
+    /** Cahaya oren bernafas di BELAKANG kad (lukis sebelum isi kad). */
+    private fun lukisCahayaBelakang(c: Canvas, kotak: RectF, r: Float, kini: Long) {
         bitmapCahaya(kotak.width(), kotak.height(), r)?.let { b ->
             kCahaya.set(kotak.left - 70f, kotak.top - 70f, kotak.right + 70f, kotak.bottom + 70f)
             pCahaya.alpha = (255 * 0.9f * denyut(kini)).toInt()
             c.drawBitmap(b, null, kCahaya, pCahaya)
         }
+    }
+
+    /** Bingkai oren dengan titik cahaya yang berlari mengelilinginya (lukis selepas isi kad). */
+    private fun lukisBingkaiLari(c: Canvas, kotak: RectF, r: Float, tebal: Float, kini: Long) {
         val sudut = if (animIkon) (kini % 4000L) / 4000f * 360f else 0f
         matLari.setRotate(sudut)
         matLari.postTranslate(kotak.centerX(), kotak.centerY())
@@ -1324,9 +1328,10 @@ class Skrin(private val act: MainActivity) : View(act) {
             c.scale(sk, sk, pillK.left, pillK.centerY())
             val kini = SystemClock.uptimeMillis()
             if (fokus) {
-                pIsi.color = alfa(OREN, 0.2f)
+                lukisCahayaBelakang(c, pillK, 39f, kini)
+                pIsi.color = 0xFF2A2A55.toInt()
                 c.drawRoundRect(pillK, 39f, 39f, pIsi)
-                lukisCahayaNeon(c, pillK, 39f, 3.5f, kini)
+                lukisBingkaiLari(c, pillK, 39f, 3.5f, kini)
             } else {
                 pIsi.color = 0x66101636
                 c.drawRoundRect(pillK, 39f, 39f, pIsi)
@@ -1401,9 +1406,10 @@ class Skrin(private val act: MainActivity) : View(act) {
         c.translate(0f, lompat)
         c.scale(sk, sk, kotak.centerX(), kotak.bottom)
         if (fokus) {
+            lukisCahayaBelakang(c, kotak, 30f, kini)
             pIsi.color = 0xFF27306A.toInt()
             c.drawRoundRect(kotak, 30f, 30f, pIsi)
-            lukisCahayaNeon(c, kotak, 30f, 4.5f, kini)
+            lukisBingkaiLari(c, kotak, 30f, 4.5f, kini)
         } else {
             pIsi.color = putih(0.09f)
             c.drawRoundRect(kotak, 30f, 30f, pIsi)
