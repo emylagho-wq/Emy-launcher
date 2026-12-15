@@ -3,6 +3,7 @@ package com.emy.tv
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Matrix
+import android.graphics.PathMeasure
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.SweepGradient
@@ -85,6 +86,7 @@ class Skrin(private val act: MainActivity) : View(act) {
         const val LOMPAT_MS = 900L
         const val TEMA_NEON = 1
         const val KEGEMARAN = 6
+        const val KATA_MS = 30_000L
         const val OREN = 0xFFFF9F1C.toInt()
         const val BARIS_X0 = 110f
         const val BARIS_Y = 610f
@@ -230,8 +232,62 @@ class Skrin(private val act: MainActivity) : View(act) {
         }
     }
 
+    private val pathLari = Path()
+    private val pathEkor = Path()
+    private val ukurLari = PathMeasure()
+    private val pEkor = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    private val posLari = FloatArray(2)
+
+    /** Jalur cahaya terang berekor (macam komet) yang berpusing mengelilingi bingkai. */
+    private fun lukisKomet(c: Canvas, kotak: RectF, r: Float, tebal: Float, kini: Long) {
+        pathLari.reset()
+        pathLari.addRoundRect(kotak, r, r, Path.Direction.CW)
+        ukurLari.setPath(pathLari, true)
+        val l = ukurLari.length
+        if (l <= 0f) return
+        val kepala = ((kini % 2400L) / 2400f) * l
+        val ekor = l * 0.28f
+        val n = 10
+        for (i in 0 until n) {
+            // Bahagian ekor: makin dekat kepala, makin terang dan tebal
+            val a = i.toFloat() / n
+            val dari = kepala - ekor * (1f - a)
+            val ke = kepala - ekor * (1f - a - 1f / n)
+            pEkor.strokeWidth = tebal + 3.5f * a
+            pEkor.color = alfa(if (a > 0.7f) 0xFFFFF1D0.toInt() else 0xFFFFC266.toInt(), 0.15f + 0.85f * a * a)
+            segmen(dari, ke, l, c)
+        }
+        // Kepala komet bercahaya
+        ukurLari.getPosTan(((kepala % l) + l) % l, posLari, null)
+        pIsi.color = alfa(OREN, 0.45f)
+        c.drawCircle(posLari[0], posLari[1], tebal * 3.2f, pIsi)
+        pIsi.color = 0xFFFFF6E5.toInt()
+        c.drawCircle(posLari[0], posLari[1], tebal * 1.3f, pIsi)
+    }
+
+    private fun segmen(dari: Float, ke: Float, l: Float, c: Canvas) {
+        var a = dari
+        var b = ke
+        if (a < 0f) { a += l; b += l }
+        pathEkor.reset()
+        if (b <= l) {
+            ukurLari.getSegment(a, b, pathEkor, true)
+        } else {
+            ukurLari.getSegment(a, l, pathEkor, true)
+            ukurLari.getSegment(0f, b - l, pathEkor, true)
+        }
+        c.drawPath(pathEkor, pEkor)
+    }
+
     /** Bingkai oren dengan titik cahaya yang berlari mengelilinginya (lukis selepas isi kad). */
     private fun lukisBingkaiLari(c: Canvas, kotak: RectF, r: Float, tebal: Float, kini: Long) {
+        if (animIkon) {
+            pGaris.color = alfa(OREN, 0.55f)
+            pGaris.strokeWidth = tebal - 1f
+            c.drawRoundRect(kotak, r, r, pGaris)
+            lukisKomet(c, kotak, r, tebal, kini)
+            return
+        }
         val sudut = if (animIkon) (kini % 4000L) / 4000f * 360f else 0f
         matLari.setRotate(sudut)
         matLari.postTranslate(kotak.centerX(), kotak.centerY())
@@ -1369,6 +1425,28 @@ class Skrin(private val act: MainActivity) : View(act) {
             lukisKad(c, baris.getOrNull(i), i, k, false, kini)
         }
         if (fokusI >= 0) { rectKad(fokusI, k); lukisKad(c, baris.getOrNull(fokusI), fokusI, k, true, kini) }
+        lukisKataKecil(c, kini)
+    }
+
+    // Kata-kata kecil di bawah baris kad, bertukar setiap 30 saat dengan pudar
+    private val kataNeon = Kata.SENARAI.shuffled()
+
+    private fun lukisKataKecil(c: Canvas, kini: Long) {
+        val masa = System.currentTimeMillis()
+        val q = kataNeon[((masa / KATA_MS) % kataNeon.size).toInt()]
+        val dalam = (masa % KATA_MS).toFloat()
+        val a = if (animIkon) minOf(1f, dalam / 1200f, (KATA_MS - dalam) / 1200f).coerceIn(0f, 1f) else 1f
+        pTeks.textAlign = Paint.Align.LEFT
+        pTeks.typeface = tfBiasa
+        pTeks.textSize = 24f
+        val sumber = "  —  ${q.sumber}"
+        val ruang = LEBAR - 2 * BARIS_X0 - pTeks.measureText(sumber)
+        val teks = TextUtils.ellipsize("“${q.teks}”", pTeks, ruang, TextUtils.TruncateAt.END).toString()
+        pTeks.color = alfa(0xFFB8C6F0.toInt(), 0.85f * a)
+        val y = BARIS_Y + KAD_H + 110f
+        c.drawText(teks, BARIS_X0, y, pTeks)
+        pTeks.color = alfa(OREN, 0.75f * a)
+        c.drawText(sumber, BARIS_X0 + pTeks.measureText(teks), y, pTeks)
     }
 
     // Laci "Semua app": grid penuh atas latar Neon
