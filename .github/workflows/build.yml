@@ -2,6 +2,8 @@ name: Bina APK
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,3 +26,14 @@ jobs:
         with:
           name: emy-tv-apk
           path: emy-tv-v2.*.apk
+      # Terbitkan APK terus (tanpa zip) supaya mudah dimuat turun dari telefon.
+      # Pautan tetap versi terbaru: https://github.com/<repo>/releases/latest/download/emy-tv.apk
+      - name: Terbitkan APK sebagai Release
+        if: github.ref_name == 'claude/emy-tv-launcher'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp "emy-tv-v2.${GITHUB_RUN_NUMBER}.apk" emy-tv.apk
+          gh release create "emy-tv-v2.${GITHUB_RUN_NUMBER}" emy-tv.apk "emy-tv-v2.${GITHUB_RUN_NUMBER}.apk" \
+            --target "$GITHUB_SHA" --title "Emy TV v2.${GITHUB_RUN_NUMBER}" --latest \
+            --notes "Muat turun emy-tv.apk dan pasang di TV. Tiada zip."
