@@ -1,6 +1,11 @@
 package com.emy.tv
 
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
+import android.graphics.Matrix
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.graphics.SweepGradient
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -183,6 +188,67 @@ class Skrin(private val act: MainActivity) : View(act) {
     private val barisX = Pegas()
     private var barisSasar = 0f
     private val pillK = RectF()
+
+    // ===== Animasi Neon: cahaya bernafas, titik cahaya berlari, latar bergerak =====
+    private val cahaya = HashMap<String, Bitmap>()
+    private val pCahaya = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val kCahaya = RectF()
+    private val matLari = Matrix()
+    private val gradLari = SweepGradient(0f, 0f,
+        intArrayOf(OREN, OREN, 0xFFFFF4DC.toInt(), OREN, OREN), floatArrayOf(0f, 0.40f, 0.5f, 0.60f, 1f))
+    private val pLari = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; shader = gradLari }
+    private val matGel = Matrix()
+    private val pGel = Paint(Paint.ANTI_ALIAS_FLAG)
+    private class Gelembung(val grad: RadialGradient, val r: Float, val sx: Float, val sy: Float, val fasa: Float)
+    private val gelembung = listOf(
+        Gelembung(RadialGradient(0f, 0f, 720f, intArrayOf(alfa(0xFF3D5AFE.toInt(), 0.30f), alfa(0xFF3D5AFE.toInt(), 0f)), null, Shader.TileMode.CLAMP), 720f, 0.050f, 0.037f, 0f),
+        Gelembung(RadialGradient(0f, 0f, 620f, intArrayOf(alfa(0xFF8E44FF.toInt(), 0.20f), alfa(0xFF8E44FF.toInt(), 0f)), null, Shader.TileMode.CLAMP), 620f, 0.031f, 0.046f, 2.1f),
+        Gelembung(RadialGradient(0f, 0f, 520f, intArrayOf(alfa(OREN, 0.11f), alfa(OREN, 0f)), null, Shader.TileMode.CLAMP), 520f, 0.041f, 0.029f, 4.2f),
+    )
+
+    /** Cahaya lembut (kabur) sekeliling segi empat bulat, dilukis sekali dan disimpan. */
+    private fun bitmapCahaya(w: Float, h: Float, r: Float): Bitmap? {
+        val kunci = "${w.toInt()}x${h.toInt()}"
+        cahaya[kunci]?.let { return it }
+        val pad = 70f
+        val b = runCatching { Bitmap.createBitmap((w + pad * 2).toInt(), (h + pad * 2).toInt(), Bitmap.Config.ARGB_8888) }.getOrNull() ?: return null
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = OREN; maskFilter = BlurMaskFilter(34f, BlurMaskFilter.Blur.NORMAL) }
+        Canvas(b).drawRoundRect(pad, pad, pad + w, pad + h, r, r, p)
+        cahaya[kunci] = b
+        return b
+    }
+
+    private fun denyut(kini: Long): Float =
+        if (animIkon) 0.62f + 0.38f * sin((kini % 600_000L) / 1000f * 2.6f) else 0.85f
+
+    /** Cahaya bernafas + titik cahaya berlari mengelilingi bingkai. */
+    private fun lukisCahayaNeon(c: Canvas, kotak: RectF, r: Float, tebal: Float, kini: Long) {
+        bitmapCahaya(kotak.width(), kotak.height(), r)?.let { b ->
+            kCahaya.set(kotak.left - 70f, kotak.top - 70f, kotak.right + 70f, kotak.bottom + 70f)
+            pCahaya.alpha = (255 * 0.9f * denyut(kini)).toInt()
+            c.drawBitmap(b, null, kCahaya, pCahaya)
+        }
+        val sudut = if (animIkon) (kini % 4000L) / 4000f * 360f else 0f
+        matLari.setRotate(sudut)
+        matLari.postTranslate(kotak.centerX(), kotak.centerY())
+        gradLari.setLocalMatrix(matLari)
+        pLari.strokeWidth = tebal
+        c.drawRoundRect(kotak, r, r, pLari)
+    }
+
+    /** Cahaya lembut biru, ungu dan oren yang bergerak perlahan di latar. */
+    private fun lukisNeonGerak(c: Canvas) {
+        if (!animIkon) return
+        val t = (SystemClock.uptimeMillis() % 3_600_000L) / 1000f
+        for (g in gelembung) {
+            val x = LEBAR * (0.5f + 0.42f * sin(t * g.sx + g.fasa))
+            val y = TINGGI * (0.5f + 0.38f * sin(t * g.sy + g.fasa * 1.7f))
+            matGel.setTranslate(x, y)
+            g.grad.setLocalMatrix(matGel)
+            pGel.shader = g.grad
+            c.drawCircle(x, y, g.r, pGel)
+        }
+    }
 
     // Laci "Semua app": grid penuh semua app dalam tema Neon (Back untuk kembali)
     private var laci = false
@@ -763,7 +829,7 @@ class Skrin(private val act: MainActivity) : View(act) {
             Pilihan("Screensaver: ${teksMinit(act.minitRehat())}") { menuMasaRehat() },
             Pilihan(B.t("Muzik: ", "Music: ") + muzik) { menuMuzik() },
             Pilihan(B.t("Gambar: ", "Pictures: ") + if (act.gambarSaya()) B.t("Gambar saya", "My pictures") else B.t("Pemandangan Emy", "Emy scenery")) { menuGambar() },
-            Pilihan(B.t("Animasi ikon: ", "Icon animation: ") + if (animIkon) B.t("Hidup", "On") else B.t("Mati", "Off")) { act.togolAnim() },
+            Pilihan(B.t("Animasi: ", "Animation: ") + if (animIkon) B.t("Hidup", "On") else B.t("Mati", "Off")) { act.togolAnim() },
             home,
             Pilihan(B.t("Muat semula senarai app", "Reload app list")) { act.muatApps() },
         ))
@@ -1085,7 +1151,8 @@ class Skrin(private val act: MainActivity) : View(act) {
         c.drawColor(Color.BLACK)
         val penuh = rehatT >= 0.999f
         // Guna latar dari cache bila tiada peralihan wallpaper atau animasi masuk
-        val cache = !penuh && wallLama == null && wall != null && !laci
+        // Tema Neon tak guna cache kerana latarnya beranimasi
+        val cache = !penuh && wallLama == null && wall != null && tema != TEMA_NEON
         if (cache) {
             if (latarKotor || latar == null) binaLatar()
             latar?.let { c.drawBitmap(it, 0f, 0f, null) }
@@ -1101,9 +1168,11 @@ class Skrin(private val act: MainActivity) : View(act) {
         // lutsinar skrin penuh dibuang kerana terlalu berat pada TV 4K.
         val lapis = false
         if (!penuh && tema == TEMA_NEON && laci) {
+            lukisNeonGerak(c)
             lukisLaci(c)
         } else if (!penuh && tema == TEMA_NEON) {
-            if (!cache) lukisNeonLatar(c)
+            lukisNeonGerak(c)
+            lukisNeonLatar(c)
             lukisNeon(c)
         } else if (!penuh) {
             if (!cache) {
@@ -1130,6 +1199,8 @@ class Skrin(private val act: MainActivity) : View(act) {
         when {
             gerak -> postInvalidateOnAnimation()
             penuh -> postInvalidateDelayed(33)
+            // Neon beranimasi berterusan pada 30 fps (dimatikan dengan Tetapan → Animasi)
+            tema == TEMA_NEON && animIkon && rehatT < 0.01f -> postInvalidateDelayed(33)
             else -> masaLepas = 0L
         }
     }
@@ -1251,18 +1322,18 @@ class Skrin(private val act: MainActivity) : View(act) {
             val sk = skala["pill"] ?: 1f
             c.save()
             c.scale(sk, sk, pillK.left, pillK.centerY())
+            val kini = SystemClock.uptimeMillis()
             if (fokus) {
                 pIsi.color = alfa(OREN, 0.2f)
-                pIsi.setShadowLayer(26f, 0f, 0f, alfa(OREN, 0.7f))
                 c.drawRoundRect(pillK, 39f, 39f, pIsi)
-                pIsi.clearShadowLayer()
+                lukisCahayaNeon(c, pillK, 39f, 3.5f, kini)
             } else {
                 pIsi.color = 0x66101636
                 c.drawRoundRect(pillK, 39f, 39f, pIsi)
+                pGaris.color = OREN
+                pGaris.strokeWidth = 3f
+                c.drawRoundRect(pillK, 39f, 39f, pGaris)
             }
-            pGaris.color = OREN
-            pGaris.strokeWidth = 3f
-            c.drawRoundRect(pillK, 39f, 39f, pGaris)
             val bx = pillK.left + 40f
             val by = pillK.centerY()
             pIsi.color = OREN
@@ -1331,16 +1402,15 @@ class Skrin(private val act: MainActivity) : View(act) {
         c.scale(sk, sk, kotak.centerX(), kotak.bottom)
         if (fokus) {
             pIsi.color = 0xFF27306A.toInt()
-            pIsi.setShadowLayer(34f, 0f, 0f, alfa(OREN, 0.75f))
             c.drawRoundRect(kotak, 30f, 30f, pIsi)
-            pIsi.clearShadowLayer()
+            lukisCahayaNeon(c, kotak, 30f, 4.5f, kini)
         } else {
             pIsi.color = putih(0.09f)
             c.drawRoundRect(kotak, 30f, 30f, pIsi)
+            pGaris.color = putih(0.18f)
+            pGaris.strokeWidth = 2f
+            c.drawRoundRect(kotak, 30f, 30f, pGaris)
         }
-        pGaris.color = if (fokus) OREN else putih(0.18f)
-        pGaris.strokeWidth = if (fokus) 4f else 2f
-        c.drawRoundRect(kotak, 30f, 30f, pGaris)
         if (a == null) {
             // Kad "Semua app": empat petak bulat
             val cx = kotak.centerX()
