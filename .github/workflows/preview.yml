@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/checkout@v6
         with:
-          ref: 7107ffae8ba02ec1548d506a0760f54e05af2ade
+          ref: db0495f807bde28579e9c8595bca16e2c064643a
           path: src
       - uses: actions/setup-java@v5
         with:
@@ -51,15 +51,13 @@ jobs:
             sleep 8
             adb exec-out screencap -p > gambar/1-neon.png
             adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.5
-            for i in 1 2 3 4 5 6; do adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 0.4; done
-            sleep 2
-            adb exec-out screencap -p > gambar/2-semua-app.png
-            adb shell input keyevent KEYCODE_DPAD_CENTER
-            sleep 4
-            adb exec-out screencap -p > gambar/3-laci.png
-            adb shell input keyevent KEYCODE_BACK
-            sleep 3
-            adb exec-out screencap -p > gambar/4-kembali.png
+            adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 3
+            adb exec-out screencap -p > gambar/2-a.png
+            sleep 1.3
+            adb exec-out screencap -p > gambar/3-b.png
+            sleep 6
+            adb exec-out screencap -p > gambar/4-c.png
+            adb shell dumpsys gfxinfo com.emy.tv | grep -E "Total frames|Janky|50th|90th" > gambar/gfx.txt
             adb logcat -d | grep -iE "EmyRadio|MediaPlayer|NuPlayer|AndroidRuntime" | tail -60 > gambar/radio-log.txt || true
             adb logcat -d -s AndroidRuntime:E > gambar/ralat.txt || true
       - name: Simpan dalam branch
