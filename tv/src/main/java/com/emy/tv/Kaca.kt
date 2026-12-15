@@ -73,7 +73,10 @@ object Bentuk {
 // Wallpaper dijana sendiri: warna lembut + reben cahaya, macam wallpaper iOS.
 object Wallpaper {
     class Gaya(val nama: String, val atas: Int, val bawah: Int, val warna: IntArray, val cerah: Boolean = false,
-               val polos: Boolean = false)
+               val polos: Boolean = false, val neon: Boolean = false)
+
+    /** Indeks wallpaper khas untuk tema Neon malam. */
+    const val NEON = 7
 
     private fun w(v: Long) = v.toInt()
 
@@ -92,6 +95,8 @@ object Wallpaper {
             intArrayOf(w(0xFF34C759), w(0xFF00B3A4), w(0xFFB8F23C), w(0xFF0A84FF))),
         Gaya("Pagi", w(0xFFDCE8FF), w(0xFFFDE2F0),
             intArrayOf(w(0xFF7FB2FF), w(0xFFFF9CCB), w(0xFFB9A6FF), w(0xFF7EEBD6)), cerah = true),
+        Gaya("Neon", w(0xFF0A0F2A), w(0xFF151C46),
+            intArrayOf(w(0xFF3D5AFE), w(0xFFFF9F1C), 0, 0), neon = true),
     )
 
     fun buat(i: Int): Bitmap {
@@ -105,6 +110,24 @@ object Wallpaper {
         p.shader = LinearGradient(0f, 0f, 0f, TINGGI, g.atas, g.bawah, Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, LEBAR, TINGGI, p)
         if (g.polos) return b
+        if (g.neon) {
+            // Biru gelap dengan cahaya lembut dan grid bintik halus
+            p.shader = RadialGradient(LEBAR * 0.15f, TINGGI * 0.1f, LEBAR * 0.6f,
+                intArrayOf(alfa(g.warna[0], 0.28f), alfa(g.warna[0], 0f)), null, Shader.TileMode.CLAMP)
+            c.drawRect(0f, 0f, LEBAR, TINGGI, p)
+            p.shader = RadialGradient(LEBAR * 0.9f, TINGGI * 0.95f, LEBAR * 0.45f,
+                intArrayOf(alfa(g.warna[1], 0.12f), alfa(g.warna[1], 0f)), null, Shader.TileMode.CLAMP)
+            c.drawRect(0f, 0f, LEBAR, TINGGI, p)
+            p.shader = null
+            p.color = putih(0.07f)
+            var y = 16f
+            while (y < TINGGI) {
+                var x = 16f
+                while (x < LEBAR) { c.drawCircle(x, y, 1.6f, p); x += 32f }
+                y += 32f
+            }
+            return b
+        }
 
         // Gumpalan warna lembut
         val pos = arrayOf(

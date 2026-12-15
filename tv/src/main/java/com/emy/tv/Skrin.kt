@@ -78,6 +78,13 @@ class Skrin(private val act: MainActivity) : View(act) {
         const val ATAS_R = 46f
         const val M_IKON = 52f
         const val LOMPAT_MS = 900L
+        const val TEMA_NEON = 1
+        const val OREN = 0xFFFF9F1C.toInt()
+        const val BARIS_X0 = 110f
+        const val BARIS_Y = 610f
+        const val KAD_W = 220f
+        const val KAD_H = 250f
+        const val KAD_JARAK = 34f
         const val MENU_MAKS = 12
     }
 
@@ -150,6 +157,7 @@ class Skrin(private val act: MainActivity) : View(act) {
     private val pGlif = Paint(Paint.ANTI_ALIAS_FLAG)
     private val pBayang = Paint(Paint.ANTI_ALIAS_FLAG)
     private val pIsi = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val pGaris = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private var tfNipis: Typeface = Huruf.nipis()
     private var tfSedang: Typeface = Huruf.sedang()
     private var tfBiasa: Typeface = Huruf.biasa()
@@ -162,8 +170,33 @@ class Skrin(private val act: MainActivity) : View(act) {
     private var namaRadio: String? = null
     private var radioMemuat = false
 
-    // Butang atas dari kiri ke kanan: radio (2), wallpaper (0), tetapan (1)
-    private val urutanAtas = intArrayOf(2, 0, 1)
+    // Butang atas dari kiri ke kanan: radio (2), wallpaper (0), tetapan (1).
+    // Tema Neon tiada butang wallpaper (latarnya tetap).
+    private val urutanAtas get() = if (tema == TEMA_NEON) intArrayOf(2, 1) else intArrayOf(2, 0, 1)
+
+    // ===== Tema Neon malam: satu baris kad app, ucapan besar, butang "Sambung" =====
+    var tema = 0
+        private set
+    private var baris: List<App> = emptyList()
+    private var fBaris = 0
+    private val barisX = Pegas()
+    private var barisSasar = 0f
+    private val pillK = RectF()
+
+    fun setTema(t: Int) {
+        tema = t
+        if (t == TEMA_NEON && zon == 2) zon = 1
+        if (t != TEMA_NEON && zon == 3) zon = 1
+        if (t == TEMA_NEON && zon == 0 && fAtas == 0) fAtas = 1
+        latarKotor = true
+        lensaSedia = false
+        invalidate()
+    }
+
+    private fun appTerakhir(): App? = act.pakejTerakhir()?.let { p -> apps.firstOrNull { it.pakej == p } }
+
+    /** App yang sedang difokus (grid atau baris Neon). */
+    private fun appFokus(): App? = if (tema == TEMA_NEON) baris.getOrNull(fBaris) else apps.getOrNull(fGrid)
 
     fun setRadio(nama: String?, memuat: Boolean) {
         namaRadio = nama
@@ -222,6 +255,10 @@ class Skrin(private val act: MainActivity) : View(act) {
         apps = a
         dok = d
         sudahMuat = true
+        val pb = baris.getOrNull(fBaris)?.pakej
+        val dalamDok = d.map { it.pakej }.toSet()
+        baris = d + a.filter { it.pakej !in dalamDok }
+        fBaris = baris.indexOfFirst { it.pakej == pb }.takeIf { it >= 0 } ?: fBaris.coerceIn(0, max(0, baris.size - 1))
         kotorSemua()
         for (app in a) app.pendek = TextUtils.ellipsize(app.label, pLabel, SEL_W - 24f, TextUtils.TruncateAt.END).toString()
         fGrid = a.indexOfFirst { it.pakej == pg }.takeIf { it >= 0 } ?: fGrid.coerceIn(0, max(0, a.size - 1))
@@ -264,7 +301,9 @@ class Skrin(private val act: MainActivity) : View(act) {
         tutupMenu()
         halaman = 0
         fGrid = 0
-        if (dok.isNotEmpty()) zon = 2 else if (apps.isNotEmpty()) zon = 1
+        fBaris = 0
+        if (tema == TEMA_NEON) zon = if (baris.isNotEmpty()) 1 else 0
+        else if (dok.isNotEmpty()) zon = 2 else if (apps.isNotEmpty()) zon = 1
         invalidate()
     }
 
@@ -390,10 +429,16 @@ class Skrin(private val act: MainActivity) : View(act) {
     private fun rekaX(x: Float) = (x - ox) / s
     private fun rekaY(y: Float) = (y - oy) / s
 
-    private fun indeksFokus() = when (zon) { 0 -> fAtas; 1 -> fGrid; else -> fDok }
+    private fun indeksFokus() = when (zon) { 0 -> fAtas; 1 -> if (tema == TEMA_NEON) fBaris else fGrid; 3 -> 0; else -> fDok }
 
     /** Item di bawah penunjuk: (zon, indeks), atau null. */
     private fun kenaPada(x: Float, y: Float): Pair<Int, Int>? {
+        if (tema == TEMA_NEON) {
+            for (i in urutanAtas) { rectAtas(i, k); k.inset(-8f, -8f); if (k.contains(x, y)) return 0 to i }
+            if (appTerakhir() != null && pillK.contains(x, y)) return 3 to 0
+            for (i in baris.indices) { rectKad(i, k); if (k.contains(x, y)) return 1 to i }
+            return null
+        }
         for (i in 0..2) {
             rectAtas(i, k)
             if (k.contains(x, y)) return 0 to i
@@ -426,7 +471,8 @@ class Skrin(private val act: MainActivity) : View(act) {
         zon = z
         when (z) {
             0 -> fAtas = i
-            1 -> { fGrid = i; halaman = i / SEHALAMAN }
+            3 -> {}
+            1 -> if (tema == TEMA_NEON) fBaris = i else { fGrid = i; halaman = i / SEHALAMAN }
             else -> fDok = i
         }
         invalidate()
@@ -456,6 +502,8 @@ class Skrin(private val act: MainActivity) : View(act) {
                 if (m != null) {
                     menuIdx = (menuIdx + if (turun) 1 else -1).coerceIn(0, m.size - 1)
                     skrolMenu(m.size)
+                } else if (tema == TEMA_NEON) {
+                    if (baris.isNotEmpty()) { zon = 1; fBaris = (fBaris + if (turun) 1 else -1).coerceIn(0, baris.size - 1) }
                 } else if (apps.isNotEmpty()) {
                     val bilHal = ceil(apps.size / SEHALAMAN.toFloat()).toInt()
                     val baru = (halaman + if (turun) 1 else -1).coerceIn(0, bilHal - 1)
@@ -508,7 +556,29 @@ class Skrin(private val act: MainActivity) : View(act) {
         return true
     }
 
+    private fun gerakNeon(dx: Int, dy: Int) {
+        val ada = appTerakhir() != null
+        when (zon) {
+            0 -> {
+                if (dx != 0) {
+                    val u = urutanAtas
+                    fAtas = u[((u.indexOf(fAtas).takeIf { it >= 0 } ?: 0) + dx).coerceIn(0, u.size - 1)]
+                } else if (dy > 0) zon = if (ada) 3 else 1
+            }
+            3 -> {
+                if (dy < 0) zon = 0
+                else if (dy > 0 && baris.isNotEmpty()) zon = 1
+            }
+            else -> {
+                if (dx != 0) fBaris = (fBaris + dx).coerceIn(0, max(0, baris.size - 1))
+                else if (dy < 0) zon = if (ada) 3 else 0
+            }
+        }
+        invalidate()
+    }
+
     private fun gerak(dx: Int, dy: Int) {
+        if (tema == TEMA_NEON) { gerakNeon(dx, dy); return }
         val n = apps.size
         when (zon) {
             0 -> {
@@ -588,7 +658,8 @@ class Skrin(private val act: MainActivity) : View(act) {
     private fun aktifkan() {
         when (zon) {
             0 -> when (fAtas) { 0 -> menuWallpaper(); 1 -> menuTetapan(); else -> menuRadio() }
-            1 -> apps.getOrNull(fGrid)?.let { act.buka(it) }
+            3 -> appTerakhir()?.let { act.buka(it) }
+            1 -> appFokus()?.let { act.buka(it) }
             2 -> dok.getOrNull(fDok)?.let { act.buka(it) }
         }
     }
@@ -598,8 +669,9 @@ class Skrin(private val act: MainActivity) : View(act) {
     private fun bukaMenuFokus() {
         when (zon) {
             0 -> aktifkan()
+            3 -> aktifkan()
             1 -> {
-                val a = apps.getOrNull(fGrid) ?: return
+                val a = appFokus() ?: return
                 val dalamDok = dok.any { it.pakej == a.pakej }
                 bukaMenu(a.label, listOf(
                     Pilihan(B.t("Buka", "Open")) { act.buka(a) },
@@ -643,6 +715,7 @@ class Skrin(private val act: MainActivity) : View(act) {
         bukaMenu(B.t("Tetapan", "Settings") + " · Emy TV v" + act.versi(), listOfNotNull(
             Pilihan(B.t("Tetapan TV", "TV settings")) { act.tetapan(android.provider.Settings.ACTION_SETTINGS) },
             Pilihan(B.t("Wi-Fi & rangkaian", "Wi-Fi & network")) { act.tetapan(android.provider.Settings.ACTION_WIFI_SETTINGS) },
+            Pilihan(B.t("Tema: ", "Theme: ") + if (tema == TEMA_NEON) B.t("Neon malam", "Neon night") else B.t("Kaca putih", "White glass")) { menuTema() },
             Pilihan(B.t("Bahasa: Melayu", "Language: English")) { menuBahasa() },
             Pilihan("Font: ${Huruf.nama(Huruf.pilih)}") { menuFont() },
             Pilihan(B.t("Lokasi waktu solat", "Prayer times location")) { menuLokasiSolat() },
@@ -654,6 +727,13 @@ class Skrin(private val act: MainActivity) : View(act) {
             home,
             Pilihan(B.t("Muat semula senarai app", "Reload app list")) { act.muatApps() },
         ))
+    }
+
+    private fun menuTema() {
+        bukaMenu(B.t("Tema", "Theme"), listOf(
+            B.t("Kaca putih (minimalis)", "White glass (minimal)"),
+            B.t("Neon malam (baris kad)", "Neon night (card row)"),
+        ).mapIndexed { i, n -> Pilihan(if (i == tema) "$n  ✓" else n) { act.tukarTema(i) } }, tema)
     }
 
     private fun menuBahasa() {
@@ -815,12 +895,30 @@ class Skrin(private val act: MainActivity) : View(act) {
         out.set(kiri, DOK_TENGAH - DOK_IKON / 2, kiri + DOK_IKON, DOK_TENGAH + DOK_IKON / 2)
     }
 
+    private fun rectKad(i: Int, out: RectF) {
+        val x = BARIS_X0 + i * (KAD_W + KAD_JARAK) - barisX.x
+        out.set(x, BARIS_Y, x + KAD_W, BARIS_Y + KAD_H)
+    }
+
     private fun rectAtas(i: Int, out: RectF) {
+        if (tema == TEMA_NEON) {
+            val cx = when (i) { 1 -> 1810f; else -> 1726f }
+            out.set(cx - 32f, 92f - 32f, cx + 32f, 92f + 32f)
+            return
+        }
         val cx = when (i) { 1 -> 1778f; 0 -> 1654f; else -> 1530f }
         out.set(cx - ATAS_R, ATAS_Y - ATAS_R, cx + ATAS_R, ATAS_Y + ATAS_R)
     }
 
     private fun rectFokus(out: RectF): Boolean {
+        if (tema == TEMA_NEON) {
+            when (zon) {
+                0 -> rectAtas(fAtas, out)
+                3 -> if (appTerakhir() != null) out.set(pillK) else return false
+                else -> if (fBaris < baris.size) rectKad(fBaris, out) else return false
+            }
+            return true
+        }
         when (zon) {
             0 -> rectAtas(fAtas, out)
             1 -> if (fGrid < apps.size) rectGrid(fGrid, out) else return false
@@ -829,7 +927,11 @@ class Skrin(private val act: MainActivity) : View(act) {
         return true
     }
 
-    private fun kunciFokus(): String? = when (zon) {
+    private fun kunciFokus(): String? = if (tema == TEMA_NEON) when (zon) {
+        0 -> "a$fAtas"
+        3 -> "pill"
+        else -> baris.getOrNull(fBaris)?.let { "n" + it.pakej }
+    } else when (zon) {
         0 -> "a$fAtas"
         1 -> apps.getOrNull(fGrid)?.kunciGrid
         else -> dok.getOrNull(fDok)?.kunciDok
@@ -880,7 +982,13 @@ class Skrin(private val act: MainActivity) : View(act) {
         val it = skala.entries.iterator()
         while (it.hasNext()) {
             val e = it.next()
-            val sasar = if (e.key == kunci) (if (e.key.startsWith("a")) 1.12f else FOKUS) * (if (tekan) 0.92f else 1f) else 1f
+            val besar = when {
+                e.key.startsWith("a") -> 1.12f
+                e.key == "pill" -> 1.06f
+                e.key.startsWith("n") -> 1.12f
+                else -> FOKUS
+            }
+            val sasar = if (e.key == kunci) besar * (if (tekan) 0.92f else 1f) else 1f
             val v = e.value + (sasar - e.value) * faktor
             if (abs(v - sasar) < 0.002f) {
                 if (e.key != kunci) { it.remove(); continue }
@@ -892,6 +1000,14 @@ class Skrin(private val act: MainActivity) : View(act) {
         }
 
         if (masuk < 1f) { masuk = min(1f, masuk + dt / 0.7f); gerak = true }
+        // Baris Neon skrol supaya kad yang difokus sentiasa kelihatan
+        if (tema == TEMA_NEON) {
+            val xi = fBaris * (KAD_W + KAD_JARAK)
+            val ruang = LEBAR - 2 * BARIS_X0
+            if (xi - barisSasar < 0f) barisSasar = xi
+            if (xi - barisSasar + KAD_W > ruang) barisSasar = xi + KAD_W - ruang
+            if (barisX.langkah(barisSasar, dt, 180f, 26f)) gerak = true
+        }
         if (SystemClock.uptimeMillis() - masukMs < 1600L) gerak = true
         if (abs(rehatT - rehatSasar) > 0.002f) {
             rehatT += (rehatSasar - rehatT) * (1f - exp(-dt * 5f))
@@ -944,7 +1060,10 @@ class Skrin(private val act: MainActivity) : View(act) {
         // Animasi masuk kini hanya pada ikon (melantun satu demi satu); lapisan
         // lutsinar skrin penuh dibuang kerana terlalu berat pada TV 4K.
         val lapis = false
-        if (!penuh) {
+        if (!penuh && tema == TEMA_NEON) {
+            if (!cache) lukisNeonLatar(c)
+            lukisNeon(c)
+        } else if (!penuh) {
             if (!cache) {
                 lukisWidget(c)
                 lukisSolat(c)
@@ -986,10 +1105,191 @@ class Skrin(private val act: MainActivity) : View(act) {
         c.scale(s, s)
         c.clipRect(0f, 0f, LEBAR, TINGGI)
         lukisWall(c)
-        lukisWidget(c)
-        lukisSolat(c)
-        lukisDokLatar(c)
+        if (tema == TEMA_NEON) lukisNeonLatar(c)
+        else {
+            lukisWidget(c)
+            lukisSolat(c)
+            lukisDokLatar(c)
+        }
         latarKotor = false
+    }
+
+    // ---------- Tema Neon malam ----------
+
+    // Bahagian yang jarang berubah (dicache): logo, ucapan, jam, tarikh, waktu solat
+    private fun lukisNeonLatar(c: Canvas) {
+        val pth = Color.WHITE
+        // Logo kecil Emy TV
+        pGlif.style = Paint.Style.STROKE
+        pGlif.strokeWidth = 4f
+        pGlif.color = OREN
+        c.drawRoundRect(BARIS_X0, 78f, BARIS_X0 + 40f, 106f, 6f, 6f, pGlif)
+        c.drawLine(BARIS_X0 + 12f, 114f, BARIS_X0 + 28f, 114f, pGlif)
+        pGlif.style = Paint.Style.FILL
+        pTeks.setShadowLayer(0f, 0f, 0f, 0)
+        pTeks.textAlign = Paint.Align.LEFT
+        pTeks.typeface = tfSedang
+        pTeks.textSize = 32f
+        pTeks.color = 0xFF8FB4FF.toInt()
+        c.drawText("Emy TV", BARIS_X0 + 56f, 105f, pTeks)
+
+        // Ucapan besar: perkataan terakhir berwarna oren
+        val tebal = Huruf.tebal()
+        pTeks.typeface = tebal
+        pTeks.textSize = 92f
+        pTeks.color = pth
+        c.drawText("$teksSalam.", BARIS_X0 - 4f, 290f, pTeks)
+        val awal = B.t("Nak tonton ", "What's ")
+        val akhir = B.t("apa?", "on?")
+        c.drawText(awal, BARIS_X0 - 4f, 396f, pTeks)
+        pTeks.color = OREN
+        c.drawText(akhir, BARIS_X0 - 4f + pTeks.measureText(awal), 396f, pTeks)
+
+        // Jam besar, tarikh dan waktu solat di kanan
+        pTeks.textAlign = Paint.Align.RIGHT
+        pTeks.typeface = tebal
+        pTeks.color = pth
+        muat(teksMasa, 150f, 620f)
+        c.drawText(teksMasa, LEBAR - BARIS_X0, 330f, pTeks)
+        pTeks.typeface = tfSedang
+        pTeks.textSize = 26f
+        pTeks.letterSpacing = 0.14f
+        pTeks.color = 0xFF8FA6E0.toInt()
+        c.drawText(teksTarikh.uppercase(B.locale), LEBAR - BARIS_X0, 382f, pTeks)
+        pTeks.color = alfa(OREN, 0.9f)
+        pTeks.textSize = 22f
+        val solat = "${Solat.nama(solatSeterus)} ${Solat.format(waktuSolat[solatSeterus])}  ·  $teksBaki"
+        c.drawText(solat.uppercase(B.locale), LEBAR - BARIS_X0, 424f, pTeks)
+        pTeks.letterSpacing = 0f
+        pTeks.textAlign = Paint.Align.LEFT
+    }
+
+    // Bahagian hidup: butang atas, butang Sambung, baris kad
+    private fun lukisNeon(c: Canvas) {
+        val pth = Color.WHITE
+        // Butang atas (bulat kecil)
+        for (i in urutanAtas) {
+            rectAtas(i, k)
+            val fokus = zon == 0 && fAtas == i && menu == null
+            val sk = skala["a$i"] ?: 1f
+            c.save()
+            c.scale(sk, sk, k.centerX(), k.centerY())
+            pIsi.color = if (fokus) alfa(OREN, 0.22f) else putih(0.08f)
+            c.drawCircle(k.centerX(), k.centerY(), 32f, pIsi)
+            pGaris.color = if (fokus) OREN else putih(0.2f)
+            pGaris.strokeWidth = if (fokus) 3f else 2f
+            c.drawCircle(k.centerX(), k.centerY(), 32f, pGaris)
+            c.scale(0.62f, 0.62f, k.centerX(), k.centerY())
+            if (i == 1) glifGear(c, k.centerX(), k.centerY(), pth) else glifRadio(c, k.centerX(), k.centerY(), pth)
+            c.restore()
+        }
+        namaRadio?.let { nama ->
+            rectAtas(2, k)
+            pTeks.textAlign = Paint.Align.RIGHT
+            pTeks.typeface = tfSedang
+            pTeks.textSize = 22f
+            pTeks.color = putih(0.85f)
+            c.drawText(TextUtils.ellipsize(nama, pTeks, 380f, TextUtils.TruncateAt.END).toString(), k.left - 22f, 88f, pTeks)
+            pTeks.typeface = tfBiasa
+            pTeks.textSize = 18f
+            pTeks.color = alfa(OREN, 0.85f)
+            c.drawText(if (radioMemuat) B.t("Menyambung…", "Connecting…") else B.t("● Radio langsung", "● Live radio"), k.left - 22f, 114f, pTeks)
+            pTeks.textAlign = Paint.Align.LEFT
+        }
+
+        // Butang "Sambung <app terakhir>"
+        val akhir = appTerakhir()
+        if (akhir != null) {
+            pTeks.typeface = tfSedang
+            pTeks.textSize = 30f
+            val nama = TextUtils.ellipsize(akhir.label, pTeks, 420f, TextUtils.TruncateAt.END).toString()
+            val w = max(pTeks.measureText(nama), 140f) + 140f
+            pillK.set(BARIS_X0, 446f, BARIS_X0 + w, 524f)
+            val fokus = zon == 3 && menu == null
+            val sk = skala["pill"] ?: 1f
+            c.save()
+            c.scale(sk, sk, pillK.left, pillK.centerY())
+            if (fokus) {
+                pIsi.color = alfa(OREN, 0.2f)
+                pIsi.setShadowLayer(26f, 0f, 0f, alfa(OREN, 0.7f))
+                c.drawRoundRect(pillK, 39f, 39f, pIsi)
+                pIsi.clearShadowLayer()
+            } else {
+                pIsi.color = 0x66101636
+                c.drawRoundRect(pillK, 39f, 39f, pIsi)
+            }
+            pGaris.color = OREN
+            pGaris.strokeWidth = 3f
+            c.drawRoundRect(pillK, 39f, 39f, pGaris)
+            val bx = pillK.left + 40f
+            val by = pillK.centerY()
+            pIsi.color = OREN
+            c.drawCircle(bx, by, 22f, pIsi)
+            path2.reset()
+            path2.moveTo(bx - 6f, by - 10f); path2.lineTo(bx + 10f, by); path2.lineTo(bx - 6f, by + 10f); path2.close()
+            pIsi.color = 0xFF101636.toInt()
+            c.drawPath(path2, pIsi)
+            pTeks.textSize = 16f
+            pTeks.letterSpacing = 0.2f
+            pTeks.color = 0xFF8FA6E0.toInt()
+            c.drawText(B.t("SAMBUNG", "CONTINUE"), bx + 40f, by - 8f, pTeks)
+            pTeks.letterSpacing = 0f
+            pTeks.textSize = 30f
+            pTeks.color = pth
+            c.drawText(nama, bx + 40f, by + 26f, pTeks)
+            c.restore()
+        } else pillK.setEmpty()
+
+        // Baris kad app (kad yang difokus dilukis paling atas)
+        if (!sudahMuat) return
+        val kini = SystemClock.uptimeMillis()
+        var fokusI = -1
+        for (i in baris.indices) {
+            rectKad(i, k)
+            if (k.right < -40f || k.left > LEBAR + 40f) continue
+            if (zon == 1 && i == fBaris && menu == null) { fokusI = i; continue }
+            lukisKad(c, baris[i], i, k, false, kini)
+        }
+        if (fokusI >= 0) { rectKad(fokusI, k); lukisKad(c, baris[fokusI], fokusI, k, true, kini) }
+    }
+
+    private fun lukisKad(c: Canvas, a: App, i: Int, kotak: RectF, fokus: Boolean, kini: Long) {
+        val sk = skala["n" + a.pakej] ?: 1f
+        val f = if (animIkon && fokus) ((kini - fokusMs) / LOMPAT_MS.toFloat()).coerceIn(0f, 1f) else 1f
+        val lompat = if (f < 1f) -sin(f * 3.1416f) * 16f * (1f - f * 0.5f) else 0f
+        c.save()
+        c.translate(0f, lompat)
+        c.scale(sk, sk, kotak.centerX(), kotak.bottom)
+        if (fokus) {
+            pIsi.color = 0xFF27306A.toInt()
+            pIsi.setShadowLayer(34f, 0f, 0f, alfa(OREN, 0.75f))
+            c.drawRoundRect(kotak, 30f, 30f, pIsi)
+            pIsi.clearShadowLayer()
+        } else {
+            pIsi.color = putih(0.09f)
+            c.drawRoundRect(kotak, 30f, 30f, pIsi)
+        }
+        pGaris.color = if (fokus) OREN else putih(0.18f)
+        pGaris.strokeWidth = if (fokus) 4f else 2f
+        c.drawRoundRect(kotak, 30f, 30f, pGaris)
+        // Nombor kecil di bucu
+        pTeks.textAlign = Paint.Align.RIGHT
+        pTeks.typeface = tfSedang
+        pTeks.textSize = 20f
+        pTeks.color = if (fokus) OREN else putih(0.45f)
+        c.drawText("${i + 1}", kotak.right - 18f, kotak.top + 34f, pTeks)
+        // Ikon dan nama
+        val saiz = 118f
+        k2.set(kotak.centerX() - saiz / 2, kotak.top + 44f, kotak.centerX() + saiz / 2, kotak.top + 44f + saiz)
+        c.drawBitmap(a.ikon, null, k2, pBmp)
+        pTeks.textAlign = Paint.Align.CENTER
+        pTeks.typeface = if (fokus) tfSedang else tfBiasa
+        pTeks.textSize = 22f
+        pTeks.color = putih(if (fokus) 1f else 0.75f)
+        c.drawText(TextUtils.ellipsize(a.label, pTeks, KAD_W - 28f, TextUtils.TruncateAt.END).toString(),
+            kotak.centerX(), kotak.bottom - 26f, pTeks)
+        pTeks.textAlign = Paint.Align.LEFT
+        c.restore()
     }
 
     private fun warnaTeks(a: Float = 1f): Int =
@@ -1227,7 +1527,7 @@ class Skrin(private val act: MainActivity) : View(act) {
     }
 
     private fun lukisLensa(c: Canvas) {
-        if (!lensaSedia || !adaFokus) return
+        if (!lensaSedia || !adaFokus || tema == TEMA_NEON) return
         val w = lw.x + min(abs(lx.v) * 0.035f, 60f)
         val h = lh.x + min(abs(ly.v) * 0.035f, 60f)
         k.set(lx.x - w / 2, ly.x - h / 2, lx.x + w / 2, ly.x + h / 2)

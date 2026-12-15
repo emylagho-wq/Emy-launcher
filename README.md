@@ -15,6 +15,9 @@ Launcher TV gaya iOS / tvOS dengan kesan kaca cecair (liquid glass) lutsinar:
 - Grid app 7 × 2 dengan ikon squircle gaya iOS, berhalaman (kiri/kanan), titik halaman berkaca
 - Dok berkaca di bawah untuk app kegemaran
 - Kanta fokus "cecair" yang meluncur dan meregang ikut D-pad, membesarkan latar di bawahnya
+- Dua tema (Tetapan → Tema): **Kaca putih** (minimalis) atau **Neon malam**: latar biru gelap
+  bergrid bintik, ucapan besar, jam besar, butang "Sambung" untuk app terakhir, dan satu baris
+  kad app bernombor yang bercahaya oren bila dipilih
 - Jam dan waktu solat minimalis (kiraan JAKIM, tanpa internet). Tukar lokasi di Tetapan → Lokasi waktu solat
 - 10 pilihan font (Pixel, Arked retro, Terminal, Silkscreen, Moden, Bulat, Comel, Klasik,
   Tulisan tangan, atau font sistem). Semua font lesen SIL OFL, lihat `tv/src/main/assets/fonts/*-OFL.txt`

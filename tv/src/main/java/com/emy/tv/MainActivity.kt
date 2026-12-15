@@ -91,6 +91,7 @@ class MainActivity : Activity() {
         skrin = Skrin(this)
         skrin.setFont()
         skrin.animIkon = pref.getBoolean("anim", true)
+        skrin.setTema(pref.getInt("tema", 0))
         val akar = FrameLayout(this)
         akar.setBackgroundColor(Color.BLACK)
         akar.addView(skrin, FrameLayout.LayoutParams(-1, -1))
@@ -252,6 +253,8 @@ class MainActivity : Activity() {
         val pm = packageManager
         val niat = pm.getLeanbackLaunchIntentForPackage(a.pakej) ?: pm.getLaunchIntentForPackage(a.pakej)
         if (niat == null) { toast(B.t("Tak dapat buka ${a.label}", "Can't open ${a.label}")); return }
+        // Ingat app terakhir untuk butang "Sambung" dalam tema Neon
+        pref.edit().putString("akhir", a.pakej).apply()
         runCatching { startActivity(niat.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             .onFailure { toast(B.t("Tak dapat buka ${a.label}", "Can't open ${a.label}")) }
     }
@@ -464,6 +467,23 @@ class MainActivity : Activity() {
         PenjagaHome.jeda(180_000)
         runCatching { startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             .onFailure { toast(B.t("Tak dapat buka Tetapan TV", "Couldn't open TV Settings")) }
+    }
+
+    fun pakejTerakhir(): String? = pref.getString("akhir", null)
+
+    fun tukarTema(t: Int) {
+        val lama = pref.getInt("tema", 0)
+        if (t == lama) return
+        val e = pref.edit().putInt("tema", t)
+        if (t == Skrin.TEMA_NEON) {
+            // Simpan wallpaper semasa, guna latar Neon
+            e.putInt("wallSebelum", wallpaperSemasa()).apply()
+            tukarWallpaper(Wallpaper.NEON)
+        } else {
+            e.apply()
+            tukarWallpaper(pref.getInt("wallSebelum", 0).takeIf { it != Wallpaper.NEON } ?: 0)
+        }
+        skrin.setTema(t)
     }
 
     fun versi(): String = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
