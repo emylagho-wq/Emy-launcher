@@ -1,0 +1,60 @@
+12-16 00:27:18.566  3985  3985 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 00:27:18.570  3985  3985 I AndroidRuntime: Using default boot image
+12-16 00:27:18.570  3985  3985 I AndroidRuntime: Leaving lock profiling enabled
+12-16 00:27:18.624  3985  3985 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 00:27:18.635  3985  3985 D AndroidRuntime: Shutting down VM
+12-16 00:27:26.760   662   662 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-16 00:27:26.760   662   662 D AvrcpMediaPlayerList: Name of package changed: com.android.vending
+12-16 00:27:27.555  4097  4097 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 00:27:27.557  4097  4097 I AndroidRuntime: Using default boot image
+12-16 00:27:27.557  4097  4097 I AndroidRuntime: Leaving lock profiling enabled
+12-16 00:27:27.608  4097  4097 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 00:27:27.611  4097  4097 D AndroidRuntime: Shutting down VM
+12-16 00:27:27.617  4097  4110 I AndroidRuntime: NOTE: attach of thread 'Binder:4097_1' failed
+12-16 00:27:28.830  4118  4118 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 00:27:28.844  4118  4118 I AndroidRuntime: Using default boot image
+12-16 00:27:28.844  4118  4118 I AndroidRuntime: Leaving lock profiling enabled
+12-16 00:27:29.008  4118  4118 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 00:27:29.047  4118  4118 D AndroidRuntime: Shutting down VM
+12-16 00:27:30.103  4131  4131 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 00:27:30.117  4131  4131 I AndroidRuntime: Using default boot image
+12-16 00:27:30.118  4131  4131 I AndroidRuntime: Leaving lock profiling enabled
+12-16 00:27:30.175  4131  4131 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 00:27:30.191  4131  4131 D AndroidRuntime: Shutting down VM
+12-16 00:27:33.403  4156  4156 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 00:27:33.404  4156  4156 I AndroidRuntime: Using default boot image
+12-16 00:27:33.404  4156  4156 I AndroidRuntime: Leaving lock profiling enabled
+12-16 00:27:33.452  4156  4156 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 00:27:33.455  4156  4156 D AndroidRuntime: Shutting down VM
+12-16 00:27:33.457  4156  4168 I AndroidRuntime: NOTE: attach of thread 'Binder:4156_2' failed
+12-16 00:27:34.514  4169  4169 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 00:27:34.527  4169  4169 I AndroidRuntime: Using default boot image
+12-16 00:27:34.528  4169  4169 I AndroidRuntime: Leaving lock profiling enabled
+12-16 00:27:34.607  4169  4169 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 00:27:34.611  4169  4169 D AndroidRuntime: Shutting down VM
+12-16 00:27:36.107  4182  4182 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 00:27:36.118  4182  4182 I AndroidRuntime: Using default boot image
+12-16 00:27:36.118  4182  4182 I AndroidRuntime: Leaving lock profiling enabled
+12-16 00:27:36.179  4182  4182 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 00:27:36.208  4182  4182 D AndroidRuntime: Shutting down VM
+12-16 00:27:36.556   662   662 V AvrcpMediaPlayerList: onActiveSessionsChanged: number of controllers: 0
+12-16 00:27:37.174   662   662 V AvrcpMediaPlayerList: onActiveSessionsChanged: number of controllers: 0
+12-16 00:27:37.175   662   662 W AvrcpMediaPlayerList: onMediaKeyEventSessionChanged(Token): Addressed Player changed to a player we didn't have a session for
+12-16 00:27:37.177   662   662 I AvrcpMediaPlayerList: Adding wrapped media player: com.google.android.youtube.tv at key: 1
+12-16 00:27:37.177   662   662 I AvrcpMediaPlayerList: onMediaKeyEventSessionChanged: token=com.google.android.youtube.tv
+12-16 00:27:37.178   662   662 D AvrcpMediaPlayerList: setActivePlayer(): setting player to com.google.android.youtube.tv
+12-16 00:27:37.179   662   662 D AvrcpMediaPlayerList: sendMediaUpdate
+12-16 00:27:37.179   662   662 I AvrcpMediaPlayerList: sendMediaUpdate: Creating a one item queue for a player with no queue
+12-16 00:27:37.179   662   662 D AvrcpMediaPlayerList: sendMediaUpdate state=PlaybackState {state=0, position=0, buffered position=0, speed=0.0, updated=0, actions=0, custom actions=[], active item id=-1, error=null}
+12-16 00:27:39.030   662   662 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_REMOVED
+12-16 00:27:39.096   662   662 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_ADDED
+12-16 00:27:39.096   662   662 D AvrcpMediaPlayerList: Name of package changed: com.android.vending
+12-16 00:27:41.309   662   662 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-16 00:27:41.309   662   662 D AvrcpMediaPlayerList: Name of package changed: com.android.vending
+12-16 00:27:44.116   662   662 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-16 00:27:44.116   662   662 D AvrcpMediaPlayerList: Name of package changed: com.android.vending
+12-16 00:27:50.805  4596  4596 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 00:27:50.806  4596  4596 I AndroidRuntime: Using default boot image
+12-16 00:27:50.806  4596  4596 I AndroidRuntime: Leaving lock profiling enabled
+12-16 00:27:50.859  4596  4596 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 00:27:50.861  4596  4596 D AndroidRuntime: Shutting down VM
