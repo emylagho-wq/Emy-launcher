@@ -228,13 +228,20 @@ class MainActivity : Activity() {
 
     fun togolDok(a: App) {
         val d = senaraiDok()
+        // Dalam tema Neon, dok dipaparkan sebagai 6 app kegemaran
+        val neon = pref.getInt("tema", 0) == Skrin.TEMA_NEON
+        val maks = if (neon) Skrin.KEGEMARAN else 8
+        val nama = if (neon) B.t("Kegemaran", "Favourites") else B.t("Dok", "Dock")
         if (a.pakej in d) {
             d.remove(a.pakej)
-            toast(B.t("${a.label} dibuang dari Dok", "${a.label} removed from Dock"))
+            toast(B.t("${a.label} dibuang dari $nama", "${a.label} removed from $nama"))
         } else {
-            if (d.size >= 8) { toast(B.t("Dok penuh (maksimum 8)", "Dock is full (max 8)")); return }
+            if (d.size >= maks) {
+                toast(B.t("$nama penuh (maksimum $maks). Buang satu dahulu.", "$nama is full (max $maks). Remove one first."))
+                return
+            }
             d.add(a.pakej)
-            toast(B.t("${a.label} ditambah ke Dok", "${a.label} added to Dock"))
+            toast(B.t("${a.label} ditambah ke $nama", "${a.label} added to $nama"))
         }
         simpanDok(d)
     }
