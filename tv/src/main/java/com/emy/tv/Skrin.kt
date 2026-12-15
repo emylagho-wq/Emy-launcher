@@ -252,7 +252,7 @@ class Skrin(private val act: MainActivity) : View(act) {
             // Bahagian ekor: makin dekat kepala, makin terang dan tebal
             val a = i.toFloat() / n
             val dari = kepala - ekor * (1f - a)
-            val ke = kepala - ekor * (1f - a - 1f / n)
+            val ke = kepala - ekor * (1f - a - 1f / n) + 4f // bertindih sedikit supaya ekor licin
             pEkor.strokeWidth = tebal + 3.5f * a
             pEkor.color = alfa(if (a > 0.7f) 0xFFFFF1D0.toInt() else 0xFFFFC266.toInt(), 0.15f + 0.85f * a * a)
             segmen(dari, ke, l, c)
