@@ -16,6 +16,8 @@ import kotlin.random.Random
 // Langit beranimasi untuk tema Cuaca: ikut cuaca sebenar (kod WMO dari Open-Meteo) dan
 // waktu (siang / senja / malam dari waktu solat). Semua dilukis sendiri, tiada gambar luar.
 object Langit {
+    private const val AWAN_W = 700
+    private const val AWAN_H = 380
     enum class Keadaan { CERAH, BERAWAN, HUJAN, RIBUT, KABUS }
     enum class Masa { SIANG, SENJA, MALAM }
 
@@ -69,20 +71,20 @@ object Langit {
     private val pAwan = Paint(Paint.FILTER_BITMAP_FLAG)
     private val penapisHujan = android.graphics.PorterDuffColorFilter(0xFF8E8AA6.toInt(), android.graphics.PorterDuff.Mode.MULTIPLY)
     private val pathKilat = Path()
-    private var shaderLangit: Shader? = null
     private var kunciLangit = ""
 
     private fun awanBitmap(): Array<Bitmap> {
         bitmapAwan?.let { return it }
         val rr = Random(11)
         val hasil = Array(3) { j ->
-            val b = Bitmap.createBitmap(520, 220, Bitmap.Config.ARGB_8888)
+            // Ruang tepi yang cukup supaya kabur awan tak terpotong
+            val b = Bitmap.createBitmap(AWAN_W, AWAN_H, Bitmap.Config.ARGB_8888)
             val c = Canvas(b)
             val pp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; maskFilter = BlurMaskFilter(26f, BlurMaskFilter.Blur.NORMAL) }
             repeat(6 + j * 2) {
-                val cx = 90f + rr.nextFloat() * 340f
-                val cy = 120f + rr.nextFloat() * 40f - (if (abs(cx - 260f) < 120f) 30f else 0f)
-                c.drawCircle(cx, cy, 45f + rr.nextFloat() * 45f, pp)
+                val cx = 190f + rr.nextFloat() * 320f
+                val cy = 205f + rr.nextFloat() * 30f - (if (abs(cx - 350f) < 110f) 25f else 0f)
+                c.drawCircle(cx, cy, 40f + rr.nextFloat() * 40f, pp)
             }
             b
         }
@@ -90,38 +92,56 @@ object Langit {
         return hasil
     }
 
-    /** @param t masa dalam saat (untuk animasi) */
-    fun lukis(c: Canvas, k: Keadaan, m: Masa, t: Float, anim: Boolean) {
-        val pal = palet(k, m)
+    // Latar statik (langit, bintang, cahaya matahari/bulan, bukit) dilukis SEKALI ke bitmap untuk
+    // setiap keadaan + waktu, kemudian hanya disalin setiap bingkai: lebih ringan dan stabil.
+    private var latarBmp: Bitmap? = null
+    private val rectLatar = android.graphics.RectF(0f, 0f, LEBAR, TINGGI)
+    private val pLatar = Paint(Paint.FILTER_BITMAP_FLAG)
+
+    private fun latar(k: Keadaan, m: Masa): Bitmap {
         val kunci = "$k$m"
-        if (kunci != kunciLangit) {
-            shaderLangit = LinearGradient(0f, 0f, 0f, TINGGI, pal.atas, pal.bawah, Shader.TileMode.CLAMP)
-            kunciLangit = kunci
-        }
-        p.shader = shaderLangit
+        latarBmp?.let { if (kunci == kunciLangit) return it }
+        val b = Bitmap.createBitmap((LEBAR / 2).toInt(), (TINGGI / 2).toInt(), Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        c.scale(0.5f, 0.5f)
+        val pal = palet(k, m)
+        p.shader = LinearGradient(0f, 0f, 0f, TINGGI, pal.atas, pal.bawah, Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, LEBAR, TINGGI, p)
         p.shader = null
-        val tt = if (anim) t else 0f
-
-        // Bintang (malam, bila tak hujan lebat)
+        val hujan = k == Keadaan.HUJAN || k == Keadaan.RIBUT
         if (m == Masa.MALAM && k != Keadaan.RIBUT) {
             for (i in 0 until bintang.size / 2) {
-                val a = if (k == Keadaan.CERAH) 0.35f + 0.6f * (0.5f + 0.5f * sin(tt * 1.7f + fasaBintang[i])) else 0.18f
-                p.color = alfa(Color.WHITE, a)
+                p.color = alfa(Color.WHITE, if (k == Keadaan.CERAH) 0.55f else 0.2f)
                 c.drawCircle(bintang[i * 2], bintang[i * 2 + 1], if (i % 9 == 0) 1.8f else 1.1f, p)
             }
         }
-
-        // Matahari / bulan
-        val hujan = k == Keadaan.HUJAN || k == Keadaan.RIBUT
         when (m) {
             Masa.SIANG -> if (!hujan && k != Keadaan.KABUS) badan(c, LEBAR * 0.78f, 300f, 64f, 0xFFFFF4C8.toInt(), 0.55f)
             Masa.SENJA -> if (!hujan) badan(c, LEBAR * 0.56f, 560f, 70f, 0xFFFFE3B0.toInt(), 0.6f)
             Masa.MALAM -> if (!hujan) bulan(c, LEBAR * 0.58f, 470f)
         }
+        if (m == Masa.MALAM) bukitMalam(c, pal, 0f)
+        latarBmp = b
+        kunciLangit = kunci
+        return b
+    }
 
-        // Bukit gelap dengan cahaya aurora (malam)
-        if (m == Masa.MALAM) bukitMalam(c, pal, tt)
+    /** @param t masa dalam saat (untuk animasi) */
+    fun lukis(c: Canvas, k: Keadaan, m: Masa, t: Float, anim: Boolean) {
+        val tt = if (anim) t else 0f
+        c.drawBitmap(latar(k, m), null, rectLatar, pLatar)
+        val hujan = k == Keadaan.HUJAN || k == Keadaan.RIBUT
+
+        // Bintang yang berkelip (di langit sahaja, di atas bukit)
+        if (anim && m == Masa.MALAM && k == Keadaan.CERAH) {
+            for (i in 0 until bintang.size / 2 step 4) {
+                val y = bintang[i * 2 + 1]
+                if (y > 470f) continue
+                val a = 0.5f + 0.5f * sin(tt * 1.7f + fasaBintang[i])
+                p.color = alfa(Color.WHITE, 0.8f * a)
+                c.drawCircle(bintang[i * 2], y, 2f, p)
+            }
+        }
 
         // Awan bergerak
         val bilAwan = when (k) { Keadaan.CERAH -> 3; Keadaan.KABUS -> 2; else -> 8 }
@@ -134,11 +154,11 @@ object Langit {
         }
         for (i in 0 until bilAwan) {
             val a = awan[i]
-            val w = 520f * a.skala * 1.4f
+            val w = AWAN_W * a.skala * 1.1f
             val x = ((a.mula * (LEBAR + w) + tt * a.laju) % (LEBAR + w)) - w
             pAwan.alpha = (255 * warnaAwan).toInt()
             pAwan.colorFilter = if (hujan) penapisHujan else null
-            rectAwan.set(x, a.y, x + w, a.y + 220f * a.skala * 1.4f)
+            rectAwan.set(x, a.y - 60f, x + w, a.y - 60f + AWAN_H * a.skala * 1.1f)
             c.drawBitmap(awanB[a.jenis], null, rectAwan, pAwan)
         }
 
