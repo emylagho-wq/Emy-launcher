@@ -95,6 +95,7 @@ class MainActivity : Activity() {
         // Cuaca terakhir yang disimpan (dikemas kini dari internet setiap 30 minit)
         if (pref.contains("cuacaKod")) skrin.setCuaca(pref.getInt("cuacaKod", 0), pref.getFloat("cuacaSuhu", 0f))
         skrin.setCuacaManual(pref.getInt("cuacaManual", -1))
+        skrin.setMasaManual(pref.getInt("masaManual", -1))
         val akar = FrameLayout(this)
         akar.setBackgroundColor(Color.BLACK)
         akar.addView(skrin, FrameLayout.LayoutParams(-1, -1))
@@ -518,6 +519,11 @@ class MainActivity : Activity() {
                 runOnUiThread { skrin.setCuaca(kod, suhu) }
             }.onFailure { android.util.Log.w("EmyCuaca", "Gagal muat cuaca: $it") }
         }
+    }
+
+    fun tukarMasaManual(i: Int) {
+        pref.edit().putInt("masaManual", i).apply()
+        skrin.setMasaManual(i)
     }
 
     fun tukarCuacaManual(i: Int) {

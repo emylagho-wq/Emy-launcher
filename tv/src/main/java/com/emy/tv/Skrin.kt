@@ -351,12 +351,15 @@ class Skrin(private val act: MainActivity) : View(act) {
 
     fun setCuaca(kod: Int, s: Float) { kodCuaca = kod; suhu = s; invalidate() }
     fun setCuacaManual(i: Int) { cuacaManual = i; invalidate() }
+    private var masaManual = -1
+    fun setMasaManual(i: Int) { masaManual = i; invalidate() }
 
     private fun keadaan(): Langit.Keadaan =
         if (cuacaManual in Langit.Keadaan.entries.indices) Langit.Keadaan.entries[cuacaManual] else Langit.keadaanDariKod(kodCuaca)
 
     /** Siang / senja / malam berdasarkan waktu Syuruk dan Maghrib hari ini. */
     private fun masaLangit(): Langit.Masa {
+        if (masaManual in Langit.Masa.entries.indices) return Langit.Masa.entries[masaManual]
         val kal = Solat.kalendar()
         val kini = kal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + kal.get(java.util.Calendar.MINUTE)
         val syuruk = waktuSolat[1]
@@ -1051,12 +1054,18 @@ class Skrin(private val act: MainActivity) : View(act) {
     }
 
     private fun menuCuaca() {
-        val pilihan = listOf(B.t("Automatik (cuaca sebenar)", "Automatic (real weather)")) +
-            Langit.Keadaan.entries.map { Langit.nama(it, Langit.Masa.SIANG) }
-        val semasa = cuacaManual + 1
-        bukaMenu(B.t("Langit", "Sky"), pilihan.mapIndexed { i, n ->
-            Pilihan(if (i == semasa) "$n  ✓" else n) { act.tukarCuacaManual(i - 1) }
-        }, semasa)
+        val tanda = { pilih: Boolean, n: String -> if (pilih) "$n  ✓" else n }
+        val senarai = ArrayList<Pilihan>()
+        senarai.add(Pilihan(tanda(cuacaManual < 0, B.t("Cuaca: automatik (sebenar)", "Weather: automatic (real)"))) { act.tukarCuacaManual(-1) })
+        Langit.Keadaan.entries.forEachIndexed { i, k ->
+            senarai.add(Pilihan(tanda(cuacaManual == i, B.t("Cuaca: ", "Weather: ") + Langit.nama(k, Langit.Masa.SIANG))) { act.tukarCuacaManual(i) })
+        }
+        senarai.add(Pilihan(tanda(masaManual < 0, B.t("Waktu: automatik (waktu solat)", "Time: automatic (prayer times)"))) { act.tukarMasaManual(-1) })
+        val namaMasa = listOf(B.t("siang", "day"), B.t("senja", "dusk"), B.t("malam", "night"))
+        Langit.Masa.entries.forEachIndexed { i, _ ->
+            senarai.add(Pilihan(tanda(masaManual == i, B.t("Waktu: ", "Time: ") + namaMasa[i])) { act.tukarMasaManual(i) })
+        }
+        bukaMenu(B.t("Langit", "Sky"), senarai, if (cuacaManual < 0) 0 else cuacaManual + 1)
     }
 
     private fun menuTema() {
