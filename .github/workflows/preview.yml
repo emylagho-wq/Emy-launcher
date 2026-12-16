@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/checkout@v6
         with:
-          ref: 5ff969c21a79fdd85690e11229e798282de43d66
+          ref: 2f84c165a720c2a95aa19bc8dffbe1bebe8d104a
           path: src
       - uses: actions/setup-java@v5
         with:
@@ -59,6 +59,8 @@ jobs:
             adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 15
             adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 15
             adb exec-out screencap -p > gambar/4-radio.png
+            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 1
+            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 1
             adb shell input keyevent KEYCODE_DPAD_UP; sleep 2
             adb exec-out screencap -p > gambar/5-radio-fokus.png
             adb logcat -d | grep -iE "EmyRadio|MediaPlayer|NuPlayer|AndroidRuntime" | tail -60 > gambar/radio-log.txt || true
