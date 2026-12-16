@@ -58,7 +58,7 @@ class LangitGL(ctx: Context) : GLSurfaceView(ctx) {
             Langit.Masa.MALAM -> s[2] = 1f
         }
         when (k) {
-            Langit.Keadaan.CERAH -> s[3] = 0.32f
+            Langit.Keadaan.CERAH -> s[3] = 0.42f
             Langit.Keadaan.BERAWAN -> s[3] = 0.75f
             Langit.Keadaan.HUJAN -> { s[3] = 0.9f; s[4] = 1f }
             Langit.Keadaan.RIBUT -> { s[3] = 1f; s[4] = 1f; s[5] = 1f }
@@ -225,7 +225,7 @@ class LangitGL(ctx: Context) : GLSurfaceView(ctx) {
             awanB?.let { return it }
             val n = 256
             val asas = 4
-            val px = IntArray(n * n)
+            val rr = FloatArray(n * n); val gg = FloatArray(n * n); val bb = FloatArray(n * n)
             for (y in 0 until n) for (x in 0 until n) {
                 val u = x.toFloat() / n * asas
                 val v = y.toFloat() / n * asas
@@ -235,9 +235,20 @@ class LangitGL(ctx: Context) : GLSurfaceView(ctx) {
                 val r = fbm(u + 1.7f * wx, v + 1.7f * wy, asas, 37)
                 val g = fbm(u * 1f + 2.3f * wy, v + 2.3f * wx, asas, 53)
                 val b = fbm(u * 2f, v * 2f, asas * 2, 71, 4)
-                px[y * n + x] = (0xFF shl 24) or (c(r) shl 16) or (c(g) shl 8) or c(b)
+                val i = y * n + x
+                rr[i] = r; gg[i] = g; bb[i] = b
             }
+            // Regang julat supaya penuh 0..1 (fbm biasanya berkumpul sekitar 0.5)
+            regang(rr); regang(gg); regang(bb)
+            val px = IntArray(n * n) { i -> (0xFF shl 24) or (c(rr[i]) shl 16) or (c(gg[i]) shl 8) or c(bb[i]) }
             return Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888).also { awanB = it }
+        }
+
+        private fun regang(a: FloatArray) {
+            val t = a.sorted()
+            val lo = t[(t.size * 0.01f).toInt()]
+            val hi = t[(t.size * 0.99f).toInt()]
+            for (i in a.indices) a[i] = ((a[i] - lo) / (hi - lo)).coerceIn(0f, 1f)
         }
 
         private fun c(v: Float) = (v.coerceIn(0f, 1f) * 255).toInt()
@@ -249,11 +260,11 @@ class LangitGL(ctx: Context) : GLSurfaceView(ctx) {
             val lum = FloatArray(w * h)
             val r = Random(5)
             // Ratusan garis hujan halus: panjang, kecerahan dan ketebalan berbeza, pudar di hujung
-            repeat(520) {
+            repeat(300) {
                 val x0 = r.nextInt(w)
                 val y0 = r.nextInt(h)
                 val panjang = 18 + r.nextInt(70)
-                val kuat = 0.25f + r.nextFloat() * 0.75f
+                val kuat = 0.2f + r.nextFloat() * 0.8f
                 val tebal = if (r.nextFloat() < 0.15f) 2 else 1
                 for (i in 0 until panjang) {
                     val t = i / panjang.toFloat()
@@ -334,12 +345,12 @@ void main() {
   for (int L = 0; L < 2; L++) {
     float fl = float(L);
     float sc = 0.42 + fl * 0.34;
-    vec2 q = vec2(p.x, p.y * 2.3) * sc + vec2(fl < 0.5 ? uOffAwan.x : uOffAwan.y, fl * 0.37);
+    vec2 q = vec2(p.x, p.y * 1.7) * sc + vec2(fl < 0.5 ? uOffAwan.x : uOffAwan.y, fl * 0.37);
     vec2 q2 = q * 2.1 + vec2(uOffAwan.z, uOffAwan.w + 0.5);
     float n = texture2D(uTexAwan, q).r * 0.72 + texture2D(uTexAwan, q2).g * 0.28;
     vec2 o = keSun * 0.018;
     float n2 = texture2D(uTexAwan, q + o).r * 0.72 + texture2D(uTexAwan, q2 + o * 2.0).g * 0.28;
-    float lapis = smoothstep(1.0 - liputan, 1.0 - liputan + 0.32, n) * smoothstep(0.08, 0.5, uv.y + fl * 0.12);
+    float lapis = smoothstep(1.0 - liputan, 1.0 - liputan + 0.28, n) * smoothstep(0.08, 0.5, uv.y + fl * 0.12);
     float terang = clamp((n - n2) * 6.0 + 0.55, 0.0, 1.0);
     vec3 cTerang = mix(vec3(1.0), sunC * vec3(1.05, 0.92, 0.85), uSenja * 0.8);
     vec3 cGelap = mix(vec3(0.56, 0.60, 0.68), vec3(0.42, 0.28, 0.36), uSenja);
@@ -385,9 +396,10 @@ void main() {
       float sc = 1.1 + fl * 0.95;
       float off = fl < 0.5 ? uOffHujan.x : (fl < 1.5 ? uOffHujan.y : (fl < 2.5 ? uOffHujan.z : uOffHujan.w));
       vec2 rq = vec2((p.x + p.y * 0.16) * sc + fl * 0.37, p.y * sc * 0.32 + off);
-      hj += texture2D(uTexHujan, rq).r * (0.55 - fl * 0.1);
+      float w = fl < 0.5 ? 0.55 : (fl < 1.5 ? 0.32 : (fl < 2.5 ? 0.18 : 0.1));
+      hj += texture2D(uTexHujan, rq).r * w;
     }
-    col += rc * hj * uHujan * angin * 0.75;
+    col += rc * hj * uHujan * angin * (0.55 + uRibut * 0.25);
     // Kabus hujan di kaki langit
     col = mix(col, mix(hor, vec3(0.6, 0.63, 0.7), 0.6) * (1.0 - uMalam * 0.8), uHujan * 0.3 * smoothstep(0.5, 0.0, uv.y));
   }
