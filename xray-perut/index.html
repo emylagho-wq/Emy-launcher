@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X-Ray Perut</title>
+<meta name="claude:search" content="Aplikasi gurauan imbasan X-ray perut. Tekan butang imbas, garisan pengimbas turun dan menunjukkan tulang, usus dan cacing yang menggeliat dalam perut, kemudian keluar amaran supaya pergi ke tandas. Gaya filem X-ray biru gelap seperti skrin hospital. Ada mod rahsia perut bersih.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#03121a;--panel:#061f2b;--ink:#d8f6ff;--dim:#6fa3b5;--cyan:#5fe6ff;--red:#ff3b3b;--ok:#4dffa6}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;-webkit-tap-highlight-color:transparent}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid #0e3a4c;background:var(--panel)}
+h1{margin:0;font:700 22px/1.05 "Chakra Petch",sans-serif;color:var(--cyan);user-select:none;cursor:default}
+h1 small{display:block;font:500 12px/1.3 Inter,sans-serif;color:var(--dim);margin-top:3px}
+.rec{font:600 13px "Chakra Petch",sans-serif;color:var(--dim);display:flex;align-items:center;gap:6px}
+.rec i{width:10px;height:10px;border-radius:50%;background:#1d4a5a}
+.rec.on i{background:var(--red);animation:blink .8s infinite}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:12px;max-width:900px;width:100%;margin:0 auto}
+@media(min-width:820px){main{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}}
+.film{position:relative;border:2px solid #0e3a4c;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:3/4;max-height:72vh;width:100%;margin:0 auto}
+canvas{display:block;width:100%;height:100%}
+.hud{position:absolute;inset:0;pointer-events:none;font:500 12px "Chakra Petch",monospace;color:var(--cyan);padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;text-shadow:0 0 6px #5fe6ff88}
+.hud div{display:flex;justify-content:space-between;gap:8px}
+.side{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid #0e3a4c;border-radius:14px;padding:14px 16px}
+.card h2{margin:0 0 6px;font:700 18px/1.2 "Chakra Petch",sans-serif}
+.card p{margin:4px 0;color:#b5dbe8}
+.bar{height:12px;border-radius:6px;background:#0b2e3c;overflow:hidden;margin:8px 0 4px}
+.bar b{display:block;height:100%;width:0;background:linear-gradient(90deg,#2bc4e6,#5fe6ff);transition:width .1s linear}
+#status{font:600 14px "Chakra Petch",sans-serif;color:var(--dim)}
+button{font:700 18px "Chakra Petch",sans-serif;border:0;border-radius:12px;padding:14px 18px;min-height:52px;cursor:pointer;color:#02141c;background:var(--cyan);width:100%}
+button:focus-visible,label.btn:focus-within{outline:3px solid #fff;outline-offset:2px}
+button:disabled{opacity:.45;cursor:wait}
+label.btn{display:flex;align-items:center;justify-content:center;font:600 15px Inter,sans-serif;border:1px solid #1d5a70;border-radius:12px;min-height:46px;cursor:pointer;color:var(--ink);text-align:center;padding:8px}
+label.btn input{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+#result{display:none}
+#result.bad{display:block;border-color:var(--red);background:#2a0709;animation:flash 1s infinite}
+#result.bad h2{color:var(--red);font-size:24px}
+#result.good{display:block;border-color:var(--ok);background:#052516}
+#result.good h2{color:var(--ok);font-size:24px}
+#result ul{margin:8px 0 0;padding-left:20px}
+#result li{margin:3px 0}
+.big{font:700 44px/1 "Chakra Petch",sans-serif;color:var(--red);margin:6px 0}
+.good .big{color:var(--ok)}
+dialog{background:var(--panel);color:var(--ink);border:1px solid #1d5a70;border-radius:16px;padding:18px;width:min(92vw,380px)}
+dialog::backdrop{background:#000a}
+dialog h3{margin:0 0 4px;font:700 18px "Chakra Petch",sans-serif;color:var(--cyan)}
+dialog p{margin:0 0 12px;color:var(--dim);font-size:14px}
+dialog label{display:block;font-size:14px;margin:10px 0 4px;color:#b5dbe8}
+dialog input,dialog select{width:100%;font-size:16px;padding:10px;border-radius:10px;border:1px solid #1d5a70;background:#03121a;color:var(--ink)}
+.seg{display:flex;gap:8px;margin-top:4px}
+.seg button{font-size:15px;min-height:44px;background:#0b2e3c;color:var(--ink);border:1px solid #1d5a70}
+.seg button.on{background:var(--cyan);color:#02141c}
+@keyframes blink{50%{opacity:.15}}
+@keyframes flash{50%{background:#45080c}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="logo">X-RAY PERUT 3000<small>Pengimbas usus digital</small></h1>
+  <div class="rec" id="rec"><i></i><span>SEDIA</span></div>
+</header>
+
+<main>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="hud">
+      <div><span id="hudName">PESAKIT: -</span><span id="hudTime"></span></div>
+      <div><span>kV 72 · mAs 16</span><span id="hudPct">0%</span></div>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h2>Imbasan perut</h2>
+      <p>Suruh pesakit berdiri tegak, tarik nafas dan jangan bergerak.</p>
+      <div class="bar"><b id="prog"></b></div>
+      <div id="status">Sedia untuk imbas</div>
+    </div>
+    <button id="scan">MULA IMBAS</button>
+    <div class="row">
+      <label class="btn">Ambil gambar perut<input id="photo" type="file" accept="image/*" capture="environment"></label>
+    </div>
+    <div class="card" id="result"></div>
+  </div>
+</main>
+
+<dialog id="dlg">
+  <h3>Tetapan rahsia</h3>
+  <p>Hanya untuk doktor (dan pakcik/makcik).</p>
+  <label for="nm">Nama pesakit</label>
+  <input id="nm" placeholder="cth: Adam" autocomplete="off">
+  <label for="days">Berapa hari tak berak</label>
+  <input id="days" type="number" min="1" max="30" value="3" inputmode="numeric">
+  <label>Keputusan imbasan</label>
+  <div class="seg">
+    <button type="button" id="mWorm" class="on">Ada cacing</button>
+    <button type="button" id="mClean">Perut bersih</button>
+  </div>
+  <div style="margin-top:16px"><button type="button" id="close">Simpan</button></div>
+</dialog>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+const store = {
+  get(k, d){ try { const v = localStorage.getItem('xp_' + k); return v === null ? d : v; } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem('xp_' + k, v); } catch(e){} }
+};
+let cfg = { name: store.get('name', ''), days: +store.get('days', 3), mode: store.get('mode', 'worm') };
+let W = 0, H = 0, dpr = 1, photo = null;
+let scanY = -1, scanning = false, done = false, t0 = 0;
+let worms = [];
+
+function rnd(a, b){ return a + Math.random() * (b - a); }
+
+function resize(){
+  const r = cv.getBoundingClientRect();
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = r.width; H = r.height;
+  cv.width = W * dpr; cv.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  makeWorms();
+}
+
+function makeWorms(){
+  const n = 14 + Math.floor(Math.random() * 8);
+  worms = [];
+  for (let i = 0; i < n; i++) {
+    const a = rnd(0, Math.PI * 2), rr = Math.sqrt(Math.random());
+    worms.push({
+      x: W/2 + Math.cos(a) * rr * W * 0.24,
+      y: H*0.63 + Math.sin(a) * rr * H * 0.13,
+      ang: rnd(0, Math.PI * 2),
+      len: rnd(0.09, 0.17) * W,
+      th: rnd(4, 7) * (W / 400),
+      ph: rnd(0, 6), sp: rnd(3, 6), drift: rnd(0.15, 0.4)
+    });
+  }
+}
+
+// ----- drawing -----
+function glow(c, b){ ctx.shadowColor = c; ctx.shadowBlur = b; }
+
+function drawBody(){
+  const cx = W/2;
+  if (photo) {
+    ctx.save();
+    ctx.filter = 'grayscale(1) invert(1) contrast(1.5) brightness(0.55)';
+    const s = Math.max(W / photo.width, H / photo.height);
+    ctx.drawImage(photo, cx - photo.width*s/2, H/2 - photo.height*s/2, photo.width*s, photo.height*s);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(40,140,190,0.28)';
+    ctx.fillRect(0, 0, W, H);
+  } else {
+    const g = ctx.createRadialGradient(cx, H*0.5, W*0.05, cx, H*0.5, W*0.6);
+    g.addColorStop(0, 'rgba(90,150,180,0.35)');
+    g.addColorStop(1, 'rgba(20,50,70,0.05)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(cx - W*0.30, -10);
+    ctx.bezierCurveTo(cx - W*0.40, H*0.25, cx - W*0.34, H*0.55, cx - W*0.38, H*0.80);
+    ctx.lineTo(cx - W*0.42, H + 10);
+    ctx.lineTo(cx + W*0.42, H + 10);
+    ctx.lineTo(cx + W*0.38, H*0.80);
+    ctx.bezierCurveTo(cx + W*0.34, H*0.55, cx + W*0.40, H*0.25, cx + W*0.30, -10);
+    ctx.fill();
+  }
+}
+
+function drawBones(){
+  const cx = W/2;
+  ctx.save();
+  glow('rgba(200,240,255,0.8)', 10);
+  // spine
+  for (let y = H*0.01; y < H*0.86; y += H*0.034) {
+    ctx.fillStyle = 'rgba(225,245,255,0.75)';
+    ctx.beginPath(); ctx.roundRect(cx - W*0.035, y, W*0.07, H*0.026, 4); ctx.fill();
+  }
+  // ribs
+  ctx.strokeStyle = 'rgba(225,245,255,0.7)';
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 9; i++) {
+    const y = H*0.04 + i * H*0.04, sp = W*(0.18 + i*0.012), dr = H*(0.05 + i*0.006);
+    ctx.lineWidth = Math.max(3, W*0.016 - i*0.4);
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(cx + s*W*0.04, y);
+      ctx.bezierCurveTo(cx + s*sp*1.3, y - H*0.02, cx + s*sp*1.45, y + dr*0.6, cx + s*sp*0.95, y + dr);
+      ctx.stroke();
+    }
+  }
+  // pelvis
+  ctx.fillStyle = 'rgba(225,245,255,0.55)';
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + s*W*0.04, H*0.84);
+    ctx.bezierCurveTo(cx + s*W*0.30, H*0.76, cx + s*W*0.42, H*0.86, cx + s*W*0.30, H*0.98);
+    ctx.bezierCurveTo(cx + s*W*0.20, H*0.93, cx + s*W*0.10, H*0.95, cx + s*W*0.05, H*1.02);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawGut(t){
+  const cx = W/2, cy = H*0.63;
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // large intestine (frame)
+  ctx.strokeStyle = 'rgba(150,200,220,0.22)';
+  ctx.lineWidth = W*0.07;
+  ctx.beginPath();
+  ctx.moveTo(cx + W*0.20, H*0.80);
+  ctx.lineTo(cx + W*0.27, H*0.50);
+  ctx.quadraticCurveTo(cx, H*0.43, cx - W*0.27, H*0.50);
+  ctx.lineTo(cx - W*0.22, H*0.78);
+  ctx.quadraticCurveTo(cx - W*0.10, H*0.86, cx, H*0.82);
+  ctx.stroke();
+  // small intestine coils
+  ctx.strokeStyle = 'rgba(160,210,230,0.18)';
+  ctx.lineWidth = W*0.035;
+  ctx.beginPath();
+  for (let i = 0; i <= 160; i++) {
+    const a = i / 160 * Math.PI * 10;
+    const r = W*0.05 + Math.sin(a*0.31 + t*0.3) * W*0.03;
+    const x = cx + Math.sin(a*0.5) * W*0.13 + Math.cos(a) * r;
+    const y = cy + Math.cos(a*0.37) * H*0.07 + Math.sin(a) * r * 0.8;
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  }
+  ctx.stroke();
+  // trapped poop (only in worm mode)
+  if (cfg.mode === 'worm') {
+    glow('rgba(255,220,150,0.6)', 12);
+    ctx.fillStyle = 'rgba(210,200,170,0.45)';
+    const lumps = [[-0.24,0.74],[-0.20,0.78],[-0.12,0.83],[-0.04,0.825],[0.23,0.62],[0.25,0.55]];
+    for (const [dx, dy] of lumps) {
+      ctx.beginPath(); ctx.ellipse(cx + dx*W, dy*H, W*0.04, W*0.03, dx*3, 0, Math.PI*2); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawWorms(t){
+  const cx = W/2, cy = H*0.63;
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const w of worms) {
+    w.ang += Math.sin(t*0.7 + w.ph) * 0.01;
+    w.x += Math.cos(w.ang) * w.drift; w.y += Math.sin(w.ang) * w.drift;
+    const dx = (w.x - cx) / (W*0.26), dy = (w.y - cy) / (H*0.15);
+    if (dx*dx + dy*dy > 1) w.ang = Math.atan2(cy - w.y, cx - w.x) + rnd(-0.6, 0.6);
+    const pts = [], N = 18, ca = Math.cos(w.ang), sa = Math.sin(w.ang);
+    for (let i = 0; i < N; i++) {
+      const u = i / (N - 1) - 0.5, along = u * w.len;
+      const off = Math.sin(u*9 + t*w.sp + w.ph) * w.len * 0.09;
+      pts.push([w.x + ca*along - sa*off, w.y + sa*along + ca*off]);
+    }
+    for (const [col, lw, blur] of [['rgba(255,240,220,0.35)', w.th*2.2, 14], ['rgba(255,248,235,0.9)', w.th, 4]]) {
+      glow('rgba(255,230,200,0.9)', blur);
+      ctx.strokeStyle = col; ctx.lineWidth = lw;
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.stroke();
+    }
+    // head
+    const [hx, hy] = pts[N - 1];
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(hx, hy, w.th*0.9, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawGrid(){
+  ctx.save();
+  ctx.strokeStyle = 'rgba(95,230,255,0.06)'; ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 24) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 24) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  ctx.restore();
+}
+
+function frame(ms){
+  const t = ms / 1000;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  drawBody();
+  drawGut(t);
+  if (cfg.mode === 'worm') drawWorms(t);
+  drawBones();
+  // noise
+  ctx.fillStyle = 'rgba(255,255,255,0.025)';
+  for (let i = 0; i < 120; i++) ctx.fillRect(Math.random()*W, Math.random()*H, 1.5, 1.5);
+  drawGrid();
+
+  if (!done) {
+    // unrevealed film below the scan line
+    const top = scanning ? scanY : 0;
+    ctx.fillStyle = '#020b10';
+    ctx.fillRect(0, top, W, H - top);
+    if (!scanning) {
+      ctx.fillStyle = 'rgba(95,230,255,0.5)';
+      ctx.font = '600 16px "Chakra Petch", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('TEKAN "MULA IMBAS"', W/2, H/2);
+    }
+  }
+  if (scanning) {
+    const g = ctx.createLinearGradient(0, scanY - 40, 0, scanY + 4);
+    g.addColorStop(0, 'rgba(95,230,255,0)'); g.addColorStop(1, 'rgba(95,230,255,0.55)');
+    ctx.fillStyle = g; ctx.fillRect(0, scanY - 40, W, 44);
+    ctx.fillStyle = '#bff6ff'; ctx.fillRect(0, scanY, W, 3);
+  }
+  $('hudTime').textContent = new Date().toLocaleTimeString('ms-MY', { hour12: false });
+  requestAnimationFrame(frame);
+}
+
+// ----- sound -----
+let ac = null;
+function beep(f, d, type = 'square', v = 0.05){
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(v, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + d);
+    o.connect(g); g.connect(ac.destination);
+    o.start(); o.stop(ac.currentTime + d);
+  } catch(e){}
+}
+
+// ----- scan flow -----
+const steps = [
+  [0.00, 'Memanaskan tiub X-ray...'],
+  [0.18, 'Mengimbas tulang rusuk...'],
+  [0.40, 'Mengimbas perut...'],
+  [0.58, 'Mengimbas usus...'],
+  [0.78, 'Menganalisis isi usus...'],
+  [0.93, 'Menyediakan laporan...']
+];
+
+function startScan(){
+  if (scanning) return;
+  done = false; scanning = true; t0 = performance.now(); scanY = 0;
+  makeWorms();
+  $('scan').disabled = true;
+  $('result').className = 'card'; $('result').innerHTML = '';
+  $('rec').classList.add('on'); $('rec').querySelector('span').textContent = 'MENGIMBAS';
+  const dur = 9000;
+  let lastBeep = 0;
+  const tick = now => {
+    const p = Math.min(1, (now - t0) / dur);
+    scanY = p * H;
+    $('prog').style.width = (p * 100) + '%';
+    $('hudPct').textContent = Math.round(p * 100) + '%';
+    const s = steps.filter(x => x[0] <= p).pop();
+    $('status').textContent = s[1];
+    if (now - lastBeep > 600) { beep(p > 0.55 && cfg.mode === 'worm' ? 1200 : 880, 0.08); lastBeep = now; }
+    if (p < 1) requestAnimationFrame(tick); else finish();
+  };
+  requestAnimationFrame(tick);
+}
+
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function finish(){
+  scanning = false; done = true;
+  $('scan').disabled = false; $('scan').textContent = 'IMBAS SEMULA';
+  $('rec').classList.remove('on'); $('rec').querySelector('span').textContent = 'SIAP';
+  const who = cfg.name ? esc(cfg.name) : 'Pesakit';
+  const r = $('result');
+  if (cfg.mode === 'worm') {
+    $('status').textContent = 'AMARAN: Benda asing dikesan!';
+    r.className = 'card bad';
+    r.innerHTML = `<h2>AMARAN! CACING DIKESAN</h2>
+      <div class="big">${worms.length} ekor</div>
+      <p>${who} ada cacing dalam usus. Najis dah tersangkut <b>${cfg.days} hari</b> dan cacing tengah makan najis tu.</p>
+      <ul>
+        <li>Punca: tak berak, tak makan sayur, kurang minum air</li>
+        <li>Kalau tak berak, cacing akan beranak lagi</li>
+        <li><b>Rawatan: pergi tandas dan berak SEKARANG</b></li>
+        <li>Lepas berak, imbas semula untuk pastikan cacing dah keluar</li>
+      </ul>`;
+    [0, 350, 700, 1050].forEach((d, i) => setTimeout(() => beep(i % 2 ? 520 : 760, 0.3, 'sawtooth', 0.08), d));
+    try { navigator.vibrate && navigator.vibrate([300, 150, 300, 150, 600]); } catch(e){}
+  } else {
+    $('status').textContent = 'Imbasan normal';
+    r.className = 'card good';
+    r.innerHTML = `<h2>TAHNIAH! PERUT BERSIH</h2>
+      <div class="big">0 cacing</div>
+      <p>Hebat, ${who}! Semua cacing dah keluar bersama najis. Usus sihat dan kosong.</p>
+      <ul>
+        <li>Teruskan berak setiap hari</li>
+        <li>Makan sayur, buah dan minum air banyak</li>
+        <li>Jangan tahan bila rasa nak berak</li>
+      </ul>`;
+    [0, 150, 300].forEach((d, i) => setTimeout(() => beep([660, 880, 1320][i], 0.25, 'sine', 0.08), d));
+  }
+}
+
+// ----- settings -----
+function applyCfg(){
+  $('hudName').textContent = 'PESAKIT: ' + (cfg.name || '-').toUpperCase();
+  $('nm').value = cfg.name; $('days').value = cfg.days;
+  $('mWorm').classList.toggle('on', cfg.mode === 'worm');
+  $('mClean').classList.toggle('on', cfg.mode === 'clean');
+}
+let taps = 0, tapT = 0;
+$('logo').addEventListener('click', () => {
+  const now = Date.now();
+  taps = now - tapT < 600 ? taps + 1 : 1; tapT = now;
+  if (taps >= 3) { taps = 0; applyCfg(); $('dlg').showModal(); }
+});
+$('mWorm').addEventListener('click', () => { cfg.mode = 'worm'; applyCfg(); });
+$('mClean').addEventListener('click', () => { cfg.mode = 'clean'; applyCfg(); });
+$('close').addEventListener('click', () => {
+  cfg.name = $('nm').value.trim().slice(0, 30);
+  cfg.days = Math.max(1, Math.min(30, +$('days').value || 3));
+  store.set('name', cfg.name); store.set('days', cfg.days); store.set('mode', cfg.mode);
+  applyCfg(); $('dlg').close();
+  done = false; $('result').className = 'card'; $('scan').textContent = 'MULA IMBAS';
+  $('status').textContent = 'Sedia untuk imbas'; $('prog').style.width = '0'; $('hudPct').textContent = '0%';
+});
+
+$('photo').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = new Image();
+  img.onload = () => { photo = img; done = false; $('status').textContent = 'Gambar dimuat. Tekan MULA IMBAS'; };
+  img.src = URL.createObjectURL(f);
+});
+
+$('scan').addEventListener('click', startScan);
+new ResizeObserver(resize).observe(cv);
+applyCfg();
+resize();
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
