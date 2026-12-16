@@ -3,10 +3,8 @@ package com.emy.tv
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Matrix
-import android.graphics.PathMeasure
 import android.graphics.RadialGradient
 import android.graphics.Shader
-import android.graphics.SweepGradient
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -219,10 +217,6 @@ class Skrin(private val act: MainActivity) : View(act) {
     private val cahaya = HashMap<String, Bitmap>()
     private val pCahaya = Paint(Paint.FILTER_BITMAP_FLAG)
     private val kCahaya = RectF()
-    private val matLari = Matrix()
-    private val gradLari = SweepGradient(0f, 0f,
-        intArrayOf(OREN, OREN, 0xFFFFF4DC.toInt(), OREN, OREN), floatArrayOf(0f, 0.40f, 0.5f, 0.60f, 1f))
-    private val pLari = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; shader = gradLari }
     private val matGel = Matrix()
     private val pGel = Paint(Paint.ANTI_ALIAS_FLAG)
     private class Gelembung(val grad: RadialGradient, val r: Float, val sx: Float, val sy: Float, val fasa: Float)
@@ -256,68 +250,15 @@ class Skrin(private val act: MainActivity) : View(act) {
         }
     }
 
-    private val pathLari = Path()
-    private val pathEkor = Path()
-    private val ukurLari = PathMeasure()
-    private val pEkor = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
-    private val posLari = FloatArray(2)
-
-    /** Jalur cahaya terang berekor (macam komet) yang berpusing mengelilingi bingkai. */
-    private fun lukisKomet(c: Canvas, kotak: RectF, r: Float, tebal: Float, kini: Long) {
-        pathLari.reset()
-        pathLari.addRoundRect(kotak, r, r, Path.Direction.CW)
-        ukurLari.setPath(pathLari, true)
-        val l = ukurLari.length
-        if (l <= 0f) return
-        val kepala = ((kini % 2400L) / 2400f) * l
-        val ekor = l * 0.28f
-        val n = 10
-        for (i in 0 until n) {
-            // Bahagian ekor: makin dekat kepala, makin terang dan tebal
-            val a = i.toFloat() / n
-            val dari = kepala - ekor * (1f - a)
-            val ke = kepala - ekor * (1f - a - 1f / n) + 4f // bertindih sedikit supaya ekor licin
-            pEkor.strokeWidth = tebal + 3.5f * a
-            pEkor.color = alfa(if (a > 0.7f) 0xFFFFF1D0.toInt() else 0xFFFFC266.toInt(), 0.15f + 0.85f * a * a)
-            segmen(dari, ke, l, c)
-        }
-        // Kepala komet bercahaya
-        ukurLari.getPosTan(((kepala % l) + l) % l, posLari, null)
-        pIsi.color = alfa(OREN, 0.45f)
-        c.drawCircle(posLari[0], posLari[1], tebal * 3.2f, pIsi)
-        pIsi.color = 0xFFFFF6E5.toInt()
-        c.drawCircle(posLari[0], posLari[1], tebal * 1.3f, pIsi)
-    }
-
-    private fun segmen(dari: Float, ke: Float, l: Float, c: Canvas) {
-        var a = dari
-        var b = ke
-        if (a < 0f) { a += l; b += l }
-        pathEkor.reset()
-        if (b <= l) {
-            ukurLari.getSegment(a, b, pathEkor, true)
-        } else {
-            ukurLari.getSegment(a, l, pathEkor, true)
-            ukurLari.getSegment(0f, b - l, pathEkor, true)
-        }
-        c.drawPath(pathEkor, pEkor)
-    }
-
-    /** Bingkai oren dengan titik cahaya yang berlari mengelilinginya (lukis selepas isi kad). */
+    /** Bingkai lampu neon oren (lukis selepas isi kad). */
     private fun lukisBingkaiLari(c: Canvas, kotak: RectF, r: Float, tebal: Float, kini: Long) {
-        if (animIkon) {
-            pGaris.color = alfa(OREN, 0.55f)
-            pGaris.strokeWidth = tebal - 1f
-            c.drawRoundRect(kotak, r, r, pGaris)
-            lukisKomet(c, kotak, r, tebal, kini)
-            return
-        }
-        val sudut = if (animIkon) (kini % 4000L) / 4000f * 360f else 0f
-        matLari.setRotate(sudut)
-        matLari.postTranslate(kotak.centerX(), kotak.centerY())
-        gradLari.setLocalMatrix(matLari)
-        pLari.strokeWidth = tebal
-        c.drawRoundRect(kotak, r, r, pLari)
+        // Lampu neon: tiub oren terang dengan teras putih nipis (tiada jalur berlari)
+        pGaris.color = OREN
+        pGaris.strokeWidth = tebal + 1f
+        c.drawRoundRect(kotak, r, r, pGaris)
+        pGaris.color = alfa(0xFFFFE9C9.toInt(), 0.55f + 0.35f * denyut(kini))
+        pGaris.strokeWidth = 1.6f
+        c.drawRoundRect(kotak, r, r, pGaris)
     }
 
     /** Cahaya lembut biru, ungu dan oren yang bergerak perlahan di latar. */
