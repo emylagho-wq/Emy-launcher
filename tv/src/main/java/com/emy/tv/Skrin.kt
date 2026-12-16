@@ -1368,8 +1368,10 @@ class Skrin(private val act: MainActivity) : View(act) {
         masaLepas = kini
         val gerak = kemaskiniAnim(dt)
 
-        c.drawColor(Color.BLACK)
         val penuh = rehatT >= 0.999f
+        // Dalam tema Cuaca, langit 3D (GPU) dilukis di lapisan belakang: biarkan latar lutsinar
+        val langit3D = tema == TEMA_CUACA && !penuh && act.langitAktif()
+        if (!langit3D) c.drawColor(Color.BLACK)
         // Guna latar dari cache bila tiada peralihan wallpaper atau animasi masuk
         // Tema Neon tak guna cache kerana latarnya beranimasi
         val cache = !penuh && wallLama == null && wall != null && tema == 0
@@ -1385,7 +1387,8 @@ class Skrin(private val act: MainActivity) : View(act) {
         if (!penuh && !cache) {
             when (tema) {
                 TEMA_PANGGUNG -> lukisWallPanggung(c)
-                TEMA_CUACA -> Langit.lukis(c, keadaan(), masaLangit(), (SystemClock.uptimeMillis() % 3_600_000L) / 1000f, animIkon)
+                TEMA_CUACA -> if (langit3D) act.kemasLangit(keadaan(), masaLangit(), animIkon)
+                    else Langit.lukis(c, keadaan(), masaLangit(), (SystemClock.uptimeMillis() % 3_600_000L) / 1000f, animIkon)
                 else -> lukisWall(c)
             }
         }
@@ -1434,6 +1437,8 @@ class Skrin(private val act: MainActivity) : View(act) {
             gerak -> postInvalidateOnAnimation()
             penuh -> postInvalidateDelayed(33)
             // Neon beranimasi berterusan pada 30 fps (dimatikan dengan Tetapan → Animasi)
+            // Langit 3D beranimasi sendiri di GPU; skrin depan cukup dilukis semula sekali-sekala
+            langit3D -> postInvalidateDelayed(1000)
             temaBaris && animIkon && rehatT < 0.01f -> postInvalidateDelayed(33)
             else -> masaLepas = 0L
         }

@@ -98,6 +98,11 @@ class MainActivity : Activity() {
         skrin.setMasaManual(pref.getInt("masaManual", -1))
         val akar = FrameLayout(this)
         akar.setBackgroundColor(Color.BLACK)
+        // Lapisan langit 3D (GPU) di belakang, untuk tema Cuaca
+        langitGL = runCatching { LangitGL(this) }.getOrNull()?.also {
+            it.visibility = android.view.View.GONE
+            akar.addView(it, FrameLayout.LayoutParams(-1, -1))
+        }
         akar.addView(skrin, FrameLayout.LayoutParams(-1, -1))
         setContentView(akar)
         skrin.requestFocus()
@@ -116,6 +121,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        aturLangitGL()
         skrin.requestFocus()
         skrin.mulaMasuk()
         if (perluMuat) muatApps()
@@ -129,6 +135,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         dibuka = false
+        langitGL?.henti()
         utama.removeCallbacks(masaCuaca)
         utama.removeCallbacks(masaRehat)
         skrin.setRehat(false)
@@ -543,6 +550,27 @@ class MainActivity : Activity() {
         }
     }.getOrNull()
 
+    // ----- Langit 3D (GPU) untuk tema Cuaca -----
+
+    private var langitGL: LangitGL? = null
+
+    private fun aturLangitGL() {
+        val gl = langitGL ?: return
+        val aktif = pref.getInt("tema", 0) == Skrin.TEMA_CUACA
+        gl.visibility = if (aktif) android.view.View.VISIBLE else android.view.View.GONE
+        if (aktif) gl.mula() else gl.henti()
+    }
+
+    /** Langit 3D sedang digunakan (dan shader berjaya dibina). */
+    fun langitAktif(): Boolean {
+        val gl = langitGL ?: return false
+        return gl.visibility == android.view.View.VISIBLE && !gl.gagal
+    }
+
+    fun kemasLangit(k: Langit.Keadaan, m: Langit.Masa, anim: Boolean) {
+        langitGL?.let { it.anim = anim; it.setLangit(k, m) }
+    }
+
     fun pakejTerakhir(): String? = pref.getString("akhir", null)
 
     fun tukarTema(t: Int) {
@@ -559,6 +587,7 @@ class MainActivity : Activity() {
             else -> tukarWallpaper(pref.getInt("wallSebelum", 0).takeIf { it != Wallpaper.NEON } ?: 0)
         }
         skrin.setTema(t)
+        aturLangitGL()
     }
 
     // ----- Tema Panggung: pemandangan besar sebagai latar -----
