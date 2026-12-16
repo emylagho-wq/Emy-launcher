@@ -1,0 +1,60 @@
+12-16 17:59:06.682  3695  3695 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 17:59:06.686  3695  3695 I AndroidRuntime: Using default boot image
+12-16 17:59:06.686  3695  3695 I AndroidRuntime: Leaving lock profiling enabled
+12-16 17:59:06.777  3695  3695 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 17:59:06.782  3695  3695 D AndroidRuntime: Shutting down VM
+12-16 17:59:06.787  3695  3737 I AndroidRuntime: NOTE: attach of thread 'Binder:3695_2' failed
+12-16 17:59:13.585   663   663 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-16 17:59:13.585   663   663 D AvrcpMediaPlayerList: Name of package changed: com.google.android.gms
+12-16 17:59:19.877  3806  3806 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 17:59:19.959  3806  3806 I AndroidRuntime: Using default boot image
+12-16 17:59:19.959  3806  3806 I AndroidRuntime: Leaving lock profiling enabled
+12-16 17:59:20.050  3806  3806 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 17:59:20.142  3806  3806 D AndroidRuntime: Shutting down VM
+12-16 17:59:25.641  3832  3832 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 17:59:25.681  3832  3832 I AndroidRuntime: Using default boot image
+12-16 17:59:25.681  3832  3832 I AndroidRuntime: Leaving lock profiling enabled
+12-16 17:59:25.937  3832  3832 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 17:59:26.000  3832  3832 D AndroidRuntime: Shutting down VM
+12-16 17:59:26.203   663   663 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_REMOVED
+12-16 17:59:26.208   663   663 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_ADDED
+12-16 17:59:26.208   663   663 D AvrcpMediaPlayerList: Name of package changed: com.android.vending
+12-16 17:59:28.257  3946  3946 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 17:59:28.287  3946  3946 I AndroidRuntime: Using default boot image
+12-16 17:59:28.287  3946  3946 I AndroidRuntime: Leaving lock profiling enabled
+12-16 17:59:28.367   663   663 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-16 17:59:28.367   663   663 D AvrcpMediaPlayerList: Name of package changed: com.android.vending
+12-16 17:59:28.822  3946  3946 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 17:59:28.933  3946  3946 D AndroidRuntime: Shutting down VM
+12-16 17:59:35.275  4117  4117 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 17:59:35.276  4117  4117 I AndroidRuntime: Using default boot image
+12-16 17:59:35.276  4117  4117 I AndroidRuntime: Leaving lock profiling enabled
+12-16 17:59:35.656  4117  4117 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 17:59:35.957  4117  4117 D AndroidRuntime: Shutting down VM
+12-16 17:59:37.572  4137  4137 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 17:59:37.574  4137  4137 I AndroidRuntime: Using default boot image
+12-16 17:59:37.574  4137  4137 I AndroidRuntime: Leaving lock profiling enabled
+12-16 17:59:37.885  4137  4137 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 17:59:37.983  4137  4137 D AndroidRuntime: Shutting down VM
+12-16 17:59:39.597  2776  4173 I EmyRadio: Dapat 40 stesen dari https://de1.api.radio-browser.info
+12-16 17:59:53.646  4292  4292 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 17:59:53.689  4292  4292 I AndroidRuntime: Using default boot image
+12-16 17:59:53.689  4292  4292 I AndroidRuntime: Leaving lock profiling enabled
+12-16 17:59:53.814  4292  4292 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 17:59:53.933   398  2204 D NuPlayerDriver: NuPlayerDriver(0xf66817b0) created, clientPid(2776)
+12-16 17:59:54.036  4292  4292 D AndroidRuntime: Shutting down VM
+12-16 18:00:11.566  4333  4333 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 18:00:11.598  4333  4333 I AndroidRuntime: Using default boot image
+12-16 18:00:11.598  4333  4333 I AndroidRuntime: Leaving lock profiling enabled
+12-16 18:00:11.704  4333  4333 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 18:00:11.775  4333  4333 D AndroidRuntime: Shutting down VM
+12-16 18:00:13.541  4346  4346 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 18:00:13.602  4346  4346 I AndroidRuntime: Using default boot image
+12-16 18:00:13.602  4346  4346 I AndroidRuntime: Leaving lock profiling enabled
+12-16 18:00:13.802  4346  4346 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 18:00:13.805  4346  4346 D AndroidRuntime: Shutting down VM
+12-16 18:00:15.485  4363  4363 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 18:00:15.537  4363  4363 I AndroidRuntime: Using default boot image
+12-16 18:00:15.538  4363  4363 I AndroidRuntime: Leaving lock profiling enabled
+12-16 18:00:15.667  4363  4363 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 18:00:15.713  4363  4363 D AndroidRuntime: Shutting down VM
