@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/checkout@v6
         with:
-          ref: 90b488adebdc68e6b14004556490eb38202c9809
+          ref: 5ff969c21a79fdd85690e11229e798282de43d66
           path: src
       - uses: actions/setup-java@v5
         with:
@@ -46,18 +46,21 @@ jobs:
             adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 2
             adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.3; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.5
             adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 2
-            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.5
+            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.3; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.5
             adb shell input keyevent KEYCODE_DPAD_CENTER
-            sleep 8
-            adb exec-out screencap -p > gambar/1-neon.png
-            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.5
+            sleep 10
+            adb exec-out screencap -p > gambar/1-panggung.png
             adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 3
-            adb exec-out screencap -p > gambar/2-a.png
-            sleep 0.6
-            adb exec-out screencap -p > gambar/3-b.png
-            sleep 6
-            adb exec-out screencap -p > gambar/4-c.png
-            adb shell dumpsys gfxinfo com.emy.tv | grep -E "Total frames|Janky|50th|90th" > gambar/gfx.txt
+            adb exec-out screencap -p > gambar/2-banner.png
+            adb shell input keyevent KEYCODE_DPAD_UP; sleep 1
+            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 3
+            adb exec-out screencap -p > gambar/3-panel.png
+            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.5
+            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 15
+            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 15
+            adb exec-out screencap -p > gambar/4-radio.png
+            adb shell input keyevent KEYCODE_DPAD_UP; sleep 2
+            adb exec-out screencap -p > gambar/5-radio-fokus.png
             adb logcat -d | grep -iE "EmyRadio|MediaPlayer|NuPlayer|AndroidRuntime" | tail -60 > gambar/radio-log.txt || true
             adb logcat -d -s AndroidRuntime:E > gambar/ralat.txt || true
       - name: Simpan dalam branch
