@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/checkout@v6
         with:
-          ref: 2efad5f5e744ddf16fa02b2450deb456c40800b9
+          ref: 485c046e82867ffb71516a08d732a8bce2087c2d
           path: src
       - uses: actions/setup-java@v5
         with:
