@@ -15,6 +15,10 @@ Launcher TV gaya iOS / tvOS dengan kesan kaca cecair (liquid glass) lutsinar:
 - Grid app 7 × 2 dengan ikon squircle gaya iOS, berhalaman (kiri/kanan), titik halaman berkaca
 - Dok berkaca di bawah untuk app kegemaran
 - Kanta fokus "cecair" yang meluncur dan meregang ikut D-pad, membesarkan latar di bawahnya
+- Tema **Cuaca**: langit beranimasi yang ikut cuaca sebenar (Open-Meteo, dikemas kini setiap 30 minit)
+  dan waktu (siang / senja / malam dari waktu Syuruk & Maghrib): hujan, ribut petir, awan, kabus,
+  matahari, bulan dan bintang. Bar widget (jam, rangkaian, waktu solat, radio, cuaca) mengembang bila
+  fokus di atas dan mengecil jadi pil; warna kaca ikut suasana langit
 - Tema **Panggung**: pemandangan besar yang bergerak perlahan, jam & tarikh kecil, rak kaca dengan
   banner asli app, widget "Sedang dimainkan" untuk radio, dan Pusat kawalan (Wi‑Fi, bunyi, radio,
   latar, screensaver, tetapan)

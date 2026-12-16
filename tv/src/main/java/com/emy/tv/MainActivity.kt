@@ -92,6 +92,9 @@ class MainActivity : Activity() {
         skrin.setFont()
         skrin.animIkon = pref.getBoolean("anim", true)
         skrin.setTema(pref.getInt("tema", 0))
+        // Cuaca terakhir yang disimpan (dikemas kini dari internet setiap 30 minit)
+        if (pref.contains("cuacaKod")) skrin.setCuaca(pref.getInt("cuacaKod", 0), pref.getFloat("cuacaSuhu", 0f))
+        skrin.setCuacaManual(pref.getInt("cuacaManual", -1))
         val akar = FrameLayout(this)
         akar.setBackgroundColor(Color.BLACK)
         akar.addView(skrin, FrameLayout.LayoutParams(-1, -1))
@@ -117,12 +120,15 @@ class MainActivity : Activity() {
         if (perluMuat) muatApps()
         utama.removeCallbacks(jam)
         utama.post(jam)
+        utama.removeCallbacks(masaCuaca)
+        utama.post(masaCuaca)
         dibuka = true
         aktiviti()
     }
 
     override fun onPause() {
         dibuka = false
+        utama.removeCallbacks(masaCuaca)
         utama.removeCallbacks(masaRehat)
         skrin.setRehat(false)
         hentiMuzik()
@@ -485,6 +491,52 @@ class MainActivity : Activity() {
             .onFailure { toast(B.t("Tak dapat buka Tetapan TV", "Couldn't open TV Settings")) }
     }
 
+    // ----- Cuaca sebenar (Open-Meteo, percuma tanpa kunci API) -----
+
+    private val masaCuaca = object : Runnable {
+        override fun run() {
+            if (pref.getInt("tema", 0) == Skrin.TEMA_CUACA) muatCuaca()
+            utama.postDelayed(this, 30 * 60_000L)
+        }
+    }
+
+    fun muatCuaca() {
+        val lok = Solat.LOKASI[lokasiSolat().coerceIn(0, Solat.LOKASI.size - 1)]
+        thread {
+            runCatching {
+                val alamat = "https://api.open-meteo.com/v1/forecast?latitude=${lok.lat}&longitude=${lok.lng}" +
+                    "&current=temperature_2m,weather_code&timezone=auto"
+                val s = java.net.URL(alamat).openConnection() as java.net.HttpURLConnection
+                s.connectTimeout = 8000
+                s.readTimeout = 10000
+                s.setRequestProperty("User-Agent", "EmyTV/2 (Android TV launcher)")
+                val teks = try { s.inputStream.bufferedReader().use { it.readText() } } finally { s.disconnect() }
+                val kini = org.json.JSONObject(teks).getJSONObject("current")
+                kini.getInt("weather_code") to kini.getDouble("temperature_2m").toFloat()
+            }.onSuccess { (kod, suhu) ->
+                pref.edit().putInt("cuacaKod", kod).putFloat("cuacaSuhu", suhu).putLong("cuacaMasa", System.currentTimeMillis()).apply()
+                runOnUiThread { skrin.setCuaca(kod, suhu) }
+            }.onFailure { android.util.Log.w("EmyCuaca", "Gagal muat cuaca: $it") }
+        }
+    }
+
+    fun tukarCuacaManual(i: Int) {
+        pref.edit().putInt("cuacaManual", i).apply()
+        skrin.setCuacaManual(i)
+        if (i < 0) muatCuaca()
+    }
+
+    /** Jenis sambungan semasa: "Wi‑Fi", "Ethernet", atau null jika tiada. */
+    fun jenisRangkaian(): String? = runCatching {
+        val cm = getSystemService(android.net.ConnectivityManager::class.java)
+        val cap = cm.getNetworkCapabilities(cm.activeNetwork) ?: return null
+        when {
+            cap.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+            cap.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi‑Fi"
+            else -> B.t("Disambung", "Connected")
+        }
+    }.getOrNull()
+
     fun pakejTerakhir(): String? = pref.getString("akhir", null)
 
     fun tukarTema(t: Int) {
@@ -497,6 +549,7 @@ class MainActivity : Activity() {
         when (t) {
             Skrin.TEMA_NEON -> tukarWallpaper(Wallpaper.NEON)
             Skrin.TEMA_PANGGUNG -> muatLatarPanggung()
+            Skrin.TEMA_CUACA -> { tukarWallpaper(Wallpaper.NEON); muatCuaca() } // langit dilukis sendiri
             else -> tukarWallpaper(pref.getInt("wallSebelum", 0).takeIf { it != Wallpaper.NEON } ?: 0)
         }
         skrin.setTema(t)
@@ -690,6 +743,7 @@ class MainActivity : Activity() {
         pref.edit().putInt("solat", i).apply()
         skrin.kemasSolat()
         toast(B.t("Waktu solat: ", "Prayer times: ") + Solat.LOKASI[i].nama)
+        muatCuaca()
     }
 
     // ================= Wallpaper =================
