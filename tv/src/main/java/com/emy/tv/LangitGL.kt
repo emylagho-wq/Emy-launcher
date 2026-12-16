@@ -53,7 +53,7 @@ class LangitGL(ctx: Context) : GLSurfaceView(ctx) {
             Langit.Masa.MALAM -> s[2] = 1f
         }
         when (k) {
-            Langit.Keadaan.CERAH -> s[3] = 0.15f
+            Langit.Keadaan.CERAH -> s[3] = 0.32f
             Langit.Keadaan.BERAWAN -> s[3] = 0.75f
             Langit.Keadaan.HUJAN -> { s[3] = 0.9f; s[4] = 1f }
             Langit.Keadaan.RIBUT -> { s[3] = 1f; s[4] = 1f; s[5] = 1f }
