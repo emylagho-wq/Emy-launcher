@@ -384,7 +384,7 @@ class Skrin(private val act: MainActivity) : View(act) {
         if (zon == 3 || zon == 4 || zon == 5) zon = 1
         laci = false
         panel = false
-        if (t != 0 && zon == 0) fAtas = 1
+        if (t != 0) { fAtas = 1; zon = 1; fBaris = 0 }
         latarKotor = true
         lensaSedia = false
         invalidate()
@@ -1172,7 +1172,7 @@ class Skrin(private val act: MainActivity) : View(act) {
 
     private fun rectMain(i: Int, out: RectF) {
         val cx = MAIN_X + 196f + i * 86f
-        out.set(cx - 32f, MAIN_Y + 112f - 32f, cx + 32f, MAIN_Y + 112f + 32f)
+        out.set(cx - 30f, MAIN_Y + 128f - 30f, cx + 30f, MAIN_Y + 128f + 30f)
     }
 
     private fun rectAtas(i: Int, out: RectF) {
@@ -1730,7 +1730,7 @@ class Skrin(private val act: MainActivity) : View(act) {
         pTeks.typeface = tfBiasa
         pTeks.textSize = 24f
         pTeks.color = putih(0.75f)
-        c.drawText(if (radioMemuat) B.t("Menyambung…", "Connecting…") else B.t("Radio langsung", "Live radio"), MAIN_X + 196f, MAIN_Y + 86f, pTeks)
+        c.drawText(if (radioMemuat) B.t("Menyambung…", "Connecting…") else B.t("Radio langsung", "Live radio"), MAIN_X + 196f, MAIN_Y + 82f, pTeks)
         pTeks.setShadowLayer(0f, 0f, 0f, 0)
         for (i in 0..2) {
             rectMain(i, k)
@@ -1738,8 +1738,8 @@ class Skrin(private val act: MainActivity) : View(act) {
             val sk = skala["m$i"] ?: 1f
             c.save()
             c.scale(sk, sk, k.centerX(), k.centerY())
-            Bentuk.kapsul(path, k, 32f)
-            if (fokus) { pIsi.color = pth; c.drawPath(path, pIsi) } else kaca.lukis(c, path, k, 1.08f, 0.14f, 1f, 0.5f)
+            Bentuk.kapsul(path, k, 30f)
+            if (fokus) { pIsi.color = pth; c.drawPath(path, pIsi) } else { pIsi.color = hitam(0.35f); c.drawPath(path, pIsi) }
             glifMain(c, i, k.centerX(), k.centerY(), if (fokus) 0xFF1C1C1E.toInt() else pth)
             c.restore()
         }
@@ -1835,6 +1835,9 @@ class Skrin(private val act: MainActivity) : View(act) {
         k.set(PANEL_X, PANEL_Y, PANEL_X + TILE_W * 2 + 18f + 48f, PANEL_Y + TILE_H * 3 + 36f + 48f)
         Bentuk.kapsul(path, k, 44f)
         kaca.lukis(c, path, k, 1.05f, 0.16f, 1.2f, 1f)
+        // Gelapkan panel supaya tulisan jelas walau di atas bahagian terang pemandangan
+        pIsi.color = hitam(0.42f)
+        c.drawPath(path, pIsi)
         val tajuk = listOf(
             "Wi‑Fi" to B.t("Rangkaian", "Network"),
             B.t("Bunyi", "Sound") to B.t("Speaker TV", "TV speakers"),
