@@ -98,7 +98,7 @@ class MainActivity : Activity() {
         setContentView(akar)
         skrin.requestFocus()
 
-        tukarWallpaper(pref.getInt("wall", 0))
+        if (pref.getInt("tema", 0) == Skrin.TEMA_PANGGUNG) muatLatarPanggung() else tukarWallpaper(pref.getInt("wall", 0))
 
         val f = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -186,10 +186,19 @@ class MainActivity : Activity() {
             runCatching {
                 val label = ri.loadLabel(pm).toString()
                 val (ikon, penuh) = Ikon.bina(ambilIkon(pm, ri))
-                App(ri.activityInfo.packageName, label, ikon, penuh)
+                App(ri.activityInfo.packageName, label, ikon, penuh, bannerApp(pm, ri))
             }.getOrNull()
         }.sortedBy { it.label.lowercase() }
     }
+
+    // Banner TV asli app (gambar lebar 16:9 yang dibekalkan oleh app Android TV), untuk tema Panggung
+    private fun bannerApp(pm: PackageManager, ri: ResolveInfo): Bitmap? = runCatching {
+        val d = ri.activityInfo.loadBanner(pm) ?: ri.activityInfo.applicationInfo.loadBanner(pm) ?: return null
+        val b = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+        d.setBounds(0, 0, 320, 180)
+        d.draw(android.graphics.Canvas(b))
+        b
+    }.getOrNull()
 
     private fun ambilIkon(pm: PackageManager, ri: ResolveInfo): Drawable {
         val ai = ri.activityInfo
@@ -482,15 +491,49 @@ class MainActivity : Activity() {
         val lama = pref.getInt("tema", 0)
         if (t == lama) return
         val e = pref.edit().putInt("tema", t)
-        if (t == Skrin.TEMA_NEON) {
-            // Simpan wallpaper semasa, guna latar Neon
-            e.putInt("wallSebelum", wallpaperSemasa()).apply()
-            tukarWallpaper(Wallpaper.NEON)
-        } else {
-            e.apply()
-            tukarWallpaper(pref.getInt("wallSebelum", 0).takeIf { it != Wallpaper.NEON } ?: 0)
+        // Simpan wallpaper tema Kaca putih sebelum bertukar ke tema lain
+        if (lama == 0) e.putInt("wallSebelum", wallpaperSemasa())
+        e.apply()
+        when (t) {
+            Skrin.TEMA_NEON -> tukarWallpaper(Wallpaper.NEON)
+            Skrin.TEMA_PANGGUNG -> muatLatarPanggung()
+            else -> tukarWallpaper(pref.getInt("wallSebelum", 0).takeIf { it != Wallpaper.NEON } ?: 0)
         }
         skrin.setTema(t)
+    }
+
+    // ----- Tema Panggung: pemandangan besar sebagai latar -----
+
+    fun latarPanggung(): Int = pref.getInt("latarPanggung", 0)
+
+    fun muatLatarPanggung() {
+        val i = latarPanggung()
+        thread {
+            val asal = Pemandangan.buat(i)
+            val b = Bitmap.createScaledBitmap(asal, LEBAR.toInt(), TINGGI.toInt(), true)
+            val k = Kabur.buat(b)
+            runOnUiThread { skrin.setWallpaper(b, k, false) }
+        }
+    }
+
+    fun tukarLatarPanggung() {
+        val i = (latarPanggung() + 1) % Pemandangan.BILANGAN
+        pref.edit().putInt("latarPanggung", i).apply()
+        muatLatarPanggung()
+        toast(Pemandangan.nama(i))
+    }
+
+    // ----- Kawalan radio (widget "Sedang dimainkan") -----
+
+    fun radioLangkau(arah: Int) {
+        val senarai = senaraiRadio ?: Radio.dariJson(pref.getString("radioSenarai", null))
+        if (senarai.isEmpty()) return
+        val i = senarai.indexOfFirst { it.url == radioKini?.url }
+        mainRadio(senarai[((if (i < 0) 0 else i + arah) % senarai.size + senarai.size) % senarai.size])
+    }
+
+    fun togolRadio() {
+        if (pemainRadio != null) hentiRadio() else stesenTerakhir()?.let { mainRadio(it) }
     }
 
     fun versi(): String = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"

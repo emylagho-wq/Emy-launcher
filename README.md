@@ -15,6 +15,9 @@ Launcher TV gaya iOS / tvOS dengan kesan kaca cecair (liquid glass) lutsinar:
 - Grid app 7 × 2 dengan ikon squircle gaya iOS, berhalaman (kiri/kanan), titik halaman berkaca
 - Dok berkaca di bawah untuk app kegemaran
 - Kanta fokus "cecair" yang meluncur dan meregang ikut D-pad, membesarkan latar di bawahnya
+- Tema **Panggung**: pemandangan besar yang bergerak perlahan, jam & tarikh kecil, rak kaca dengan
+  banner asli app, widget "Sedang dimainkan" untuk radio, dan Pusat kawalan (Wi‑Fi, bunyi, radio,
+  latar, screensaver, tetapan)
 - Dua tema (Tetapan → Tema): **Kaca putih** (minimalis) atau **Neon malam**: latar biru gelap
   bergrid bintik, ucapan besar, jam besar, butang "Sambung" untuk app terakhir, dan satu baris
   kad app bernombor yang bercahaya oren bila dipilih

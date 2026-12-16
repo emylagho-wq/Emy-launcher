@@ -17,6 +17,10 @@ object Pemandangan {
     private const val H = 720f
     const val BILANGAN = 6
 
+    private val NAMA_MS = listOf("Gunung berkabus", "Senja di tasik", "Laut tenang", "Bukit pasir malam", "Hutan pain", "Bukit hijau")
+    private val NAMA_EN = listOf("Misty mountains", "Lake sunset", "Calm sea", "Night dunes", "Pine forest", "Green hills")
+    fun nama(i: Int) = if (B.en) NAMA_EN[i % BILANGAN] else NAMA_MS[i % BILANGAN]
+
     fun buat(i: Int): Bitmap {
         val b = Bitmap.createBitmap(W.toInt(), H.toInt(), Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
