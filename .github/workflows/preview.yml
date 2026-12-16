@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/checkout@v6
         with:
-          ref: a5187c7023c2fb5de444d3f6cc8790982bc33cfc
+          ref: 0f0391aafad15d1ff0b874e6ac8edfe7c9e640c6
           path: src
       - uses: actions/setup-java@v5
         with:
@@ -46,53 +46,11 @@ jobs:
             adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 2
             adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.3; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.5
             adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 2
-            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.3; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.3; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.5
+            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.5
             adb shell input keyevent KEYCODE_DPAD_CENTER
-            sleep 12
-            adb exec-out screencap -p > gambar/1-cuaca.png
-            adb shell input keyevent KEYCODE_DPAD_UP; sleep 2
-            adb exec-out screencap -p > gambar/2-bar.png
-            adb shell input keyevent KEYCODE_DPAD_LEFT; sleep 0.5
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 2
-            adb shell input keyevent KEYCODE_MOVE_HOME; for i in 1 2 3 4 5 6 7 8 9 10 11; do adb shell input keyevent KEYCODE_DPAD_UP; done; sleep 0.5
-            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 3
-            adb exec-out screencap -p > gambar/a-siang-auto.png
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 2
-            adb shell input keyevent KEYCODE_MOVE_HOME; for i in 1 2 3 4 5 6 7 8 9 10 11; do adb shell input keyevent KEYCODE_DPAD_UP; done; sleep 0.5
-            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 3
-            adb exec-out screencap -p > gambar/b-siang-cerah.png
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 2
-            adb shell input keyevent KEYCODE_MOVE_HOME; for i in 1 2 3 4 5 6 7 8 9 10 11; do adb shell input keyevent KEYCODE_DPAD_UP; done; sleep 0.5
-            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 3
-            adb exec-out screencap -p > gambar/c-siang-berawan.png
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 2
-            adb shell input keyevent KEYCODE_MOVE_HOME; for i in 1 2 3 4 5 6 7 8 9 10 11; do adb shell input keyevent KEYCODE_DPAD_UP; done; sleep 0.5
-            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 3
-            adb exec-out screencap -p > gambar/d-senja-berawan.png
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 2
-            adb shell input keyevent KEYCODE_MOVE_HOME; for i in 1 2 3 4 5 6 7 8 9 10 11; do adb shell input keyevent KEYCODE_DPAD_UP; done; sleep 0.5
-            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 3
-            adb exec-out screencap -p > gambar/e-senja-cerah.png
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 2
-            adb shell input keyevent KEYCODE_MOVE_HOME; for i in 1 2 3 4 5 6 7 8 9 10 11; do adb shell input keyevent KEYCODE_DPAD_UP; done; sleep 0.5
-            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 3
-            adb exec-out screencap -p > gambar/f-senja-kabus.png
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 2
-            adb shell input keyevent KEYCODE_MOVE_HOME; for i in 1 2 3 4 5 6 7 8 9 10 11; do adb shell input keyevent KEYCODE_DPAD_UP; done; sleep 0.5
-            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 3
-            adb exec-out screencap -p > gambar/g-malam-kabus.png
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 2
-            adb shell input keyevent KEYCODE_MOVE_HOME; for i in 1 2 3 4 5 6 7 8 9 10 11; do adb shell input keyevent KEYCODE_DPAD_UP; done; sleep 0.5
-            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.25
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 3
-            adb exec-out screencap -p > gambar/h-malam-cerah.png
+            sleep 8
+            adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 3
+            adb exec-out screencap -p > gambar/1-neon.png
             adb logcat -d | grep -iE "EmyCuaca" > gambar/cuaca-log.txt || true
             adb logcat -d | grep -iE "EmyRadio|MediaPlayer|NuPlayer|AndroidRuntime" | tail -60 > gambar/radio-log.txt || true
             adb logcat -d -s AndroidRuntime:E > gambar/ralat.txt || true
