@@ -36,6 +36,7 @@ import kotlin.math.min
 class MainActivity : Activity() {
 
     private lateinit var skrin: Skrin
+    private lateinit var sesiMedia: SesiMedia
     private val pref by lazy { getSharedPreferences("emy", Context.MODE_PRIVATE) }
     private val utama = Handler(Looper.getMainLooper())
     private var perluMuat = true
@@ -96,6 +97,7 @@ class MainActivity : Activity() {
         if (pref.contains("cuacaKod")) skrin.setCuaca(pref.getInt("cuacaKod", 0), pref.getFloat("cuacaSuhu", 0f))
         skrin.setCuacaManual(pref.getInt("cuacaManual", -1))
         skrin.setMasaManual(pref.getInt("masaManual", -1))
+        sesiMedia = SesiMedia(this) { skrin.setMedia(it) }
         val akar = FrameLayout(this)
         akar.setBackgroundColor(Color.BLACK)
         // Lapisan langit 3D (GPU) di belakang, untuk tema Cuaca
@@ -122,6 +124,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         aturLangitGL()
+        sesiMedia.mula()
         skrin.requestFocus()
         skrin.mulaMasuk()
         if (perluMuat) muatApps()
@@ -155,6 +158,7 @@ class MainActivity : Activity() {
         hentiMuzik()
         hentiRadio()
         runCatching { unregisterReceiver(penerima) }
+        sesiMedia.henti()
         super.onDestroy()
     }
 
@@ -592,7 +596,7 @@ class MainActivity : Activity() {
 
     // ----- Tema Panggung: pemandangan besar sebagai latar -----
 
-    fun latarPanggung(): Int = pref.getInt("latarPanggung", 0)
+    fun latarPanggung(): Int = pref.getInt("latarPanggung", 6)
 
     fun muatLatarPanggung() {
         val i = latarPanggung()
@@ -610,6 +614,55 @@ class MainActivity : Activity() {
         muatLatarPanggung()
         toast(Pemandangan.nama(i))
     }
+
+    // ----- Media app lain (Spotify, YouTube Music...) -----
+
+    fun mediaKawal(i: Int) = sesiMedia.kawal(i)
+
+    fun mediaDibenarkan() = sesiMedia.dibenarkan()
+
+    fun aksesMedia() {
+        if (sesiMedia.dibenarkan()) { sesiMedia.mula(); toast(B.t("Akses muzik app lain sudah dihidupkan", "Other apps' music access is already on")); return }
+        toast(B.t("Hidupkan Emy TV dalam senarai Akses pemberitahuan", "Turn on Emy TV in the Notification access list"))
+        PenjagaHome.jeda(120_000)
+        runCatching { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) }
+            .onFailure {
+                runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))) }
+                toast(B.t("TV ini sembunyikan tetapan itu. Lihat README untuk cara guna komputer.", "This TV hides that setting. See README for the computer method."))
+            }
+    }
+
+    fun bukaPakej(p: String?) {
+        if (p == null) return
+        val pm = packageManager
+        val niat = pm.getLeanbackLaunchIntentForPackage(p) ?: pm.getLaunchIntentForPackage(p)
+        if (niat == null) { toast(B.t("App tak dijumpai", "App not found")); return }
+        runCatching { startActivity(niat.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
+    fun bukaKedai() = bukaPakej("com.android.vending")
+
+    /** "1.1 GB RAM · 22.6 GB storan bebas" */
+    fun infoStoran(): String = runCatching {
+        val am = getSystemService(android.app.ActivityManager::class.java)
+        val mi = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        val st = android.os.StatFs(filesDir.path)
+        val g = 1024.0 * 1024 * 1024
+        B.t("%.1f GB RAM · %.1f GB storan bebas", "%.1f GB RAM · %.1f GB storage free").format(mi.availMem / g, st.availableBytes / g)
+    }.getOrDefault("")
+
+    /** Peranti bunyi yang disambung: (nama, sedang digunakan). */
+    fun perantiAudio(): List<Pair<String, Boolean>> = runCatching {
+        val am = getSystemService(android.media.AudioManager::class.java)
+        val d = am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
+        val bt = d.filter { it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
+        val usb = d.filter { it.type == android.media.AudioDeviceInfo.TYPE_USB_HEADSET || it.type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES || it.type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET }
+        val luar = (bt + usb).distinctBy { it.productName.toString() }
+        val l = ArrayList<Pair<String, Boolean>>()
+        l.add(B.t("Speaker TV", "TV speakers") to luar.isEmpty())
+        for (x in luar) l.add(x.productName.toString() to true)
+        l
+    }.getOrDefault(listOf(B.t("Speaker TV", "TV speakers") to true))
 
     // ----- Kawalan radio (widget "Sedang dimainkan") -----
 

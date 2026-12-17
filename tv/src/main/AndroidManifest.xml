@@ -61,5 +61,15 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/penjaga_home" />
         </service>
+        <!-- Untuk paparan "Sedang dimainkan" dari app lain (pengguna perlu beri akses pemberitahuan) -->
+        <service
+            android:name=".PendengarMedia"
+            android:exported="true"
+            android:label="Emy TV"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

@@ -15,10 +15,10 @@ import kotlin.random.Random
 object Pemandangan {
     private const val W = 1280f
     private const val H = 720f
-    const val BILANGAN = 6
+    const val BILANGAN = 7
 
-    private val NAMA_MS = listOf("Gunung berkabus", "Senja di tasik", "Laut tenang", "Bukit pasir malam", "Hutan pain", "Bukit hijau")
-    private val NAMA_EN = listOf("Misty mountains", "Lake sunset", "Calm sea", "Night dunes", "Pine forest", "Green hills")
+    private val NAMA_MS = listOf("Gunung berkabus", "Senja di tasik", "Laut tenang", "Bukit pasir malam", "Hutan pain", "Bukit hijau", "Malam berbintang")
+    private val NAMA_EN = listOf("Misty mountains", "Lake sunset", "Calm sea", "Night dunes", "Pine forest", "Green hills", "Starry night")
     fun nama(i: Int) = if (B.en) NAMA_EN[i % BILANGAN] else NAMA_MS[i % BILANGAN]
 
     fun buat(i: Int): Bitmap {
@@ -31,6 +31,7 @@ object Pemandangan {
             2 -> laut(c, r)
             3 -> gurun(c, r)
             4 -> hutan(c, r)
+            6 -> bintang(c, r)
             else -> bukit(c, r)
         }
         return b
@@ -189,5 +190,58 @@ object Pemandangan {
         bulat(c, W * 0.22f, H * 0.5f, 40f, 0xFFFFF5E3.toInt())
         val warna = intArrayOf(0xFFC4DE9C.toInt(), 0xFF9BCB73.toInt(), 0xFF6BA857.toInt(), 0xFF467F41.toInt())
         for (i in 0 until 4) permatang(c, H * (0.6f + 0.11f * i), 44f, warna[i], r, 0f)
+    }
+
+    // Langit malam penuh bintang dengan jalur Bima Sakti dan banjaran gelap
+    private fun bintang(c: Canvas, r: Random) {
+        langit(c, intArrayOf(0xFF02040B.toInt(), 0xFF07102A.toInt(), 0xFF14223F.toInt()), floatArrayOf(0f, 0.6f, 1f))
+        // Jalur Bima Sakti: pepenjuru, cahaya lembut berlapis
+        c.save()
+        c.rotate(-28f, W * 0.5f, H * 0.45f)
+        for (k in 0 until 26) {
+            val x = -200f + k * 66f + r.nextFloat() * 40f
+            val y = H * 0.42f + (r.nextFloat() - 0.5f) * 70f
+            val warna = if (r.nextFloat() < 0.3f) 0xFFE9C9A8.toInt() else 0xFFB8C6F0.toInt()
+            cahaya(c, x, y, 120f + r.nextFloat() * 110f, warna, 0.10f + r.nextFloat() * 0.08f)
+        }
+        // Debu gelap di tengah jalur
+        for (k in 0 until 14) {
+            val x = -100f + k * 110f + r.nextFloat() * 60f
+            cahaya(c, x, H * 0.43f + (r.nextFloat() - 0.5f) * 30f, 50f + r.nextFloat() * 50f, 0xFF02040B.toInt(), 0.35f)
+        }
+        // Bintang rapat di dalam jalur
+        for (k in 0 until 1400) {
+            val x = -300f + r.nextFloat() * (W + 600f)
+            val g = (r.nextFloat() + r.nextFloat() + r.nextFloat() - 1.5f) * 120f
+            bulat(c, x, H * 0.42f + g, 0.5f + r.nextFloat() * 0.7f, alfa(Color.WHITE, 0.25f + r.nextFloat() * 0.55f))
+        }
+        c.restore()
+        // Bintang bertaburan seluruh langit
+        for (k in 0 until 900) {
+            val x = r.nextFloat() * W
+            val y = r.nextFloat() * H * 0.85f
+            val b = r.nextFloat()
+            val warna = when { b < 0.08f -> 0xFFFFD9B0.toInt(); b < 0.16f -> 0xFFBFD4FF.toInt(); else -> Color.WHITE }
+            val rr = if (b > 0.985f) 1.8f else 0.5f + r.nextFloat() * 0.9f
+            if (rr > 1.5f) cahaya(c, x, y, 9f, warna, 0.5f)
+            bulat(c, x, y, rr, alfa(warna, 0.35f + r.nextFloat() * 0.6f))
+        }
+        // Cahaya kaki langit dan banjaran gelap
+        kabus(c, H * 0.8f, 90f, 0xFF3A4E7A.toInt(), 0.45f)
+        permatang(c, H * 0.84f, 70f, 0xFF0B1426.toInt(), r)
+        permatang(c, H * 0.93f, 55f, 0xFF04070F.toInt(), r, 1.6f)
+        // Pokok kesepian di atas bukit
+        val px = W * 0.7f
+        val py = H * 0.86f
+        p.color = 0xFF030509.toInt()
+        c.drawRect(px - 3f, py - 70f, px + 3f, py + 20f, p)
+        for (k in 0 until 7) {
+            val t = k / 6f
+            val lebar = 46f * (1f - t) + 8f
+            val y = py - 30f - k * 15f
+            val path = Path()
+            path.moveTo(px - lebar, y + 18f); path.lineTo(px, y - 22f); path.lineTo(px + lebar, y + 18f); path.close()
+            c.drawPath(path, p)
+        }
     }
 }
