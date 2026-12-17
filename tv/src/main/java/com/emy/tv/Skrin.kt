@@ -2167,13 +2167,13 @@ class Skrin(private val act: MainActivity) : View(act) {
         val w = b.width * sk
         val h = b.height * sk
         kWall.set((LEBAR - w) / 2, (TINGGI - h) / 2, (LEBAR + w) / 2, (TINGGI + h) / 2)
-        pAmbien.alpha = (alfa * 150).toInt()
+        pAmbien.alpha = (alfa * 80).toInt()
         c.drawBitmap(b, null, kWall, pAmbien)
         pIsi.color = Color.WHITE
         pIsi.alpha = (alfa * 255).toInt()
-        pIsi.shader = RadialGradient(0f, TINGGI, 1100f, intArrayOf(alfa(am.warna, 0.55f), alfa(am.warna, 0f)), null, Shader.TileMode.CLAMP)
+        pIsi.shader = RadialGradient(0f, TINGGI, 1100f, intArrayOf(alfa(am.warna, 0.6f), alfa(am.warna, 0f)), null, Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, LEBAR, TINGGI, pIsi)
-        pIsi.shader = RadialGradient(LEBAR, TINGGI * 0.75f, 900f, intArrayOf(alfa(am.warna, 0.35f), alfa(am.warna, 0f)), null, Shader.TileMode.CLAMP)
+        pIsi.shader = RadialGradient(LEBAR, TINGGI * 0.75f, 900f, intArrayOf(alfa(am.warna, 0.42f), alfa(am.warna, 0f)), null, Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, LEBAR, TINGGI, pIsi)
         pIsi.shader = null
         pIsi.alpha = 255
@@ -2186,7 +2186,7 @@ class Skrin(private val act: MainActivity) : View(act) {
         ambienLama?.let { if (t < 1f) lukisSatuAmbien(c, it, 1f - t) }
         ambienKini?.let { lukisSatuAmbien(c, it, t) }
         // Gelapkan supaya kad dan dok menonjol
-        pIsi.shader = android.graphics.LinearGradient(0f, 0f, 0f, TINGGI, intArrayOf(hitam(0.35f), hitam(0.15f), hitam(0.6f)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+        pIsi.shader = android.graphics.LinearGradient(0f, 0f, 0f, TINGGI, intArrayOf(hitam(0.55f), hitam(0.35f), hitam(0.55f)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, LEBAR, TINGGI, pIsi)
         pIsi.shader = null
     }
@@ -2241,10 +2241,10 @@ class Skrin(private val act: MainActivity) : View(act) {
             val b = am.kabur
             val sk = max(kad.width() / b.width, kad.height() / b.height)
             k.set(kad.centerX() - b.width * sk / 2, kad.centerY() - b.height * sk / 2, kad.centerX() + b.width * sk / 2, kad.centerY() + b.height * sk / 2)
-            pAmbien.alpha = 200
+            pAmbien.alpha = 110
             c.drawBitmap(b, null, k, pAmbien)
         }
-        pIsi.shader = android.graphics.LinearGradient(0f, kad.top, 0f, kad.bottom, intArrayOf(hitam(0.05f), hitam(0.25f), hitam(0.75f)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+        pIsi.shader = android.graphics.LinearGradient(0f, kad.top, 0f, kad.bottom, intArrayOf(hitam(0.25f), hitam(0.45f), hitam(0.8f)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(kad, pIsi)
         pIsi.shader = null
 
