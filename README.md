@@ -98,3 +98,14 @@ adb shell pm enable com.google.android.tungsten.setupwraith
 
 > Pada sesetengah firmware Mi TV, mematikan launcher asal boleh menjejaskan ciri seperti
 > cadangan kandungan atau Google Assistant pada skrin utama. Cara A lebih selamat.
+
+### "Sedang dimainkan" dari Spotify / YouTube Music (tema Panggung)
+
+Supaya Emy TV boleh tunjuk lagu dari app lain (kulit album, tajuk, butang main/jeda), beri akses pemberitahuan:
+
+1. Pusat kawalan → butang bulat ♪ (**Muzik app lain**) → hidupkan **Emy TV** dalam senarai.
+2. Jika TV sembunyikan tetapan itu, guna komputer (ADB, sama seperti bahagian launcher di atas):
+
+```
+adb shell cmd notification allow_listener com.emy.tv/com.emy.tv.PendengarMedia
+```
