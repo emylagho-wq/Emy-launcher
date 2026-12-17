@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/checkout@v6
         with:
-          ref: a6d892876d04e1549815910caaf8ee38bfa7e14e
+          ref: 7e0e92eda8f3c0e07ed60ef148498ea1ee22f00a
           path: src
       - uses: actions/setup-java@v5
         with:
@@ -46,26 +46,17 @@ jobs:
             adb shell cmd notification allow_listener com.emy.tv/com.emy.tv.PendengarMedia || true
             adb shell am start -n com.emy.tv/.MainActivity
             sleep 25
-            adb exec-out screencap -p > gambar/p1-utama.png
-            adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 1
-            adb exec-out screencap -p > gambar/p1b-fokus.png
-            adb shell input keyevent KEYCODE_DPAD_UP; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 0.5
-            adb exec-out screencap -p > gambar/p1c-pil.png
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 3
-            adb exec-out screencap -p > gambar/p2-panel.png
-            adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 1
-            adb exec-out screencap -p > gambar/p2b-panel-bulat.png
-            adb shell input keyevent KEYCODE_DPAD_UP; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_UP; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_LEFT; sleep 0.5
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 12
-            adb exec-out screencap -p > gambar/p3-menu-radio.png
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 20
-            adb exec-out screencap -p > gambar/p4-radio.png
-            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 1
-            adb exec-out screencap -p > gambar/p5-dengar.png
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 3
-            adb exec-out screencap -p > gambar/p6-besar.png
-            adb shell input keyevent KEYCODE_BACK; sleep 2
-            adb exec-out screencap -p > gambar/p7-balik.png
+            adb exec-out screencap -p > gambar/s1-utama.png
+            adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 2
+            adb exec-out screencap -p > gambar/s2-kanan.png
+            adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 2
+            adb exec-out screencap -p > gambar/s3-semua.png
+            adb shell input keyevent KEYCODE_DPAD_LEFT; sleep 2
+            adb exec-out screencap -p > gambar/s4-tetapan.png
+            adb shell input keyevent KEYCODE_DPAD_UP; sleep 1
+            adb exec-out screencap -p > gambar/s5-atas.png
+            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 2
+            adb exec-out screencap -p > gambar/s6-menu.png
             adb logcat -d | grep -iE "EmyRadio|AndroidRuntime" | tail -60 > gambar/radio-log.txt || true
             adb logcat -d -s AndroidRuntime:E > gambar/ralat.txt || true
       - name: Simpan dalam branch
