@@ -198,7 +198,7 @@ class Skrin(private val act: MainActivity) : View(act) {
     private var media: Media? = null
     private var besar = false // paparan "Sedang dimainkan" penuh
     private var teksRangkaian: String? = null
-    private var rangkaianMs = 0L
+    private var jaringanMs = 0L
 
     // Butang atas dari kiri ke kanan: radio (2), wallpaper (0), tetapan (1).
     // Tema Neon tiada butang wallpaper (latarnya tetap).
@@ -358,9 +358,9 @@ class Skrin(private val act: MainActivity) : View(act) {
         invalidate()
     }
 
-    private fun rangkaian(): String {
+    private fun teksJaringan(): String {
         val kini = SystemClock.uptimeMillis()
-        if (kini - rangkaianMs > 5000) { rangkaianMs = kini; teksRangkaian = act.jenisRangkaian() }
+        if (kini - jaringanMs > 5000) { jaringanMs = kini; teksRangkaian = act.jenisRangkaian() }
         return teksRangkaian ?: B.t("Tiada rangkaian", "No network")
     }
 
@@ -2306,7 +2306,7 @@ class Skrin(private val act: MainActivity) : View(act) {
                     pTeks.typeface = tfSedang
                     pTeks.textSize = 24f
                     pTeks.color = warna
-                    val t = if (i == 0) B.t("Kedai", "Store") else rangkaian()
+                    val t = if (i == 0) B.t("Kedai", "Store") else teksJaringan()
                     c.drawText(TextUtils.ellipsize(t, pTeks, k.width() - 74f, TextUtils.TruncateAt.END).toString(), ix + 26f, cy + 9f, pTeks)
                 }
                 2 -> glifKawalan(c, k.centerX(), cy, warna)
@@ -2454,7 +2454,7 @@ class Skrin(private val act: MainActivity) : View(act) {
         val m = mediaKini()
         val tajuk = listOf(
             "" to "",
-            "Wi‑Fi" to rangkaian(),
+            "Wi‑Fi" to teksJaringan(),
             B.t("Bunyi", "Audio") to (audioPanel ?: B.t("Speaker TV", "TV speakers")),
             "Screensaver" to B.t("Mula sekarang", "Start now"),
             B.t("Latar", "Wallpaper") to Pemandangan.nama(act.latarPanggung()),
