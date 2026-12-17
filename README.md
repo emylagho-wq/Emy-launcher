@@ -109,3 +109,16 @@ Supaya Emy TV boleh tunjuk lagu dari app lain (kulit album, tajuk, butang main/j
 ```
 adb shell cmd notification allow_listener com.emy.tv/com.emy.tv.PendengarMedia
 ```
+
+### Matikan "TV tutup sendiri"
+
+Emy TV → Tetapan → **TV tutup sendiri** → *Jangan biar TV tutup sendiri* (hidup secara asal). Ini kekalkan skrin hidup semasa Emy TV dibuka.
+
+Supaya TV tak tutup sendiri langsung (termasuk semasa tonton app lain):
+
+- Di TV: Tetapan → Sistem → Kuasa & tenaga → Penjimat tenaga / "Matikan paparan" → **Tidak sekali-kali**, atau
+- Melalui komputer (sekali sahaja), kemudian pilih semula pilihan di atas dalam Emy TV:
+
+```
+adb shell pm grant com.emy.tv android.permission.WRITE_SECURE_SETTINGS
+```

@@ -125,6 +125,7 @@ class MainActivity : Activity() {
         super.onResume()
         aturLangitGL()
         sesiMedia.mula()
+        aturJagaSkrin()
         skrin.requestFocus()
         skrin.mulaMasuk()
         if (perluMuat) muatApps()
@@ -588,6 +589,7 @@ class MainActivity : Activity() {
             Skrin.TEMA_NEON -> tukarWallpaper(Wallpaper.NEON)
             Skrin.TEMA_PANGGUNG -> muatLatarPanggung()
             Skrin.TEMA_CUACA -> { tukarWallpaper(Wallpaper.NEON); muatCuaca() } // langit dilukis sendiri
+            Skrin.TEMA_SOROTAN -> tukarWallpaper(Wallpaper.NEON) // latar dilukis ikut app yang dipilih
             else -> tukarWallpaper(pref.getInt("wallSebelum", 0).takeIf { it != Wallpaper.NEON } ?: 0)
         }
         skrin.setTema(t)
@@ -613,6 +615,67 @@ class MainActivity : Activity() {
         pref.edit().putInt("latarPanggung", i).apply()
         muatLatarPanggung()
         toast(Pemandangan.nama(i))
+    }
+
+    // ----- TV tutup sendiri -----
+    // Skrin dibiarkan hidup semasa Emy TV dibuka. Jika kebenaran WRITE_SECURE_SETTINGS diberi
+    // (sekali sahaja melalui komputer, lihat README), tetapan tidur TV juga dimatikan sepenuhnya.
+
+    fun jagaSkrin(): Boolean = pref.getBoolean("jagaSkrin", true)
+
+    fun bolehTulisSistem() = checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == PackageManager.PERMISSION_GRANTED
+
+    private fun aturJagaSkrin() {
+        val w = window ?: return
+        if (jagaSkrin()) {
+            w.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            if (bolehTulisSistem()) matikanTidurSistem()
+        } else w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    private fun matikanTidurSistem() {
+        val cr = contentResolver
+        val e = pref.edit()
+        // Simpan nilai asal sekali supaya boleh dipulihkan
+        if (!pref.contains("asalAttentive")) {
+            e.putString("asalAttentive", Settings.Secure.getString(cr, "attentive_timeout") ?: "")
+            e.putString("asalSleep", Settings.Secure.getString(cr, "sleep_timeout") ?: "")
+            e.putString("asalSkrin", Settings.System.getString(cr, Settings.System.SCREEN_OFF_TIMEOUT) ?: "")
+            e.apply()
+        }
+        runCatching { Settings.Secure.putString(cr, "attentive_timeout", "-1") }
+        runCatching { Settings.Secure.putString(cr, "sleep_timeout", "-1") }
+        runCatching { Settings.System.putString(cr, Settings.System.SCREEN_OFF_TIMEOUT, Int.MAX_VALUE.toString()) }
+    }
+
+    private fun pulihkanTidurSistem() {
+        if (!bolehTulisSistem() || !pref.contains("asalAttentive")) return
+        val cr = contentResolver
+        fun letak(jadual: Int, nama: String, kunci: String) {
+            val v = pref.getString(kunci, "") ?: ""
+            runCatching {
+                when (jadual) {
+                    0 -> Settings.Secure.putString(cr, nama, v.ifEmpty { null })
+                    else -> if (v.isNotEmpty()) Settings.System.putString(cr, nama, v)
+                }
+            }
+        }
+        letak(0, "attentive_timeout", "asalAttentive")
+        letak(0, "sleep_timeout", "asalSleep")
+        letak(1, Settings.System.SCREEN_OFF_TIMEOUT, "asalSkrin")
+        pref.edit().remove("asalAttentive").remove("asalSleep").remove("asalSkrin").apply()
+    }
+
+    fun tukarJagaSkrin(hidup: Boolean) {
+        pref.edit().putBoolean("jagaSkrin", hidup).apply()
+        if (!hidup) pulihkanTidurSistem()
+        aturJagaSkrin()
+        toast(when {
+            !hidup -> B.t("TV ikut tetapan tidur asal", "TV follows its own sleep settings")
+            bolehTulisSistem() -> B.t("TV tak akan tutup sendiri lagi", "The TV won't turn itself off anymore")
+            else -> B.t("Skrin kekal hidup semasa Emy TV dibuka. Untuk app lain, tukar juga dalam Tetapan TV.",
+                "Screen stays on while Emy TV is open. For other apps, also change it in TV Settings.")
+        })
     }
 
     // ----- Media app lain (Spotify, YouTube Music...) -----
