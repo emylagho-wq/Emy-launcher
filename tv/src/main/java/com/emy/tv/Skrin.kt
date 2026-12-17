@@ -2153,6 +2153,7 @@ class Skrin(private val act: MainActivity) : View(act) {
             c.drawBitmap(seni, kSrc, kotak, pSeni)
             c.restore()
         } else {
+            pIsi.color = Color.WHITE
             pIsi.shader = android.graphics.LinearGradient(kotak.left, kotak.top, kotak.right, kotak.bottom, 0xFFFF8A3D.toInt(), m.warna, Shader.TileMode.CLAMP)
             c.drawPath(pathSeni, pIsi)
             pIsi.shader = null
@@ -2488,7 +2489,7 @@ class Skrin(private val act: MainActivity) : View(act) {
                 // Jubin sedang dimainkan
                 k2.set(k.left + 22f, k.top + 22f, k.left + 122f, k.top + 122f)
                 if (m != null) lukisSeni(c, m, RectF(k2), 14f)
-                else { pIsi.color = putih(0.18f); c.drawRoundRect(k2, 14f, 14f, pIsi); glifNota(c, k2.centerX() - 4f, k2.centerY(), Color.WHITE) }
+                else { pIsi.color = if (fokus) hitam(0.08f) else putih(0.18f); c.drawRoundRect(k2, 14f, 14f, pIsi); glifNota(c, k2.centerX() - 4f, k2.centerY(), warna) }
                 if (m != null) {
                     // Kawalan kecil di sebelah kulit album
                     for (j in 0..2) {
