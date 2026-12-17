@@ -55,7 +55,7 @@ jobs:
             adb exec-out screencap -p > gambar/p2-panel.png
             adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 1
             adb exec-out screencap -p > gambar/p2b-panel-bulat.png
-            adb shell input keyevent KEYCODE_DPAD_UP; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_UP; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_LEFT; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_UP; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_LEFT; sleep 0.5
+            adb shell input keyevent KEYCODE_DPAD_UP; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_UP; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_LEFT; sleep 0.5
             adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 12
             adb exec-out screencap -p > gambar/p3-menu-radio.png
             adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 20
