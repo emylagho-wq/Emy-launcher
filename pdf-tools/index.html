@@ -641,7 +641,7 @@ function edit(el,mode){
   const ed=$('.ed',body),stage=$('.stage',body),layer=$('.layer',body),panel=$('.panel',body),tx=$('#tx',body),out=$('.out',body);
   const FF={Helvetica:'Arial,Helvetica,sans-serif',TimesRoman:'"Times New Roman",Times,serif',Courier:'"Courier New",Courier,monospace'};
   const TC=['#000000','#1a4fd6','#d62a1a','#0a7d3c'],HC=['#ffe14a','#7df08a','#ff9ad5','#7ad3ff'];
-  singlePdf(el,async({f,b,d})=>{E={b,d,name:base(f.name),n:d.numPages,cur:1,items:[],W:1,H:1};sel=null;ed.hidden=false;out.replaceChildren();await show(1);
+  singlePdf(el,async({f,b,d})=>{E={b,d,name:base(f.name),n:d.numPages,cur:1,items:[],W:1,H:1};sel=null;ed.hidden=false;out.replaceChildren();await show(1);busy(false);
     if(pendingStamp){const u=pendingStamp;pendingStamp=null;await addImg(u,visY());toast('Cop ditambah — seret ke tempat yang anda mahu')}
     else if(mode==='sign'){const u=await signature();if(u)await addImg(u,visY())}});
   async function show(n){
@@ -690,14 +690,13 @@ function edit(el,mode){
     const dv=e.target.closest('.it');if(!dv){select(null);return}
     e.preventDefault();const it=E.items.find(i=>i.id==dv.dataset.id);if(sel!==it)select(it);
     const rs=e.target.classList.contains('hd'),r=stage.getBoundingClientRect(),sx=e.clientX,sy=e.clientY,o={...it},ow=dv.offsetWidth;
-    dv.setPointerCapture(e.pointerId);
-    const mv=ev=>{const dx=(ev.clientX-sx)/r.width,dy=(ev.clientY-sy)/r.height;
+    const mv=ev=>{if(ev.cancelable)ev.preventDefault();const dx=(ev.clientX-sx)/r.width,dy=(ev.clientY-sy)/r.height;
       if(rs){if(it.type==='text'){it.size=Math.min(200,Math.max(4,o.size*(ow+dx*r.width)/ow));$('#ts',body).value=Math.round(it.size)}
         else{it.w=Math.max(.02,o.w+dx);it.h=it.type==='img'?o.h*it.w/o.w:Math.max(.008,o.h+dy)}}
       else{it.x=Math.min(.98,Math.max(-.2,o.x+dx));it.y=Math.min(.98,Math.max(-.05,o.y+dy))}
       place(dv,it)};
-    const up=()=>{dv.removeEventListener('pointermove',mv);dv.removeEventListener('pointerup',up);dv.removeEventListener('pointercancel',up)};
-    dv.addEventListener('pointermove',mv);dv.addEventListener('pointerup',up);dv.addEventListener('pointercancel',up);
+    const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};
+    addEventListener('pointermove',mv,{passive:false});addEventListener('pointerup',up);addEventListener('pointercancel',up);
   });
   tx.oninput=()=>{if(sel){sel.text=tx.value;place(elOf(sel),sel)}};
   $('#tf',body).onchange=e=>{if(sel){sel.font=e.target.value;place(elOf(sel),sel)}};
@@ -972,16 +971,19 @@ function stampModal(){return new Promise(res=>{const m=$('#stM');m.hidden=false;
 const SIGK='emypdf.signature';
 function signature(){return new Promise(res=>{
   const m=$('#sigM'),c=$('#sigC'),x=c.getContext('2d');let col='#10223a',drawn=false,pts=null;
-  m.hidden=false;c.width=c.clientWidth*dpr;c.height=c.clientHeight*dpr;x.clearRect(0,0,c.width,c.height);
+  busy(false);m.hidden=false;c.width=c.clientWidth*dpr;c.height=c.clientHeight*dpr;x.clearRect(0,0,c.width,c.height);
   let last=null;try{last=localStorage.getItem(SIGK)}catch(e){}
   $('#sigLast').hidden=!last;
   const sw=$('#sigSw');sw.innerHTML=['#10223a','#1a4fd6','#000000'].map((v,i)=>`<button class="sw${i?'':' on'}" data-c="${v}" style="background:${v}" type="button" aria-label="Warna ${v}"></button>`).join('');
   sw.onclick=e=>{const b=e.target.closest('.sw');if(!b)return;col=b.dataset.c;sw.querySelectorAll('.sw').forEach(s=>s.classList.toggle('on',s===b))};
-  const P=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*dpr,(e.clientY-r.top)*dpr]};
-  c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);pts=[P(e)];x.beginPath();x.arc(pts[0][0],pts[0][1],1.3*dpr,0,7);x.fillStyle=col;x.fill();drawn=true};
-  c.onpointermove=e=>{if(!pts)return;const p=P(e),q=pts[pts.length-1];x.strokeStyle=col;x.lineWidth=2.6*dpr;x.lineCap=x.lineJoin='round';x.beginPath();x.moveTo(q[0],q[1]);x.lineTo(p[0],p[1]);x.stroke();pts.push(p)};
-  c.onpointerup=c.onpointercancel=()=>{pts=null};
-  const close=v=>{m.hidden=true;c.onpointerdown=c.onpointermove=c.onpointerup=null;res(v)};
+  const P=e=>{const r=c.getBoundingClientRect(),t=e.touches&&e.touches[0]||e,sx=c.width/r.width,sy=c.height/r.height;return[(t.clientX-r.left)*sx,(t.clientY-r.top)*sy]};
+  const mv=e=>{if(!pts)return;if(e.cancelable)e.preventDefault();const p=P(e),q=pts[pts.length-1];x.strokeStyle=col;x.lineWidth=2.6*dpr;x.lineCap=x.lineJoin='round';x.beginPath();x.moveTo(q[0],q[1]);x.lineTo(p[0],p[1]);x.stroke();pts.push(p)};
+  const end=()=>{if(!pts)return;pts=null;removeEventListener('pointermove',mv);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);removeEventListener('touchmove',mv);removeEventListener('touchend',end);removeEventListener('touchcancel',end)};
+  const down=e=>{if(e.cancelable)e.preventDefault();pts=[P(e)];x.beginPath();x.arc(pts[0][0],pts[0][1],1.3*dpr,0,7);x.fillStyle=col;x.fill();drawn=true;
+    if(window.PointerEvent){addEventListener('pointermove',mv,{passive:false});addEventListener('pointerup',end);addEventListener('pointercancel',end)}
+    else{addEventListener('touchmove',mv,{passive:false});addEventListener('touchend',end);addEventListener('touchcancel',end)}};
+  if(window.PointerEvent)c.addEventListener('pointerdown',down,{passive:false});else c.addEventListener('touchstart',down,{passive:false});
+  const close=v=>{m.hidden=true;end();c.removeEventListener('pointerdown',down);c.removeEventListener('touchstart',down);res(v)};
   $('#sigClr').onclick=()=>{x.clearRect(0,0,c.width,c.height);drawn=false};
   $('#sigX').onclick=()=>close(null);
   $('#sigLast').onclick=()=>close(last);
