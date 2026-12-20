@@ -20,13 +20,15 @@ jobs:
               return json.load(urllib.request.urlopen(urllib.request.Request(u, headers=UA)))
           tajuk = set()
           for q in ["adhan", "azan", "adzan", "athan", "call to prayer", "adhan fajr", "azan subuh", "ezan", "muezzin"]:
-              r = get({"action": "query", "list": "search", "srsearch": q + " filetype:audio", "srnamespace": 6, "srlimit": 50, "format": "json"})
+              r = get({"action": "query", "list": "search", "srsearch": q + " filemime:audio", "srnamespace": 6, "srlimit": 50, "format": "json"})
+              if "query" not in r: print("RALAT", q, json.dumps(r)[:500]); continue
               for h in r["query"]["search"]:
                   tajuk.add(h["title"])
           tajuk = sorted(tajuk)
           out = []
           for i in range(0, len(tajuk), 40):
               r = get({"action": "query", "titles": "|".join(tajuk[i:i+40]), "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata|mediatype", "format": "json"})
+              if "query" not in r: print("RALAT2", json.dumps(r)[:500]); continue
               for p in r["query"]["pages"].values():
                   ii = (p.get("imageinfo") or [{}])[0]
                   m = ii.get("extmetadata", {})
