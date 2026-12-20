@@ -2,55 +2,80 @@ name: Gambar Emy TV
 on:
   push:
     branches: [claude/emy-tv-preview]
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
-  semak:
+  gambar:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v6
-      - name: Muat turun & semak azan
+      - uses: actions/checkout@v6
+        with:
+          ref: 0902c53c579df4c154e444792750e83b8f843c92
+          path: src
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.10.2"
+      - run: cd src && gradle :tv:assembleDebug -Dorg.gradle.jvmargs=-Xmx2g
+      - name: Hidupkan KVM
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
-          pip install -q faster-whisper
-          mkdir -p azan
-          cd azan
-          dl() { curl -sSL -A "EmyTV-launcher-build/1.0" -o "$1" "$2"; }
-          dl madinah.ogg "https://upload.wikimedia.org/wikipedia/commons/7/7c/33937_ejaz215_call-to-prayer-from-the-prophet-s-mo.ogg"
-          dl makkah.webm "https://upload.wikimedia.org/wikipedia/commons/a/a7/Adhan%2C_Great_Mosque_of_Mecca_-_Jan_21%2C_2013.webm"
-          dl sabah.mp3 "https://upload.wikimedia.org/wikipedia/commons/2/27/Call_to_prayer_by_Sabah_Fakhry.mp3"
-          dl malmo-fajr.webm "https://upload.wikimedia.org/wikipedia/commons/b/b1/Eid_al-Fitr_Fajr_azan_at_Malm%C3%B6_Mosque_-_19_August_2012.webm"
-          dl aaqib.mp3 "https://upload.wikimedia.org/wikipedia/commons/7/7d/The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3"
-          dl makkah-maghrib.webm "https://upload.wikimedia.org/wikipedia/commons/6/6d/Maghrib_Adhan_at_the_Masjid_al_Haram%2C_Mecca_-_25_Feb%2C_2012.webm"
-          ls -la
-          for f in madinah.ogg makkah.webm sabah.mp3 malmo-fajr.webm aaqib.mp3 makkah-maghrib.webm; do
-            n="${f%.*}"
-            ffmpeg -v error -y -i "$f" -vn -ac 1 -ar 16000 "$n.wav"
-            ffmpeg -v error -y -i "$f" -vn -ac 1 -c:a libopus -b:a 48k "$n.opus"
-            ffmpeg -i "$n.wav" -af volumedetect -f null - 2>&1 | grep -E "mean_volume|max_volume" > "$n.vol.txt"
-            ffmpeg -i "$n.wav" -af silencedetect=n=-35dB:d=1 -f null - 2>&1 | grep silence_ > "$n.sil.txt" || true
-          done
-          python3 - <<'PY'
-          from faster_whisper import WhisperModel
-          import glob, json, wave, numpy as np
-          def baca(w):
-              with wave.open(w) as f:
-                  return np.frombuffer(f.readframes(f.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
-          m = WhisperModel("small", device="cpu", compute_type="int8")
-          for w in sorted(glob.glob("*.wav")):
-              segs, info = m.transcribe(baca(w), language="ar", beam_size=3, vad_filter=False)
-              with open(w[:-4] + ".teks.txt", "w") as f:
-                  for s in segs:
-                      f.write(f"{s.start:7.1f} {s.end:7.1f}  {s.text}\n")
-              print("siap", w)
-          PY
-          rm -f *.wav *.webm *.ogg *.mp3
-          ls -la
-      - name: Simpan
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            mkdir -p gambar
+            adb shell service call alarm 3 s16 Asia/Kuala_Lumpur || true
+            adb install -r src/tv/build/outputs/apk/debug/tv-debug.apk
+            adb push emy.xml /data/local/tmp/emy.xml
+            adb shell run-as com.emy.tv mkdir -p shared_prefs
+            adb shell run-as com.emy.tv cp /data/local/tmp/emy.xml shared_prefs/emy.xml
+            adb shell cmd notification allow_listener com.emy.tv/com.emy.tv.PendengarMedia || true
+            adb shell am start -n com.emy.tv/.MainActivity
+            sleep 25
+            adb shell input keyevent KEYCODE_DPAD_UP; sleep 1
+            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 2
+            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; sleep 1
+            adb exec-out screencap -p > gambar/z0-tetapan.png
+            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 2
+            adb exec-out screencap -p > gambar/z1-menu-azan.png
+            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; sleep 1
+            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 6
+            adb exec-out screencap -p > gambar/z2-azan-awal.png
+            sleep 50
+            adb exec-out screencap -p > gambar/z3-azan-tengah.png
+            sleep 45
+            adb exec-out screencap -p > gambar/z4-azan-subuh.png
+            adb shell input keyevent KEYCODE_BACK; sleep 3
+            adb exec-out screencap -p > gambar/z5-doa.png
+            adb shell input keyevent KEYCODE_BACK; sleep 3
+            adb exec-out screencap -p > gambar/z6-tanya.png
+            adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 1
+            adb exec-out screencap -p > gambar/z7-tanya-kanan.png
+            adb shell input keyevent KEYCODE_DPAD_LEFT; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 2
+            adb exec-out screencap -p > gambar/z8-alhamdulillah.png
+            adb shell dumpsys alarm | grep -A3 com.emy.tv | head -20 > gambar/penggera.txt || true
+            adb logcat -d | grep -iE "MediaPlayer|AudioTrack|NuPlayer|Codec" | tail -40 > gambar/bunyi.txt || true
+            adb logcat -d | grep -iE "EmyRadio|AndroidRuntime" | tail -60 > gambar/radio-log.txt || true
+            adb logcat -d -s AndroidRuntime:E > gambar/ralat.txt || true
+      - name: Simpan dalam branch
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f azan/
-          git commit -m "Semakan azan [skip ci]" || exit 0
+          git add -f gambar/
+          git commit -m "Gambar skrin Emy TV [skip ci]" || exit 0
           for n in 1 2 3 4 5; do git pull --rebase -X theirs -q && git push && break; sleep $((n*3)); done
