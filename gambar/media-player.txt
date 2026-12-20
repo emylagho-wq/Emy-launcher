@@ -1,0 +1,60 @@
+ Client
+  pid(2836), connId(1), status(0), looping(false)
+ NuPlayer
+  state(5), atEOS(0), looping(0), autoLoop(0)
+  mime(audio/mpeg)
+    decoder(OMX.google.mp3.decoder)
+ AudioOutput
+  stream type(3), left - right volume(1.000000, 1.000000)
+  msec per frame(0.022676), latency (531)
+  aux effect id(0), send level (0.000000)
+ AudioTrack::dump
+  id(16) status(0), state(0), session Id(17), flags(0)
+  stream type(3), left - right volume(1.000000, 1.000000)
+  format(0x1), channel mask(0x1), channel count(1)
+  sample rate(44100), original sample rate(44100), speed(1.000000)
+  frame count(22448), req. frame count(22448)
+  notif. frame count(11224), req. notif. frame count(0), req. notif. per buff(0)
+  latency (531), selected device Id(0), routed device Id(2)
+  output(13) AF latency (22) AF frame count(976) AF SampleRate(44100)
+
+ 7 registered handlers:
+  1: MediaClock: 0 messages processed
+  2: NuPlayerDriver Looper: 17 messages processed
+  3: generic: 6 messages processed
+  4: NuPlayerRenderer: 472 messages processed
+  5: NPDecoder: 786 messages processed
+  6: NPDecoder-CL: 699 messages processed
+  7: NPDecoder-CL: 1058 messages processed
+
+Decoder infos by media types:
+=============================
+
+Media type 'audio/3gpp':
+  Decoder "OMX.google.amrnb.decoder" supports
+    aliases: []
+    attributes: 0: [
+      encoder: 0,
+      vendor: 0,
+      software-only: 0,
+      hw-accelerated: 0 ]
+    owner: "default"
+    rank: 16
+    profile/levels: []
+    colors: []
+    details: AMessage(what = 0x00000000) = {
+        string bitrate-range = "4750-12200"
+        string max-channel-count = "1"
+        string sample-rate-ranges = "8000"
+      }
+
+Media type 'audio/amr-wb':
+  Decoder "OMX.google.amrwb.decoder" supports
+    aliases: []
+    attributes: 0: [
+      encoder: 0,
+      vendor: 0,
+      software-only: 0,
+      hw-accelerated: 0 ]
+    owner: "default"
+    rank: 16

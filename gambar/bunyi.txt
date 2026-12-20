@@ -1,0 +1,40 @@
+12-21 00:32:10.867   665   665 I AvrcpMediaPlayerList: init: Browsable Player list size is 0
+12-21 00:32:10.867   665   665 D AvrcpMediaPlayerList: Initializing list of current media players
+12-21 00:32:13.516   665   665 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_ADDED
+12-21 00:32:13.516   665   665 D AvrcpMediaPlayerList: Name of package changed: com.emy.tv
+12-21 00:32:19.692   665   665 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-21 00:32:19.692   665   665 D AvrcpMediaPlayerList: Name of package changed: com.android.vending
+12-21 00:32:19.742   665   665 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-21 00:32:19.742   665   665 D AvrcpMediaPlayerList: Name of package changed: com.google.android.gms
+12-21 00:32:19.799   665   665 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-21 00:32:19.799   665   665 D AvrcpMediaPlayerList: Name of package changed: com.google.android.gsf
+12-21 00:32:29.051   665   665 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-21 00:32:29.051   665   665 D AvrcpMediaPlayerList: Name of package changed: com.google.android.tv
+12-21 00:32:39.222   665   665 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-21 00:32:39.222   665   665 D AvrcpMediaPlayerList: Name of package changed: com.google.android.gms
+12-21 00:32:49.372   665   665 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-21 00:32:49.372   665   665 D AvrcpMediaPlayerList: Name of package changed: com.google.android.gms
+12-21 00:33:14.933   390  2738 D NuPlayerDriver: NuPlayerDriver(0xeffc00a0) created, clientPid(2836)
+12-21 00:33:14.980   397  1097 I OMXMaster: makeComponentInstance(OMX.google.mp3.decoder) in android.hardwar process
+12-21 00:33:14.998   397   774 E OMXNodeInstance: setConfig(0xebf40940:google.mp3.decoder, ConfigPriority(0x6f800002)) ERROR: Undefined(0x80001001)
+12-21 00:33:15.001   397   397 E OMXNodeInstance: getConfig(0xebf40940:google.mp3.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: Undefined(0x80001001)
+12-21 00:33:21.097   390  2441 I NuPlayerDriver:  NuPlayer
+12-21 00:33:21.097   390  2441 I NuPlayerDriver:   state(5), atEOS(0), looping(0), autoLoop(0)
+12-21 00:33:21.097   390  2441 I NuPlayerDriver:   mime(audio/mpeg)
+12-21 00:33:21.097   390  2441 I NuPlayerDriver:     decoder(OMX.google.mp3.decoder)
+12-21 00:33:21.146   665   665 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-21 00:33:21.146   665   665 D AvrcpMediaPlayerList: Name of package changed: com.google.android.gms
+12-21 00:33:25.663   665   665 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-21 00:33:25.663   665   665 D AvrcpMediaPlayerList: Name of package changed: com.google.android.gms
+12-21 00:33:33.964   665   665 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_REMOVED
+12-21 00:33:33.970   665   665 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_ADDED
+12-21 00:33:33.970   665   665 D AvrcpMediaPlayerList: Name of package changed: com.android.vending
+12-21 00:33:35.436   665   665 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-21 00:33:35.436   665   665 D AvrcpMediaPlayerList: Name of package changed: com.android.vending
+12-21 00:33:53.854   665   665 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_REMOVED
+12-21 00:33:53.884   665   665 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_ADDED
+12-21 00:33:53.884   665   665 D AvrcpMediaPlayerList: Name of package changed: com.android.vending
+12-21 00:33:55.989   665   665 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-21 00:33:55.989   665   665 D AvrcpMediaPlayerList: Name of package changed: com.android.vending
+12-21 00:33:59.321   665   665 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-21 00:33:59.321   665   665 D AvrcpMediaPlayerList: Name of package changed: com.android.vending
