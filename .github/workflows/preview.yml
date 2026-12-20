@@ -2,79 +2,45 @@ name: Gambar Emy TV
 on:
   push:
     branches: [claude/emy-tv-preview]
-  workflow_dispatch:
 permissions:
   contents: write
 jobs:
-  gambar:
+  cari:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/checkout@v6
-        with:
-          ref: ea70ee2b3c15039f9c6fb4434e8e444732677d47
-          path: src
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: "8.10.2"
-      - run: cd src && gradle :tv:assembleDebug -Dorg.gradle.jvmargs=-Xmx2g
-      - name: Hidupkan KVM
+      - name: Cari azan di Wikimedia Commons
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 30
-          target: android-tv
-          arch: x86
-          profile: tv_1080p
-          disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: |
-            mkdir -p gambar
-            adb shell service call alarm 3 s16 Asia/Kuala_Lumpur || true
-            adb install -r src/tv/build/outputs/apk/debug/tv-debug.apk
-            adb push emy.xml /data/local/tmp/emy.xml
-            adb shell run-as com.emy.tv mkdir -p shared_prefs
-            adb shell run-as com.emy.tv cp /data/local/tmp/emy.xml shared_prefs/emy.xml
-            adb shell cmd notification allow_listener com.emy.tv/com.emy.tv.PendengarMedia || true
-            adb shell am start -n com.emy.tv/.MainActivity
-            sleep 25
-            adb shell input keyevent KEYCODE_DPAD_UP; sleep 1
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 2
-            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; sleep 1
-            adb exec-out screencap -p > gambar/z0-tetapan.png
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 2
-            adb exec-out screencap -p > gambar/z1-menu-azan.png
-            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; sleep 1
-            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 6
-            adb exec-out screencap -p > gambar/z2-azan-awal.png
-            sleep 50
-            adb exec-out screencap -p > gambar/z3-azan-tengah.png
-            sleep 45
-            adb exec-out screencap -p > gambar/z4-azan-subuh.png
-            adb shell input keyevent KEYCODE_BACK; sleep 3
-            adb exec-out screencap -p > gambar/z5-doa.png
-            adb shell input keyevent KEYCODE_BACK; sleep 3
-            adb exec-out screencap -p > gambar/z6-tanya.png
-            adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 1
-            adb exec-out screencap -p > gambar/z7-tanya-kanan.png
-            adb shell input keyevent KEYCODE_DPAD_LEFT; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 2
-            adb exec-out screencap -p > gambar/z8-alhamdulillah.png
-            adb shell dumpsys alarm | grep -A3 com.emy.tv | head -20 > gambar/penggera.txt || true
-            adb logcat -d | grep -iE "EmyRadio|AndroidRuntime" | tail -60 > gambar/radio-log.txt || true
-            adb logcat -d -s AndroidRuntime:E > gambar/ralat.txt || true
-      - name: Simpan dalam branch
-        if: always()
+          mkdir -p gambar
+          python3 - <<'PY'
+          import json, urllib.request, urllib.parse
+          UA = {"User-Agent": "EmyTV-launcher-build/1.0 (github actions)"}
+          def get(params):
+              u = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(params)
+              return json.load(urllib.request.urlopen(urllib.request.Request(u, headers=UA)))
+          tajuk = set()
+          for q in ["adhan", "azan", "adzan", "athan", "call to prayer", "adhan fajr", "azan subuh", "ezan", "muezzin"]:
+              r = get({"action": "query", "list": "search", "srsearch": q + " filetype:audio", "srnamespace": 6, "srlimit": 50, "format": "json"})
+              for h in r["query"]["search"]:
+                  tajuk.add(h["title"])
+          tajuk = sorted(tajuk)
+          out = []
+          for i in range(0, len(tajuk), 40):
+              r = get({"action": "query", "titles": "|".join(tajuk[i:i+40]), "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata|mediatype", "format": "json"})
+              for p in r["query"]["pages"].values():
+                  ii = (p.get("imageinfo") or [{}])[0]
+                  m = ii.get("extmetadata", {})
+                  g = lambda k: (m.get(k, {}) or {}).get("value", "")
+                  out.append({"t": p["title"], "url": ii.get("url"), "mime": ii.get("mime"), "size": ii.get("size"),
+                              "dur": ii.get("duration"), "lic": g("LicenseShortName"), "artist": g("Artist")[:200],
+                              "desc": g("ImageDescription")[:300]})
+          json.dump(out, open("gambar/azan-commons.json", "w"), ensure_ascii=False, indent=1)
+          print(len(out))
+          PY
+      - name: Simpan
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f gambar/
-          git commit -m "Gambar skrin Emy TV [skip ci]" || exit 0
+          git commit -m "Hasil carian azan [skip ci]" || exit 0
           for n in 1 2 3 4 5; do git pull --rebase -X theirs -q && git push && break; sleep $((n*3)); done
