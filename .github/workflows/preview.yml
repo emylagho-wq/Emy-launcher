@@ -5,57 +5,49 @@ on:
 permissions:
   contents: write
 jobs:
-  cari:
+  semak:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
-      - name: Cari azan di Wikimedia Commons
+      - name: Muat turun & semak azan
         run: |
-          mkdir -p gambar
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install -q faster-whisper
+          mkdir -p azan
+          cd azan
+          dl() { curl -sSL -A "EmyTV-launcher-build/1.0" -o "$1" "$2"; }
+          dl madinah.ogg "https://upload.wikimedia.org/wikipedia/commons/7/7c/33937_ejaz215_call-to-prayer-from-the-prophet-s-mo.ogg"
+          dl makkah.webm "https://upload.wikimedia.org/wikipedia/commons/a/a7/Adhan%2C_Great_Mosque_of_Mecca_-_Jan_21%2C_2013.webm"
+          dl sabah.mp3 "https://upload.wikimedia.org/wikipedia/commons/2/27/Call_to_prayer_by_Sabah_Fakhry.mp3"
+          dl malmo-fajr.webm "https://upload.wikimedia.org/wikipedia/commons/b/b1/Eid_al-Fitr_Fajr_azan_at_Malm%C3%B6_Mosque_-_19_August_2012.webm"
+          dl aaqib.mp3 "https://upload.wikimedia.org/wikipedia/commons/7/7d/The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3"
+          dl makkah-maghrib.webm "https://upload.wikimedia.org/wikipedia/commons/6/6d/Maghrib_Adhan_at_the_Masjid_al_Haram%2C_Mecca_-_25_Feb%2C_2012.webm"
+          ls -la
+          for f in madinah.ogg makkah.webm sabah.mp3 malmo-fajr.webm aaqib.mp3 makkah-maghrib.webm; do
+            n="${f%.*}"
+            ffmpeg -v error -y -i "$f" -vn -ac 1 -ar 16000 "$n.wav"
+            ffmpeg -v error -y -i "$f" -vn -ac 1 -c:a libopus -b:a 48k "$n.opus"
+            ffmpeg -i "$n.wav" -af volumedetect -f null - 2>&1 | grep -E "mean_volume|max_volume" > "$n.vol.txt"
+            ffmpeg -i "$n.wav" -af silencedetect=n=-35dB:d=1 -f null - 2>&1 | grep silence_ > "$n.sil.txt" || true
+          done
           python3 - <<'PY'
-          import json, urllib.request, urllib.parse, time
-          UA = {"User-Agent": "EmyTV-launcher-build/1.0 (github actions)"}
-          def get(params):
-              u = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(params)
-              for cuba in range(6):
-                  try:
-                      return json.load(urllib.request.urlopen(urllib.request.Request(u, headers=UA)))
-                  except Exception as e:
-                      print("cuba lagi", e); time.sleep(5 + cuba * 5)
-              return {}
-          # Senarai fail dari kategori (tanpa enjin carian yang sibuk)
-          tajuk = set(); dilawat = set()
-          barisan = [("Category:Adhan", 0), ("Category:Audio files of adhan", 0), ("Category:Fajr", 0), ("Category:Muezzins", 0)]
-          while barisan:
-              kat, d = barisan.pop(0)
-              if kat in dilawat: continue
-              dilawat.add(kat)
-              r = get({"action": "query", "list": "categorymembers", "cmtitle": kat, "cmlimit": 500, "format": "json"})
-              for h in r.get("query", {}).get("categorymembers", []):
-                  t = h["title"]
-                  if h["ns"] == 14 and d < 2: barisan.append((t, d + 1))
-                  elif h["ns"] == 6 and t.lower().rsplit(".", 1)[-1] in ("mp3", "ogg", "oga", "opus", "wav", "flac", "webm"):
-                      tajuk.add(t)
-              time.sleep(1)
-          print("kategori", len(dilawat), "fail", len(tajuk))
-          tajuk = sorted(tajuk)
-          out = []
-          for i in range(0, len(tajuk), 40):
-              r = get({"action": "query", "titles": "|".join(tajuk[i:i+40]), "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata|mediatype", "format": "json"})
-              for p in r.get("query", {}).get("pages", {}).values():
-                  ii = (p.get("imageinfo") or [{}])[0]
-                  m = ii.get("extmetadata", {})
-                  g = lambda k: (m.get(k, {}) or {}).get("value", "")
-                  out.append({"t": p["title"], "url": ii.get("url"), "mime": ii.get("mime"), "size": ii.get("size"),
-                              "dur": ii.get("duration"), "lic": g("LicenseShortName"), "artist": g("Artist")[:200],
-                              "desc": g("ImageDescription")[:300]})
-          json.dump(out, open("gambar/azan-kategori.json", "w"), ensure_ascii=False, indent=1)
-          print(len(out))
+          from faster_whisper import WhisperModel
+          import glob, json
+          m = WhisperModel("small", device="cpu", compute_type="int8")
+          for w in sorted(glob.glob("*.wav")):
+              segs, info = m.transcribe(w, language="ar", beam_size=3, vad_filter=False)
+              with open(w[:-4] + ".teks.txt", "w") as f:
+                  for s in segs:
+                      f.write(f"{s.start:7.1f} {s.end:7.1f}  {s.text}\n")
+              print("siap", w)
           PY
+          rm -f *.wav *.webm *.ogg *.mp3
+          ls -la
       - name: Simpan
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f gambar/
-          git commit -m "Hasil carian azan [skip ci]" || exit 0
+          git add -f azan/
+          git commit -m "Semakan azan [skip ci]" || exit 0
           for n in 1 2 3 4 5; do git pull --rebase -X theirs -q && git push && break; sleep $((n*3)); done
