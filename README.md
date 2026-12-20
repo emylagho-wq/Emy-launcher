@@ -122,3 +122,12 @@ Supaya TV tak tutup sendiri langsung (termasuk semasa tonton app lain):
 ```
 adb shell pm grant com.emy.tv android.permission.WRITE_SECURE_SETTINGS
 ```
+
+### Azan — TV bangun sendiri waktu solat
+
+Emy TV → Tetapan → **Azan**: *Semua 5 waktu* (asal), *Subuh sahaja* atau *Mati*.
+
+Bila masuk waktu: TV bangun dari mod tidur, video yang sedang main berhenti, azan keluar di skrin dengan maksud dan jawapannya, kemudian doa selepas azan, dan akhir sekali TV tanya **"Dah solat?"** (*Belum* = diingatkan lagi 10 minit).
+
+- **Suara azan:** Emy TV tidak membawa rakaman azan (hak cipta rakaman). Simpan mana-mana fail azan (mp3) dalam TV dengan nama yang ada perkataan **azan** (contoh `azan.mp3`, `azan subuh.mp3`) — Emy TV akan jumpa sendiri, atau pilih dalam Tetapan → Azan → Suara azan. Tanpa fail, azan dipaparkan tanpa suara.
+- **Syarat:** TV perlu dalam mod tidur biasa (tekan butang power remote). Jangan cabut plug.

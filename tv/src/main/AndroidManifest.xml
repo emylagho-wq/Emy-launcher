@@ -13,6 +13,11 @@
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <!-- Pilihan: hanya aktif jika diberi melalui komputer (adb), untuk matikan "TV tutup sendiri" -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <!-- Azan: bangunkan TV pada waktu solat -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 
     <queries>
         <intent>
@@ -63,6 +68,30 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/penjaga_home" />
         </service>
+        <activity
+            android:name=".AzanActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape"
+            android:showWhenLocked="true"
+            android:taskAffinity="com.emy.tv.azan"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+            android:turnScreenOn="true" />
+
+        <receiver
+            android:name=".PenerimaAzan"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Untuk paparan "Sedang dimainkan" dari app lain (pengguna perlu beri akses pemberitahuan) -->
         <service
             android:name=".PendengarMedia"

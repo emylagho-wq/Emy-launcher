@@ -1073,6 +1073,7 @@ class Skrin(private val act: MainActivity) : View(act) {
             Pilihan(B.t("Bahasa: Melayu", "Language: English")) { menuBahasa() },
             Pilihan("Font: ${Huruf.nama(Huruf.pilih)}") { menuFont() },
             Pilihan(B.t("Lokasi waktu solat", "Prayer times location")) { menuLokasiSolat() },
+            Pilihan(B.t("Azan: ", "Adhan: ") + when (act.azanMod()) { 0 -> B.t("Mati", "Off"); 1 -> B.t("Subuh sahaja", "Fajr only"); else -> B.t("Semua 5 waktu", "All 5 prayers") }) { menuAzan() },
             Pilihan(B.t("Mula screensaver", "Start screensaver")) { act.mulaRehat() },
             Pilihan("Screensaver: ${teksMinit(act.minitRehat())}") { menuMasaRehat() },
             Pilihan(B.t("Muzik: ", "Music: ") + muzik) { menuMuzik() },
@@ -1107,6 +1108,28 @@ class Skrin(private val act: MainActivity) : View(act) {
             B.t("Cuaca (langit ikut cuaca sebenar)", "Weather (sky follows real weather)"),
             B.t("Sorotan (dok & pratonton besar)", "Spotlight (dock & big preview)"),
         ).mapIndexed { i, n -> Pilihan(if (i == tema) "$n  ✓" else n) { act.tukarTema(i) } }, tema)
+    }
+
+    private fun menuAzan() {
+        val m = act.azanMod()
+        val nama = listOf(B.t("Mati", "Off"), B.t("Subuh sahaja", "Fajr only"), B.t("Semua 5 waktu", "All 5 prayers"))
+        val l = ArrayList<Pilihan>()
+        for (i in listOf(2, 1, 0)) l.add(Pilihan((if (m == i) "✓  " else "     ") + nama[i]) { act.tukarAzanMod(i) })
+        l.add(Pilihan(B.t("Suara azan: ", "Adhan sound: ") + (act.namaFailAzan() ?: B.t("Tiada (senyap)", "None (silent)"))) { bukaSuaraAzan() })
+        l.add(Pilihan(B.t("▶  Cuba azan Subuh sekarang", "▶  Try Fajr adhan now")) { act.cubaAzan(0) })
+        l.add(Pilihan(B.t("▶  Cuba azan Zohor sekarang", "▶  Try Dhuhr adhan now")) { act.cubaAzan(2) })
+        bukaMenu(B.t("Azan · TV bangun sendiri", "Adhan · TV wakes itself"), l, when (m) { 2 -> 0; 1 -> 1; else -> 2 })
+    }
+
+    fun bukaSuaraAzan() {
+        if (!act.bolehBacaLagu()) return
+        val l = ArrayList<Pilihan>()
+        l.add(Pilihan(B.t("Auto: cari fail bernama \"azan\"", "Auto: find files named \"azan\"")) { act.pilihFailAzan(null, null) })
+        val calon = act.failAzan(false)
+        val lain = act.failAzan(true).filter { a -> calon.none { it.first == a.first } }
+        for ((u, n) in calon + lain) l.add(Pilihan("♪  $n") { act.pilihFailAzan(u, n) })
+        if (calon.isEmpty() && lain.isEmpty()) l.add(Pilihan(B.t("Tiada fail audio di TV. Lihat README.", "No audio files on the TV. See README.")) { })
+        bukaMenu(B.t("Suara azan", "Adhan sound"), l)
     }
 
     private fun menuTidur() {

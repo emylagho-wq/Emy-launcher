@@ -126,6 +126,7 @@ class MainActivity : Activity() {
         aturLangitGL()
         sesiMedia.mula()
         aturJagaSkrin()
+        JadualAzan.atur(this)
         skrin.requestFocus()
         skrin.mulaMasuk()
         if (perluMuat) muatApps()
@@ -617,6 +618,47 @@ class MainActivity : Activity() {
         toast(Pemandangan.nama(i))
     }
 
+    // ----- Azan -----
+
+    fun azanMod(): Int = JadualAzan.mod(this)
+
+    fun tukarAzanMod(m: Int) {
+        pref.edit().putInt("azanMod", m).apply()
+        JadualAzan.atur(this)
+        val s = JadualAzan.seterusnya(this)
+        toast(when {
+            m == 0 -> B.t("Azan dimatikan", "Adhan off")
+            s != null -> B.t("Azan seterusnya: ", "Next adhan: ") + Solat.nama(s.second) + " " +
+                java.text.SimpleDateFormat("HH:mm", B.locale).apply { timeZone = Solat.ZON }.format(java.util.Date(s.first))
+            else -> B.t("Azan dihidupkan", "Adhan on")
+        })
+    }
+
+    fun cubaAzan(solat: Int) {
+        startActivity(Intent(this, AzanActivity::class.java).putExtra("solat", solat).putExtra("mod", "azan"))
+    }
+
+    fun bolehBacaLagu(): Boolean {
+        if (adaIzinLagu()) return true
+        requestPermissions(arrayOf(izinLagu()), 9)
+        return false
+    }
+
+    fun failAzan(semua: Boolean): List<Pair<Uri, String>> = JadualAzan.senaraiFail(this, semua)
+
+    fun namaFailAzan(): String? {
+        val u = pref.getString("azanUri", null)
+        if (u != null) return pref.getString("azanNama", null) ?: B.t("Fail pilihan", "Chosen file")
+        return JadualAzan.senaraiFail(this).firstOrNull()?.second?.let { B.t("Auto: ", "Auto: ") + it }
+    }
+
+    fun pilihFailAzan(uri: Uri?, nama: String?) {
+        val e = pref.edit()
+        if (uri == null) e.remove("azanUri").remove("azanNama") else e.putString("azanUri", uri.toString()).putString("azanNama", nama)
+        e.apply()
+        toast(if (uri == null) B.t("Suara azan: cari sendiri fail bernama azan", "Adhan sound: auto-find files named azan") else B.t("Suara azan: ", "Adhan sound: ") + nama)
+    }
+
     // ----- TV tutup sendiri -----
     // Skrin dibiarkan hidup semasa Emy TV dibuka. Jika kebenaran WRITE_SECURE_SETTINGS diberi
     // (sekali sahaja melalui komputer, lihat README), tetapan tidur TV juga dimatikan sepenuhnya.
@@ -759,6 +801,11 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(kod: Int, izin: Array<out String>, hasil: IntArray) {
         super.onRequestPermissionsResult(kod, izin, hasil)
         val dapat = hasil.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        if (kod == 9) {
+            if (dapat) skrin.bukaSuaraAzan()
+            else toast(B.t("Tanpa kebenaran, azan dipaparkan tanpa suara", "Without permission, the adhan is shown without sound"))
+            return
+        }
         if (kod == 8) {
             if (dapat) laporGambar()
             else toast(B.t("Tanpa kebenaran, Pemandangan Emy akan digunakan", "Without permission, Emy scenery will be used"))
@@ -893,6 +940,7 @@ class MainActivity : Activity() {
     fun tukarLokasiSolat(i: Int) {
         pref.edit().putInt("solat", i).apply()
         skrin.kemasSolat()
+        JadualAzan.atur(this)
         toast(B.t("Waktu solat: ", "Prayer times: ") + Solat.LOKASI[i].nama)
         muatCuaca()
     }
