@@ -1,0 +1,2 @@
+[Parsed_volumedetect_0 @ 0x7f0e00002000] mean_volume: -16.4 dB
+[Parsed_volumedetect_0 @ 0x7f0e00002000] max_volume: -3.3 dB
