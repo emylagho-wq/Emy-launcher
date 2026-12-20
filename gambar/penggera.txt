@@ -1,0 +1,20 @@
+    RTC_WAKEUP #0: Alarm{e8a7e4 type 0 when 1797755460000 com.emy.tv}
+      tag=*walarm*:com.emy.tv/.AzanActivity
+      type=0 expectedWhenElapsed=+28m6s190ms expectedMaxWhenElapsed=+28m6s190ms whenElapsed=+28m6s190ms maxWhenElapsed=+28m6s190ms when=2026-12-20 16:31:00.000
+      window=0 repeatInterval=0 count=0 flags=0x3
+      Alarm clock:
+--
+        showIntent=PendingIntent{48f244d: PendingIntentRecord{e901b02 com.emy.tv startActivity}}
+      operation=PendingIntent{1224c13: PendingIntentRecord{e901b02 com.emy.tv startActivity}}
+Batch{87a5e50 num=2 start=5599670 end=6357102}:
+    ELAPSED #1: Alarm{6b6b849 type 3 when 5599670 com.google.android.gms}
+      tag=*alarm*:com.google.android.gms.common.operation.LOG_CORE_ANALYTICS
+--
+  Next wake from idle: Alarm{e8a7e4 type 0 when 1797755460000 com.emy.tv}
+    tag=*walarm*:com.emy.tv/.AzanActivity
+    type=0 expectedWhenElapsed=+28m6s190ms expectedMaxWhenElapsed=+28m6s190ms whenElapsed=+28m6s190ms maxWhenElapsed=+28m6s190ms when=2026-12-20 16:31:00.000
+    window=0 repeatInterval=0 count=0 flags=0x3
+    Alarm clock:
+--
+      showIntent=PendingIntent{48f244d: PendingIntentRecord{e901b02 com.emy.tv startActivity}}
+    operation=PendingIntent{1224c13: PendingIntentRecord{e901b02 com.emy.tv startActivity}}
