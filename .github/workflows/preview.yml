@@ -13,36 +13,43 @@ jobs:
         run: |
           mkdir -p gambar
           python3 - <<'PY'
-          import json, urllib.request, urllib.parse
+          import json, urllib.request, urllib.parse, time
           UA = {"User-Agent": "EmyTV-launcher-build/1.0 (github actions)"}
           def get(params):
               u = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(params)
-              return json.load(urllib.request.urlopen(urllib.request.Request(u, headers=UA)))
-          tajuk = set()
-          import time
-          for q in ["fajr", "subuh", "adhan fajr", "fajr adhan", "azan subuh", "azan", "adzan", "athan", "call to prayer", "khayrun min an-nawm", "prayer call mosque", "ezan sabah", "sabah ezani"]:
               for cuba in range(6):
-                  r = get({"action": "query", "list": "search", "srsearch": q + " filemime:audio", "srnamespace": 6, "srlimit": 50, "format": "json"})
-                  if "query" in r: break
-                  time.sleep(5 + cuba * 5)
-              time.sleep(2)
-              if False: r = get({"action": "query", "list": "search", "srsearch": q + " filemime:audio", "srnamespace": 6, "srlimit": 50, "format": "json"})
-              if "query" not in r: print("RALAT", q, json.dumps(r)[:500]); continue
-              for h in r["query"]["search"]:
-                  tajuk.add(h["title"])
+                  try:
+                      return json.load(urllib.request.urlopen(urllib.request.Request(u, headers=UA)))
+                  except Exception as e:
+                      print("cuba lagi", e); time.sleep(5 + cuba * 5)
+              return {}
+          # Senarai fail dari kategori (tanpa enjin carian yang sibuk)
+          tajuk = set(); dilawat = set()
+          barisan = [("Category:Adhan", 0), ("Category:Audio files of adhan", 0), ("Category:Fajr", 0), ("Category:Muezzins", 0)]
+          while barisan:
+              kat, d = barisan.pop(0)
+              if kat in dilawat: continue
+              dilawat.add(kat)
+              r = get({"action": "query", "list": "categorymembers", "cmtitle": kat, "cmlimit": 500, "format": "json"})
+              for h in r.get("query", {}).get("categorymembers", []):
+                  t = h["title"]
+                  if h["ns"] == 14 and d < 2: barisan.append((t, d + 1))
+                  elif h["ns"] == 6 and t.lower().rsplit(".", 1)[-1] in ("mp3", "ogg", "oga", "opus", "wav", "flac", "webm"):
+                      tajuk.add(t)
+              time.sleep(1)
+          print("kategori", len(dilawat), "fail", len(tajuk))
           tajuk = sorted(tajuk)
           out = []
           for i in range(0, len(tajuk), 40):
               r = get({"action": "query", "titles": "|".join(tajuk[i:i+40]), "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata|mediatype", "format": "json"})
-              if "query" not in r: print("RALAT2", json.dumps(r)[:500]); continue
-              for p in r["query"]["pages"].values():
+              for p in r.get("query", {}).get("pages", {}).values():
                   ii = (p.get("imageinfo") or [{}])[0]
                   m = ii.get("extmetadata", {})
                   g = lambda k: (m.get(k, {}) or {}).get("value", "")
                   out.append({"t": p["title"], "url": ii.get("url"), "mime": ii.get("mime"), "size": ii.get("size"),
                               "dur": ii.get("duration"), "lic": g("LicenseShortName"), "artist": g("Artist")[:200],
                               "desc": g("ImageDescription")[:300]})
-          json.dump(out, open("gambar/azan-commons.json", "w"), ensure_ascii=False, indent=1)
+          json.dump(out, open("gambar/azan-kategori.json", "w"), ensure_ascii=False, indent=1)
           print(len(out))
           PY
       - name: Simpan
