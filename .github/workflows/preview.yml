@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/checkout@v6
         with:
-          ref: d92d7979ab83d26f933d4e05c7d4f7eaf68ad553
+          ref: ea70ee2b3c15039f9c6fb4434e8e444732677d47
           path: src
       - uses: actions/setup-java@v5
         with:
@@ -46,17 +46,28 @@ jobs:
             adb shell cmd notification allow_listener com.emy.tv/com.emy.tv.PendengarMedia || true
             adb shell am start -n com.emy.tv/.MainActivity
             sleep 25
-            adb exec-out screencap -p > gambar/s1-utama.png
-            adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 2
-            adb exec-out screencap -p > gambar/s2-kanan.png
-            adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 2
-            adb exec-out screencap -p > gambar/s3-semua.png
-            adb shell input keyevent KEYCODE_DPAD_LEFT; sleep 2
-            adb exec-out screencap -p > gambar/s4-tetapan.png
             adb shell input keyevent KEYCODE_DPAD_UP; sleep 1
-            adb exec-out screencap -p > gambar/s5-atas.png
             adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 2
-            adb exec-out screencap -p > gambar/s6-menu.png
+            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; sleep 1
+            adb exec-out screencap -p > gambar/z0-tetapan.png
+            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 2
+            adb exec-out screencap -p > gambar/z1-menu-azan.png
+            adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.4; sleep 1
+            adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 6
+            adb exec-out screencap -p > gambar/z2-azan-awal.png
+            sleep 50
+            adb exec-out screencap -p > gambar/z3-azan-tengah.png
+            sleep 45
+            adb exec-out screencap -p > gambar/z4-azan-subuh.png
+            adb shell input keyevent KEYCODE_BACK; sleep 3
+            adb exec-out screencap -p > gambar/z5-doa.png
+            adb shell input keyevent KEYCODE_BACK; sleep 3
+            adb exec-out screencap -p > gambar/z6-tanya.png
+            adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 1
+            adb exec-out screencap -p > gambar/z7-tanya-kanan.png
+            adb shell input keyevent KEYCODE_DPAD_LEFT; sleep 0.5; adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 2
+            adb exec-out screencap -p > gambar/z8-alhamdulillah.png
+            adb shell dumpsys alarm | grep -A3 com.emy.tv | head -20 > gambar/penggera.txt || true
             adb logcat -d | grep -iE "EmyRadio|AndroidRuntime" | tail -60 > gambar/radio-log.txt || true
             adb logcat -d -s AndroidRuntime:E > gambar/ralat.txt || true
       - name: Simpan dalam branch
