@@ -219,8 +219,13 @@ class AzanActivity : Activity() {
         paparan.sedia(solat, Solat.format(w[solat]), lok.nama, mod == "tanya")
         if (mod == "tanya") return
         mintaFokus()
-        val atr = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+        runCatching {
+            val am = getSystemService(AudioManager::class.java)
+            if (am.getStreamVolume(AudioManager.STREAM_MUSIC) == 0)
+                android.widget.Toast.makeText(this, B.t("Bunyi TV sedang senyap — kuatkan volume untuk dengar azan", "TV volume is muted — turn it up to hear the adhan"), android.widget.Toast.LENGTH_LONG).show()
+        }
+        val atr = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
         val pilih = JadualAzan.suara(this)
         if (pilih == "senyap") { paparan.mulaAzan(0L); return }
         if (pilih == "asal") {
@@ -229,8 +234,13 @@ class AzanActivity : Activity() {
                 MediaPlayer.create(this, if (subuh) R.raw.azan_subuh else R.raw.azan_biasa, atr,
                     getSystemService(AudioManager::class.java).generateAudioSessionId())
             }.getOrNull()
-            if (mp == null) { paparan.mulaAzan(0L); return }
+            if (mp == null) {
+                android.widget.Toast.makeText(this, B.t("Suara azan gagal dimainkan", "Couldn't play the adhan sound"), android.widget.Toast.LENGTH_LONG).show()
+                paparan.mulaAzan(0L); return
+            }
             pemain = mp
+            mp.setVolume(1f, 1f)
+            mp.setOnErrorListener { _, a, b -> android.util.Log.w("EmyAzan", "ralat $a $b"); paparan.mulaAzan(0L); true }
             mp.setOnCompletionListener { paparan.azanTamat() }
             mp.start()
             paparan.mulaAzan(mp.duration.toLong(), if (subuh) TeksAzan.TANDA_SUBUH else TeksAzan.TANDA_BIASA,
@@ -254,7 +264,7 @@ class AzanActivity : Activity() {
         // Video atau lagu yang sedang dimainkan akan berhenti
         val am = getSystemService(AudioManager::class.java)
         val f = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
             .setOnAudioFocusChangeListener { }
             .build()
         fokus = f
