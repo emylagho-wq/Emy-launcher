@@ -390,6 +390,7 @@ class PaparanAzan(private val act: AzanActivity) : View(act) {
     }
 
     private fun latar(c: Canvas) {
+        p.color = Color.WHITE // alfa cat mempengaruhi kecerunan
         p.shader = LinearGradient(0f, 0f, 0f, H, 0xFF0B1020.toInt(), 0xFF1A2342.toInt(), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, W, H, p)
         p.shader = RadialGradient(W * 0.36f, H * 0.42f, 900f, intArrayOf(0x334F6BD8, 0x00000000), null, Shader.TileMode.CLAMP)
