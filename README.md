@@ -129,5 +129,10 @@ Emy TV → Tetapan → **Azan**: *Semua 5 waktu* (asal), *Subuh sahaja* atau *Ma
 
 Bila masuk waktu: TV bangun dari mod tidur, video yang sedang main berhenti, azan keluar di skrin dengan maksud dan jawapannya, kemudian doa selepas azan, dan akhir sekali TV tanya **"Dah solat?"** (*Belum* = diingatkan lagi 10 minit).
 
-- **Suara azan:** Emy TV tidak membawa rakaman azan (hak cipta rakaman). Simpan mana-mana fail azan (mp3) dalam TV dengan nama yang ada perkataan **azan** (contoh `azan.mp3`, `azan subuh.mp3`) — Emy TV akan jumpa sendiri, atau pilih dalam Tetapan → Azan → Suara azan. Tanpa fail, azan dipaparkan tanpa suara.
+- **Suara azan:** sudah ada dalam app — Zohor, Asar, Maghrib dan Isyak guna azan Masjid Nabawi (Madinah); Subuh guna azan Subuh berasingan (dengan *Aṣ-ṣalātu khairum minan-naum*). Tulisan di skrin bergerak ikut suara. Boleh tukar ke *Senyap* atau fail azan sendiri dalam Tetapan → Azan → Suara azan.
 - **Syarat:** TV perlu dalam mod tidur biasa (tekan butang power remote). Jangan cabut plug.
+
+### Kredit rakaman azan (Wikimedia Commons, CC BY 3.0)
+
+- Zohor–Isyak: "Call to prayer from the Prophet's Mosque" oleh **ejaz215**, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:33937_ejaz215_call-to-prayer-from-the-prophet-s-mo.ogg), lesen [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Diubah: dimampatkan ke Opus dan diselaraskan kekuatan bunyi.
+- Subuh: "Eid al-Fitr Fajr azan at Malmö Mosque – 19 August 2012" oleh **Islamic Center Malmö**, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Eid_al-Fitr_Fajr_azan_at_Malm%C3%B6_Mosque_-_19_August_2012.webm), lesen [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Diubah: audio sahaja, dipotong di akhir azan, dimampatkan ke Opus dan diselaraskan kekuatan bunyi.

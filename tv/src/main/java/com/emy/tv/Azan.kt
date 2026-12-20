@@ -61,6 +61,12 @@ object TeksAzan {
         return l
     }
 
+    /** Masa mula (saat) setiap lafaz dalam rakaman terbina, diakhiri masa tamat. */
+    val TANDA_BIASA = floatArrayOf(0f, 33f, 69f, 104f, 134f, 158f, 173f, 186.5f)
+    val TANDA_SUBUH = floatArrayOf(0f, 27f, 66f, 108f, 146f, 183f, 207f, 222f, 240f)
+    const val KREDIT_BIASA = "Suara azan: Masjid Nabawi, Madinah — ejaz215 (CC BY 3.0, Wikimedia Commons; dimampatkan)"
+    const val KREDIT_SUBUH = "Suara azan: Islamic Center Malmö (CC BY 3.0, Wikimedia Commons; dipotong & dimampatkan)"
+
     const val DOA_ARAB = "اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ، وَالصَّلَاةِ الْقَائِمَةِ، آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ، وَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي وَعَدْتَهُ"
     const val DOA_RUMI = "Allāhumma rabba hāżihid-daʿwatit-tāmmah, waṣ-ṣalātil-qāʾimah, āti Muḥammadanil-wasīlata wal-faḍīlah, wabʿaṡhu maqāmam maḥmūdanil-lażī waʿadtah."
     const val DOA_MAKSUD = "Ya Allah, Tuhan yang memiliki seruan yang sempurna ini dan solat yang akan didirikan, kurniakanlah kepada Nabi Muhammad al-wasilah dan kelebihan, dan bangkitkanlah baginda ke kedudukan terpuji yang telah Engkau janjikan."
@@ -133,16 +139,8 @@ object JadualAzan {
         pasang(c, System.currentTimeMillis() + minit * 60_000L, niat(c, solat, "tanya"))
     }
 
-    /** Cari fail azan pengguna dalam storan TV (nama mengandungi azan / adhan / adzan). */
-    fun cariFail(c: Context, subuh: Boolean): Uri? {
-        val pref = c.getSharedPreferences("emy", Context.MODE_PRIVATE)
-        pref.getString(if (subuh) "azanUriSubuh" else "azanUri", null)?.let { return Uri.parse(it) }
-        if (subuh) pref.getString("azanUri", null)?.let { return Uri.parse(it) }
-        val calon = senaraiFail(c)
-        val sub = calon.filter { it.second.contains("subuh", true) || it.second.contains("fajr", true) }
-        val biasa = calon - sub.toSet()
-        return (if (subuh) sub.firstOrNull() ?: biasa.firstOrNull() else biasa.firstOrNull() ?: sub.firstOrNull())?.first
-    }
+    /** Pilihan suara: "asal" (rakaman terbina), "senyap", atau URI fail pengguna. */
+    fun suara(c: Context): String = c.getSharedPreferences("emy", Context.MODE_PRIVATE).getString("azanSuara", "asal") ?: "asal"
 
     fun senaraiFail(c: Context, semua: Boolean = false): List<Pair<Uri, String>> {
         val hasil = ArrayList<Pair<Uri, String>>()
@@ -221,13 +219,29 @@ class AzanActivity : Activity() {
         paparan.sedia(solat, Solat.format(w[solat]), lok.nama, mod == "tanya")
         if (mod == "tanya") return
         mintaFokus()
-        val uri = runCatching { JadualAzan.cariFail(this, subuh) }.getOrNull()
-        if (uri == null) { paparan.mulaAzan(0L); return }
+        val atr = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+        val pilih = JadualAzan.suara(this)
+        if (pilih == "senyap") { paparan.mulaAzan(0L); return }
+        if (pilih == "asal") {
+            // Rakaman terbina: Subuh lain, Zohor hingga Isyak sama
+            val mp = runCatching {
+                MediaPlayer.create(this, if (subuh) R.raw.azan_subuh else R.raw.azan_biasa, atr,
+                    getSystemService(AudioManager::class.java).generateAudioSessionId())
+            }.getOrNull()
+            if (mp == null) { paparan.mulaAzan(0L); return }
+            pemain = mp
+            mp.setOnCompletionListener { paparan.azanTamat() }
+            mp.start()
+            paparan.mulaAzan(mp.duration.toLong(), if (subuh) TeksAzan.TANDA_SUBUH else TeksAzan.TANDA_BIASA,
+                if (subuh) TeksAzan.KREDIT_SUBUH else TeksAzan.KREDIT_BIASA)
+            return
+        }
+        val uri = Uri.parse(pilih)
         val mp = MediaPlayer()
         pemain = mp
         runCatching {
-            mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            mp.setAudioAttributes(atr)
             mp.setDataSource(this, uri)
             mp.setOnPreparedListener { it.start(); paparan.mulaAzan(it.duration.toLong()) }
             mp.setOnCompletionListener { paparan.azanTamat() }
@@ -300,10 +314,15 @@ class PaparanAzan(private val act: AzanActivity) : View(act) {
     }
 
     /** Mula paparan azan; panjang = tempoh fail audio (0 jika tiada audio, guna anggaran). */
-    fun mulaAzan(panjang: Long) {
+    private var tanda: FloatArray? = null
+    private var kredit = ""
+
+    fun mulaAzan(panjang: Long, tnd: FloatArray? = null, krd: String = "") {
+        tanda = tnd?.takeIf { it.size == lafaz.size + 1 }
+        kredit = krd
         val asas = (lafaz.sumOf { it.saat.toDouble() } * 1000).toLong()
         skala = if (panjang > 20_000L) panjang.toFloat() / asas else 1f
-        jumlahMs = (asas * skala).toLong()
+        jumlahMs = tanda?.let { (it.last() * 1000).toLong() } ?: (asas * skala).toLong()
         mulaMs = SystemClock.uptimeMillis()
         fasa = 1
         invalidate()
@@ -324,6 +343,14 @@ class PaparanAzan(private val act: AzanActivity) : View(act) {
 
     /** (indeks lafaz, ulangan semasa 0-based) pada masa sekarang. */
     private fun kedudukan(): Pair<Int, Int> {
+        tanda?.let { td ->
+            val sa = (SystemClock.uptimeMillis() - mulaMs) / 1000f
+            for (i in lafaz.indices) if (sa < td[i + 1]) {
+                val l = lafaz[i]
+                return i to min(l.kali - 1, ((sa - td[i]) / ((td[i + 1] - td[i]) / l.kali)).toInt().coerceAtLeast(0))
+            }
+            return lafaz.size to 0
+        }
         var ms = (SystemClock.uptimeMillis() - mulaMs).toFloat()
         for ((i, l) in lafaz.withIndex()) {
             val d = l.saat * 1000 * skala
@@ -439,6 +466,7 @@ class PaparanAzan(private val act: AzanActivity) : View(act) {
         c.drawRoundRect(140f, 900f, 1240f, 990f, 20f, 20f, p)
         teksTengah(c, if (solat == 0) TeksAzan.HADIS_SUBUH else TeksAzan.HADIS_LAIN, cx, 954f, 22f, 0xCCFFFFFF.toInt(), Huruf.biasa(), 1060f)
         senaraiKanan(c, if (fasa == 1) i else -1)
+        if (kredit.isNotEmpty()) teksTengah(c, kredit, 1580f, 1030f, 15f, 0x59FFFFFF, Huruf.biasa(), 640f)
     }
 
     private fun senaraiKanan(c: Canvas, semasa: Int) {

@@ -646,17 +646,15 @@ class MainActivity : Activity() {
 
     fun failAzan(semua: Boolean): List<Pair<Uri, String>> = JadualAzan.senaraiFail(this, semua)
 
-    fun namaFailAzan(): String? {
-        val u = pref.getString("azanUri", null)
-        if (u != null) return pref.getString("azanNama", null) ?: B.t("Fail pilihan", "Chosen file")
-        return JadualAzan.senaraiFail(this).firstOrNull()?.second?.let { B.t("Auto: ", "Auto: ") + it }
+    fun namaFailAzan(): String = when (val p = JadualAzan.suara(this)) {
+        "asal" -> B.t("Azan Madinah · Subuh lain", "Madinah adhan · separate Fajr")
+        "senyap" -> B.t("Senyap", "Silent")
+        else -> pref.getString("azanNama", null) ?: B.t("Fail saya", "My file")
     }
 
-    fun pilihFailAzan(uri: Uri?, nama: String?) {
-        val e = pref.edit()
-        if (uri == null) e.remove("azanUri").remove("azanNama") else e.putString("azanUri", uri.toString()).putString("azanNama", nama)
-        e.apply()
-        toast(if (uri == null) B.t("Suara azan: cari sendiri fail bernama azan", "Adhan sound: auto-find files named azan") else B.t("Suara azan: ", "Adhan sound: ") + nama)
+    fun pilihSuaraAzan(nilai: String, nama: String?) {
+        pref.edit().putString("azanSuara", nilai).putString("azanNama", nama).apply()
+        toast(B.t("Suara azan: ", "Adhan sound: ") + namaFailAzan())
     }
 
     // ----- TV tutup sendiri -----
