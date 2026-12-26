@@ -44,5 +44,6 @@ void main(){
   vec3 h = nada(c);
   if (uFoto > 0.5) h = bandar(d);
   if (uGambar > 0.5) h = texture2D(uTeks, vec2(0.5) + vec2(vP.x,-vP.y)*0.5*uPotong).rgb;      // gambar sendiri
+  h *= mix(1.0, 0.62, smoothstep(0.62, 1.0, vP.y));      // gelapkan tepi atas supaya bar status jelas
   gl_FragColor = vec4(mix(s, h, uSenja), 1.0);
 }
