@@ -76,6 +76,13 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
     private var cubaLagi = 0L
     private var tersentuh = 0L
 
+    // Penanda kereta ialah View biasa di atas peta: lebih licin dan jauh lebih ringan
+    // daripada menulis semula sumber peta pada setiap bingkai
+    private val penanda = android.widget.ImageView(act)
+    private var navLukis: Navigasi? = null
+    private var diLukis = 0.0
+    private var segLukis = 0
+
     // kedudukan dipapar (digerakkan licin antara dua bacaan GPS)
     private var pA = 0.0
     private var pO = 0.0
@@ -109,6 +116,7 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
             if (!tampak) return
             Choreographer.getInstance().postFrameCallback(this)
             langkahBingkai()
+            letakPenanda()
         }
     }
 
@@ -121,6 +129,10 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         mv = MapView(act, o)
         mv.onCreate(Bundle())
         addView(mv, fp(PENUH, PENUH))
+        penanda.setImageBitmap(gambarKereta())
+        penanda.cameraDistance = 8000f * resources.displayMetrics.density
+        penanda.visibility = View.INVISIBLE
+        addView(penanda, LayoutParams(104.px, 104.px))
         runCatching { OfflineManager.getInstance(act).setMaximumAmbientCacheSize(300L * 1024 * 1024, null) }
         binaUi()
         mv.addOnDidFailLoadingMapListener { Log.w("Peta", "gagal muat: $it") }
@@ -690,7 +702,7 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
                 tamat()
             } else {
                 if (n.sesat) kiraSemula(l)
-                lukisLaluan()
+                kemasLaluan(n)
                 kadNavigasi(n)
                 bilaNav()
             }
@@ -726,11 +738,43 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         pO = dari[1] + (ke[1] - dari[1]) * t
         val tp = min(1.0, t * 1.6)
         pR = (dari[2] + Geo.beza(dari[2], ke[2]) * tp + 360) % 360
-        sumber("saya")?.setGeoJson("""{"type":"Feature","properties":{"arah":$pR},"geometry":{"type":"Point","coordinates":[$pO,$pA]}}""")
         val z = zumSasar()
         zumKini += (z - zumKini) * 0.06
         if (ikut) peta?.moveCamera(CameraUpdateFactory.newCameraPosition(kamera()))
         if (kotlin.math.abs(z - zumKini) > 0.01 && t >= 1.0) lukisAkhir = min(lukisAkhir, mula + tempoh)
+    }
+
+    private fun letakPenanda() {
+        val m = peta
+        if (m == null || !adaPos || gaya == null || width == 0) return
+        val c = if (ikut) kamera() else m.cameraPosition
+        val x: Float
+        val y: Float
+        if (ikut) {
+            val p = c.padding!!
+            x = ((p[0] + width - p[2]) / 2).toFloat()
+            y = ((p[1] + mv.height - p[3]) / 2).toFloat()
+        } else {
+            val di = LatLng(pA, pO)
+            val s = m.projection.toScreenLocation(di)
+            x = s.x
+            y = s.y
+            // titik di belakang kamera boleh terpantul ke langit: semak dengan menukar balik
+            val tampakkan = x > -penanda.width && x < width + penanda.width && y > 0 && y < height + penanda.height &&
+                m.projection.fromScreenLocation(s).let { Geo.jarak(it.latitude, it.longitude, pA, pO) } < 200 + 40_000_000 / 2.0.pow(c.zoom + 6)
+            if (!tampakkan) {
+                penanda.visibility = View.INVISIBLE
+                return
+            }
+        }
+        val k = (0.55 + (c.zoom - 11) / 5 * 0.45).coerceIn(0.55, 1.0).toFloat()
+        penanda.scaleX = k
+        penanda.scaleY = k
+        penanda.rotation = (pR - c.bearing).toFloat()
+        penanda.rotationX = c.tilt.toFloat()
+        penanda.translationX = x - penanda.width / 2f
+        penanda.translationY = y - penanda.height / 2f
+        penanda.visibility = View.VISIBLE
     }
 
     private fun zumSasar(): Double {
@@ -784,9 +828,18 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
 
     private fun lukisLaluan() {
         val n = nav
+        navLukis = n
+        diLukis = n?.di ?: 0.0
+        segLukis = n?.titikBelakang(500.0) ?: 0
         sumber("laluan")?.setGeoJson(garis(n?.baki() ?: pilihan?.let { it.lat to it.lon }))
-        sumber("lepas")?.setGeoJson(garis(n?.lepas()))
+        sumber("lepas")?.setGeoJson(garis(n?.lepas(segLukis)))
         if (n != null) titik("tuju", listOf(n.laluan.tuju))
+    }
+
+    // Setiap kedudukan baru: hantar bahagian pendek yang baru dilalui sahaja; laluan penuh setiap 1 km
+    private fun kemasLaluan(n: Navigasi) {
+        if (n !== navLukis || n.di - diLukis > 1000 || n.di < diLukis) lukisLaluan()
+        else sumber("lepas")?.setGeoJson(garis(n.lepas(segLukis)))
     }
 
     private fun titik(nama: String, t: List<Tempat>) {
@@ -811,6 +864,28 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         d.setColorFilter(warna, android.graphics.PorterDuff.Mode.SRC_IN)
         d.setBounds((x - s / 2).toInt(), (y - s / 2).toInt(), (x + s / 2).toInt(), (y + s / 2).toInt())
         d.draw(c)
+    }
+
+    // Penanda kereta: cakera hijau kebiruan dengan anak panah putih
+    private fun gambarKereta() = lukis(104, 104) { c, p, k ->
+        val m = 52 * k
+        p.color = 0x3320D6B0
+        c.drawCircle(m, m, 50 * k, p)
+        p.color = 0xFF0E3B3C.toInt()
+        c.drawCircle(m, m, 35 * k, p)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 5 * k
+        p.color = 0xFF22DDB4.toInt()
+        c.drawCircle(m, m, 35 * k, p)
+        p.style = Paint.Style.FILL
+        p.color = Color.WHITE
+        val j = Path()
+        j.moveTo(m, 24 * k)
+        j.lineTo(71 * k, 73 * k)
+        j.lineTo(m, 63 * k)
+        j.lineTo(33 * k, 73 * k)
+        j.close()
+        c.drawPath(j, p)
     }
 
     private fun gambar(s: Style) {
@@ -859,27 +934,6 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         })
         pin("pin", 0xFF1E78F0.toInt(), R.drawable.ic_pin)
         pin("tuju", 0xFFE5305A.toInt(), R.drawable.ic_bendera)
-        // penanda kereta: cakera hijau kebiruan dengan anak panah putih
-        s.addImage("saya", lukis(104, 104) { c, p, k ->
-            val m = 52 * k
-            p.color = 0x3320D6B0
-            c.drawCircle(m, m, 50 * k, p)
-            p.color = 0xFF0E3B3C.toInt()
-            c.drawCircle(m, m, 35 * k, p)
-            p.style = Paint.Style.STROKE
-            p.strokeWidth = 5 * k
-            p.color = 0xFF22DDB4.toInt()
-            c.drawCircle(m, m, 35 * k, p)
-            p.style = Paint.Style.FILL
-            p.color = Color.WHITE
-            val j = Path()
-            j.moveTo(m, 24 * k)
-            j.lineTo(71 * k, 73 * k)
-            j.lineTo(m, 63 * k)
-            j.lineTo(33 * k, 73 * k)
-            j.close()
-            c.drawPath(j, p)
-        })
     }
 
     // Bar menegak: berapa banyak laluan sudah dilalui

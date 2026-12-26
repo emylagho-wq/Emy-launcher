@@ -20,13 +20,6 @@
     "features": []
    }
   },
-  "saya": {
-   "type": "geojson",
-   "data": {
-    "type": "FeatureCollection",
-    "features": []
-   }
-  },
   "hasil": {
    "type": "geojson",
    "data": {
@@ -783,38 +776,6 @@
    }
   },
   {
-   "id": "lepas",
-   "type": "line",
-   "source": "lepas",
-   "layout": {
-    "line-cap": "round",
-    "line-join": "round"
-   },
-   "paint": {
-    "line-color": "#5a6474",
-    "line-width": [
-     "interpolate",
-     [
-      "exponential",
-      1.5
-     ],
-     [
-      "zoom"
-     ],
-     6,
-     3,
-     12,
-     5,
-     15,
-     8,
-     17,
-     15,
-     19,
-     28
-    ]
-   }
-  },
-  {
    "id": "laluan-tepi",
    "type": "line",
    "source": "laluan",
@@ -873,6 +834,38 @@
      8,
      17,
      14.5,
+     19,
+     28
+    ]
+   }
+  },
+  {
+   "id": "lepas",
+   "type": "line",
+   "source": "lepas",
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#5a6474",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     6,
+     3,
+     12,
+     5,
+     15,
+     8,
+     17,
+     15,
      19,
      28
     ]
@@ -1502,35 +1495,6 @@
     "text-halo-width": 1.4
    },
    "maxzoom": 8.5
-  },
-  {
-   "id": "saya",
-   "type": "symbol",
-   "source": "saya",
-   "layout": {
-    "icon-image": "saya",
-    "icon-rotate": [
-     "get",
-     "arah"
-    ],
-    "icon-rotation-alignment": "map",
-    "icon-pitch-alignment": "map",
-    "icon-allow-overlap": true,
-    "icon-ignore-placement": true,
-    "icon-size": [
-     "interpolate",
-     [
-      "linear"
-     ],
-     [
-      "zoom"
-     ],
-     11,
-     0.55,
-     16,
-     1
-    ]
-   }
   },
   {
    "id": "hasil",

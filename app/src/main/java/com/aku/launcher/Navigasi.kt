@@ -167,9 +167,18 @@ class Navigasi(val laluan: Laluan) {
         return DoubleArray(n) { if (it == 0) lat else laluan.lat[seg + it] } to DoubleArray(n) { if (it == 0) lon else laluan.lon[seg + it] }
     }
 
-    fun lepas(): Pair<DoubleArray, DoubleArray> {
-        val n = seg + 2
-        return DoubleArray(n) { if (it == n - 1) lat else laluan.lat[it] } to DoubleArray(n) { if (it == n - 1) lon else laluan.lon[it] }
+    // Bahagian yang sudah dilalui, bermula dari titik 'dari'
+    fun lepas(dari: Int): Pair<DoubleArray, DoubleArray> {
+        val d = dari.coerceIn(0, seg)
+        val n = seg - d + 2
+        return DoubleArray(n) { if (it == n - 1) lat else laluan.lat[d + it] } to DoubleArray(n) { if (it == n - 1) lon else laluan.lon[d + it] }
+    }
+
+    // Titik laluan kira-kira 'm' meter di belakang kereta
+    fun titikBelakang(m: Double): Int {
+        var i = seg
+        while (i > 0 && di - laluan.kum[i] < m) i--
+        return i
     }
 
     // Arahan suara bila cukup dekat; null kalau belum masanya
