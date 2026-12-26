@@ -124,6 +124,7 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         runCatching { OfflineManager.getInstance(act).setMaximumAmbientCacheSize(300L * 1024 * 1024, null) }
         binaUi()
         mv.addOnDidFailLoadingMapListener { Log.w("Peta", "gagal muat: $it") }
+        kesanSentuh()
         mv.getMapAsync { m ->
             peta = m
             m.uiSettings.isCompassEnabled = false
@@ -135,13 +136,6 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
                 lukisLaluan()
                 ikutKamera(true)
             }
-            m.addOnCameraMoveStartedListener { sebab ->
-                if (sebab == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
-                    ikut = false
-                    tersentuh = SystemClock.uptimeMillis()
-                    segarUi()
-                }
-            }
             m.addOnCameraMoveListener { skalaPeta.invalidate() }
             m.addOnMapClickListener { p -> ketikPeta(p) }
             m.addOnMapLongClickListener { p ->
@@ -149,6 +143,26 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
                 pratonton(Tempat("Dropped pin", String.format(Locale.US, "%.5f, %.5f", p.latitude, p.longitude), p.latitude, p.longitude))
                 true
             }
+        }
+    }
+
+    // Kamera bergerak setiap bingkai semasa mengikut kereta, jadi MapLibre tak melaporkan
+    // mula gerak isyarat. Kesan seretan terus dari sentuhan.
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun kesanSentuh() {
+        val had = android.view.ViewConfiguration.get(act).scaledTouchSlop
+        var x = 0f
+        var y = 0f
+        mv.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> { x = e.x; y = e.y }
+                android.view.MotionEvent.ACTION_MOVE, android.view.MotionEvent.ACTION_POINTER_DOWN ->
+                    if (e.pointerCount > 1 || kotlin.math.hypot(e.x - x, e.y - y) > had) {
+                        tersentuh = SystemClock.uptimeMillis()
+                        if (ikut) { ikut = false; segarUi() }
+                    }
+            }
+            false
         }
     }
 
@@ -564,6 +578,7 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         keadaan = Keadaan.PRATONTON
         kadPratonton(t, null)
         titik("tuju", listOf(t))
+        hasil(emptyList())
         lukisLaluan()
         segarUi()
         val p = penderia.terakhir()

@@ -29,10 +29,10 @@ class Pandangan(
     companion object {
         val UTAMA = Pandangan(158f, 4.5f, 11.5f, 0.30f, -0.02f, senja = 1f)
         val KAWALAN = Pandangan(140f, 28f, 11.5f, -0.18f, 0.06f, parkir = 1f)
-        val KENDERAAN = Pandangan(33f, 9f, 9.5f, -0.62f, 0.02f)
-        val MEMANDU = Pandangan(33f, 9f, 9.5f, -0.62f, 0.02f, jalur = 1f)
-        val LAMPU = Pandangan(24f, 7f, 9.5f, -0.62f, 0.02f)
-        val TRIP = Pandangan(148f, 16f, 10.5f, -0.50f, 0.02f, jalur = 0.6f)
+        val KENDERAAN = Pandangan(33f, 9f, 11.3f, -0.65f, 0.02f)
+        val MEMANDU = Pandangan(33f, 9f, 11.3f, -0.65f, 0.02f, jalur = 1f)
+        val LAMPU = Pandangan(24f, 7f, 11.3f, -0.65f, 0.02f)
+        val TRIP = Pandangan(148f, 16f, 12.5f, -0.66f, 0.02f, jalur = 0.6f)
     }
 }
 

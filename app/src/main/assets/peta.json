@@ -1516,7 +1516,20 @@
     "icon-rotation-alignment": "map",
     "icon-pitch-alignment": "map",
     "icon-allow-overlap": true,
-    "icon-ignore-placement": true
+    "icon-ignore-placement": true,
+    "icon-size": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     11,
+     0.55,
+     16,
+     1
+    ]
    }
   },
   {

@@ -34,8 +34,8 @@ jobs:
       - name: Simpan dalam branch
         if: always()
         run: |
-          sudo apt-get install -y -q imagemagick >/dev/null
-          for f in gambar/*.png; do convert "$f" -quality 82 "${f%.png}.jpg" && rm "$f"; done
+          pip install -q --break-system-packages pillow
+          python3 -c "import glob,os; from PIL import Image; [(Image.open(f).convert('RGB').save(f[:-3]+'jpg',quality=85), os.remove(f)) for f in glob.glob('gambar/*.png')]"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f gambar
