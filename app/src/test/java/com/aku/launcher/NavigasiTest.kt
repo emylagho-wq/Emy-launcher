@@ -64,13 +64,13 @@ class NavigasiTest {
         assertNull(n.sebut(50f))
         n.kemas(a + u * 0.25, o, 0f, 5f)
         n.sebut(50f)!!.let {
-            assertEquals("Dalam 750 meter, belok kanan ke Jalan B", it.ms)
+            assertEquals("In 750 meters, turn right onto Jalan B", it.ayat)
             assertEquals(listOf("m750", "belok_kanan"), it.klip)
         }
         assertNull(n.sebut(50f))
         n.kemas(a + u * 0.95, o, 0f, 5f)
         n.sebut(50f)!!.let {
-            assertEquals("turn right onto Jalan B", it.en)
+            assertEquals("Turn right onto Jalan B", it.ayat)
             assertEquals(listOf("belok_kanan"), it.klip)
         }
         assertNull(n.sebut(50f))

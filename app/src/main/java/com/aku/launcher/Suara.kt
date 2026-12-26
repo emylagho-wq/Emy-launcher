@@ -9,12 +9,11 @@ import android.speech.tts.TextToSpeech
 import android.util.Log
 import java.util.Locale
 
-// Arahan suara. Asalnya klip Bahasa Melayu dalam app (assets/suara), sebab banyak player tiada enjin suara.
+// Arahan suara English. Asalnya klip dalam app (assets/suara), sebab banyak player tiada enjin suara.
 // Enjin suara player hanya digunakan kalau dihidupkan dalam tetapan; ia boleh sebut nama jalan.
 class Suara(private val ctx: Context) {
     private var tts: TextToSpeech? = null
     private var sedia = false
-    private var ttsMelayu = false
     private var main: MediaPlayer? = null
     private var giliran = 0
     private var mulaMain = 0L
@@ -25,7 +24,6 @@ class Suara(private val ctx: Context) {
     private val sifat = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
 
     private val gunaPlayer get() = sedia && ctx.tetapan("suara_player", false)
-    val melayu get() = !gunaPlayer || ttsMelayu
     val senyap get() = audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0
 
     init {
@@ -33,15 +31,14 @@ class Suara(private val ctx: Context) {
             val t = tts
             if (hasil == TextToSpeech.SUCCESS && t != null) {
                 fun boleh(l: Locale) = runCatching { t.setLanguage(l) >= 0 }.getOrDefault(false)
-                ttsMelayu = boleh(Locale("ms", "MY")) || boleh(Locale("in", "ID"))
-                sedia = ttsMelayu || boleh(Locale.UK) || boleh(Locale.US)
+                sedia = boleh(Locale.US) || boleh(Locale.UK)
                 t.setAudioAttributes(sifat)
             }
         }
     }
 
     // Dipanggil dari utas utama
-    fun cakap(klip: List<String>, ayat: (Boolean) -> String) {
+    fun cakap(klip: List<String>, ayat: String) {
         if (!ctx.tetapan("suara_nav", true)) return
         // Jangan potong ayat yang sedang disebut. Had 8 saat kalau player tak pernah lapor tamat.
         if (main != null && SystemClock.uptimeMillis() - mulaMain < 8000) {
@@ -51,7 +48,7 @@ class Suara(private val ctx: Context) {
         diam()
         mulaMain = SystemClock.uptimeMillis()
         Log.i("Suara", "mula: $klip")
-        if (gunaPlayer && tts?.speak(ayat(ttsMelayu), TextToSpeech.QUEUE_FLUSH, null, "nav") == TextToSpeech.SUCCESS) return
+        if (gunaPlayer && tts?.speak(ayat, TextToSpeech.QUEUE_FLUSH, null, "nav") == TextToSpeech.SUCCESS) return
         @Suppress("DEPRECATION")
         audio.requestAudioFocus(fokus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
         mainkan(listOf("ting") + klip, 0, giliran)

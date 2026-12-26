@@ -258,9 +258,9 @@ class Kawalan(private val act: MainActivity) : FrameLayout(act) {
     private fun LinearLayout.vr() {
         suis("Voice Guidance", "Arahan suara semasa navigasi", "suara_nav", true)
         suis("Player Voice Engine", "Sebut nama jalan guna suara player. Kalau tiada, suara app digunakan", "suara_player", false)
-        pergi("Test Voice", "Dalam 300 meter, belok kanan") {
+        pergi("Test Voice", "In 300 meters, turn right") {
             if (act.suara.senyap) Toast.makeText(act, "Volume media 0. Kuatkan dulu", Toast.LENGTH_SHORT).show()
-            act.suara.cakap(listOf("m300", "belok_kanan")) { ms -> if (ms) "Dalam 300 meter, belok kanan" else "In 300 metres, turn right" }
+            act.suara.cakap(listOf("m300", "belok_kanan"), "In 300 meters, turn right")
         }
         pergi("Voice Command", "Tekan, kemudian cakap") { act.arahanSuara() }
         bahagian("Contoh")
@@ -275,7 +275,7 @@ class Kawalan(private val act: MainActivity) : FrameLayout(act) {
         }
         bahagian("Home Wallpaper")
         val gambar = s.getString("dinding", null) != null
-        val latar = if (gambar) null else s.getString("latar", null) ?: Suasana.SENJA.name
+        val latar = if (gambar) null else s.getString("latar", null) ?: Suasana.AUTO
         val semua = Suasana.entries.map { it.name to it.nama } + (Suasana.AUTO to "Auto")
         val ikon = listOf(R.drawable.ic_c_separa, R.drawable.ic_c_cerah, R.drawable.ic_ambien, R.drawable.ic_c_malam, R.drawable.ic_masa)
         val pilihan = semua.mapIndexed { i, (k, n) -> jubin(ikon[i], n, latar == k, { act.pilihSuasana(k); ulang() }, true) } +

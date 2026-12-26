@@ -8,6 +8,6 @@ const D = path.join(__dirname, '../../app/src/main/assets/kereta/');
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); const p = await b.newPage();
   p.on('console', m => console.log(m.text())); p.on('pageerror', e => console.log(String(e)));
   await p.addScriptTag({ path: path.join(__dirname, 'lihatweb.js') });
-  const u = await p.evaluate(a => mula(a), { f, bin: b64('jazz.bin'), S, gambar: process.argv[4] ? 'data:image/jpeg;base64,' + fs.readFileSync(process.argv[4]).toString('base64') : null, v: JSON.parse(process.argv[3]) });
+  const u = await p.evaluate(a => mula(a), { f, bin: b64('jazz.bin'), S, gambar: Object.fromEntries([...Object.keys(S).map(k => [k, D + k.toLowerCase() + '.jpg']), ...(process.argv[4] ? [['sendiri', process.argv[4]]] : [])].map(([k, n]) => [k, 'data:image/jpeg;base64,' + fs.readFileSync(n).toString('base64')])), v: JSON.parse(process.argv[3]) });
   fs.writeFileSync(process.argv[2], Buffer.from(u.split(',')[1], 'base64')); await b.close();
 })();

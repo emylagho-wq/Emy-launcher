@@ -194,8 +194,7 @@ class Navigasi(val laluan: Laluan) {
             val dekat = k == 2
             return Sebutan(
                 (if (dekat) emptyList() else listOf(klipJarak(d))) + Arahan.klip(l),
-                (if (dekat) "" else jarakSebut(d, true)) + Arahan.ayat(l, true),
-                (if (dekat) "" else jarakSebut(d, false)) + Arahan.ayat(l, false)
+                ((if (dekat) "" else jarakSebut(d)) + Arahan.ayat(l)).replaceFirstChar { it.uppercase() }
             )
         }
         return null
@@ -205,16 +204,13 @@ class Navigasi(val laluan: Laluan) {
     private fun klipJarak(d: Double) =
         if (d >= 950) "k${(d / 100).roundToInt().coerceIn(10, 20)}" else "m${(d / 50).roundToInt().coerceIn(1, 19) * 50}"
 
-    private fun jarakSebut(d: Double, melayu: Boolean): String {
-        val km = d >= 950
-        val n = if (km) String.format(java.util.Locale.US, "%.1f", d / 1000).removeSuffix(".0") else "${(d / 50).roundToInt().coerceAtLeast(1) * 50}"
-        val u = if (km) (if (melayu) "kilometer" else "kilometres") else (if (melayu) "meter" else "metres")
-        return if (melayu) "Dalam $n $u, " else "In $n $u, "
-    }
+    private fun jarakSebut(d: Double) =
+        if (d >= 950) String.format(java.util.Locale.US, "%.1f", d / 1000).removeSuffix(".0").let { "In $it kilometer${if (it == "1") "" else "s"}, " }
+        else "In ${(d / 50).roundToInt().coerceAtLeast(1) * 50} meters, "
 }
 
 // Satu arahan: klip suara dalam app, dan ayat penuh untuk enjin suara player
-class Sebutan(val klip: List<String>, val ms: String, val en: String)
+class Sebutan(val klip: List<String>, val ayat: String)
 
 object Arahan {
     fun klip(l: Langkah): String {
@@ -252,29 +248,21 @@ object Arahan {
         else -> "Local road"
     }
 
-    fun ayat(l: Langkah, melayu: Boolean): String {
-        val ke = if (l.nama.isBlank()) "" else if (melayu) " ke ${l.nama}" else " onto ${l.nama}"
+    fun ayat(l: Langkah): String {
+        val ke = if (l.nama.isBlank()) "" else " onto ${l.nama}"
         val kiri = l.arah.endsWith("left")
-        val sisi = if (melayu) (if (kiri) "kiri" else "kanan") else (if (kiri) "left" else "right")
-        val terus = !kiri && !l.arah.endsWith("right")
-        return if (melayu) when {
-            l.jenis == "arrive" -> "anda akan sampai ke destinasi"
-            l.jenis.startsWith("round") || l.jenis == "rotary" -> if (l.keluar > 0) "di bulatan, ambil simpang ke ${bilangan(l.keluar)}$ke" else "masuk bulatan"
-            l.arah == "uturn" -> "buat pusingan U"
-            terus -> "jalan terus$ke"
-            l.jenis == "off ramp" -> "ambil susur keluar di sebelah $sisi$ke"
-            l.jenis == "fork" || l.jenis == "merge" || l.arah.startsWith("slight") -> "ikut $sisi$ke"
-            else -> "belok $sisi$ke"
-        } else when {
+        val sisi = if (kiri) "left" else "right"
+        return when {
             l.jenis == "arrive" -> "you will arrive at your destination"
-            l.jenis.startsWith("round") || l.jenis == "rotary" -> if (l.keluar > 0) "at the roundabout, take exit ${l.keluar}$ke" else "enter the roundabout"
-            l.arah == "uturn" -> "make a U turn"
-            terus -> "continue straight$ke"
+            l.jenis.startsWith("round") || l.jenis == "rotary" ->
+                if (l.keluar > 0) "at the roundabout, take the ${KE.getOrElse(l.keluar - 1) { "${l.keluar}th" }} exit$ke" else "enter the roundabout"
+            l.arah == "uturn" -> "make a U-turn"
+            !kiri && !l.arah.endsWith("right") -> "continue straight$ke"
             l.jenis == "off ramp" -> "take the exit on the $sisi$ke"
             l.jenis == "fork" || l.jenis == "merge" || l.arah.startsWith("slight") -> "keep $sisi$ke"
             else -> "turn $sisi$ke"
         }
     }
 
-    private fun bilangan(n: Int) = listOf("satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "lapan").getOrElse(n - 1) { "$n" }
+    private val KE = listOf("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth")
 }

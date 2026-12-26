@@ -1,6 +1,24 @@
 varying vec2 vP; uniform mat4 uInv; uniform vec3 uAtas; uniform vec3 uBawah;
-uniform float uMalam; uniform float uGambar; uniform sampler2D uTeks; uniform vec2 uPotong;
+uniform float uMalam; uniform float uGambar; uniform sampler2D uTeks; uniform vec2 uPotong; uniform float uFoto; uniform float uOff;
 float h1(float n){ return fract(sin(n*127.1)*43758.5453); }
+// Foto bandar (tools/latar) dilihat dari lebuh raya bertingkat; garis mata pada 57.5% dari atas foto
+vec3 bandar(vec3 d){
+  float u = 0.5 - (atan(d.x, d.z) + 0.28) / 0.80;
+  u = 1.0 - abs(mod(u, 2.0) - 1.0);         // cermin di luar lebar foto
+  float v = 0.575 - d.y / length(d.xz) * 2.222;
+  vec3 c = texture2D(uTeks, vec2(u, clamp(v, 0.0, 1.0))).rgb;
+  // tembok tepi jalan
+  float t = (sign(d.x)*6.2 - uEye.x) / d.x; vec3 p = uEye + d*t;
+  if (t > 0.0 && p.y < 0.60) {
+    float jauh = smoothstep(20.0, 190.0, t); float z = p.z + uOff;
+    vec3 k = uS[11]*2.4 + uS[8]*0.16 + uS[7]*0.05;
+    k *= 0.62 + 0.38*smoothstep(0.0,0.60,p.y);
+    k *= 1.0 - 0.45*smoothstep(0.06,0.02,abs(fract(z/6.0)-0.5)*6.0) * (1.0-jauh);
+    k += uS[12]*0.55*smoothstep(0.50,0.54,p.y);
+    c = mix(c, mix(nada(k), nada(uS[0]), jauh*0.75), smoothstep(0.60, 0.60-0.004*t*0.35-0.004, p.y));
+  }
+  return c;
+}
 void main(){
   vec4 a = uInv * vec4(vP, 1.0, 1.0); vec3 d = normalize(a.xyz/a.w - uEye);
   vec3 c = langit(vec3(d.x, max(d.y,0.0), d.z));
@@ -24,6 +42,7 @@ void main(){
   }
   vec3 s = mix(uBawah, uAtas, vP.y*0.5+0.5);
   vec3 h = nada(c);
+  if (uFoto > 0.5) h = bandar(d);
   if (uGambar > 0.5) h = texture2D(uTeks, vec2(0.5) + vec2(vP.x,-vP.y)*0.5*uPotong).rgb;      // gambar sendiri
   gl_FragColor = vec4(mix(s, h, uSenja), 1.0);
 }

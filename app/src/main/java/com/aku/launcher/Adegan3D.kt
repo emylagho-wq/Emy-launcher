@@ -2,6 +2,7 @@ package com.aku.launcher
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
@@ -27,11 +28,11 @@ class Pandangan(
     val parkir: Float = 0f, val jalur: Float = 0f, val senja: Float = 0f
 ) {
     companion object {
-        val UTAMA = Pandangan(158f, 4.5f, 11.5f, 0.30f, -0.02f, senja = 1f)
+        val UTAMA = Pandangan(158f, 3.2f, 11.5f, 0.30f, -0.06f, senja = 1f)
         val KAWALAN = Pandangan(140f, 28f, 11.5f, -0.18f, 0.06f, parkir = 1f)
         val KENDERAAN = Pandangan(33f, 9f, 11.3f, -0.65f, 0.02f)
         val MEMANDU = Pandangan(33f, 9f, 11.3f, -0.65f, 0.02f, jalur = 1f)
-        val RUPA = Pandangan(158f, 4.5f, 11.5f, -0.62f, -0.02f, senja = 1f)
+        val RUPA = Pandangan(158f, 3.2f, 11.5f, -0.62f, -0.06f, senja = 1f)
         val LAMPU = Pandangan(24f, 7f, 11.3f, -0.65f, 0.02f)
         val TRIP = Pandangan(148f, 16f, 12.5f, -0.66f, 0.02f, jalur = 0.6f)
     }
@@ -158,7 +159,8 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
     @Volatile var brek = false
     @Volatile var suasana = Suasana.SENJA
     @Volatile var gambar: Bitmap? = null
-    private var dimuat: Bitmap? = null
+    private var dimuat: Any? = null   // Bitmap pilihan sendiri, atau Suasana (foto dalam assets)
+    private var nisbahGambar = 1f
     private var tekstur = 0
     @Volatile var lampu = false
     @Volatile var cat = floatArrayOf(0.78f, 0.80f, 0.84f)
@@ -266,12 +268,13 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
     }
 
     private fun muatGambar() {
-        val g = gambar
-        if (g === dimuat) return
+        val pilih: Any = gambar ?: suasana
+        if (pilih === dimuat) return
         if (tekstur != 0) GLES20.glDeleteTextures(1, intArrayOf(tekstur), 0)
         tekstur = 0
-        dimuat = g
-        if (g == null) return
+        dimuat = pilih
+        val g = pilih as? Bitmap ?: aset("${suasana.name.lowercase()}.jpg").let { BitmapFactory.decodeByteArray(it, 0, it.size) } ?: return
+        nisbahGambar = g.width.toFloat() / g.height
         val id = IntArray(1)
         GLES20.glGenTextures(1, id, 0)
         tekstur = id[0]
@@ -279,6 +282,7 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
         for (k in intArrayOf(GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_TEXTURE_MAG_FILTER)) GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, k, GLES20.GL_LINEAR)
         for (k in intArrayOf(GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_TEXTURE_WRAP_T)) GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, k, GLES20.GL_CLAMP_TO_EDGE)
         GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, g, 0)
+        if (g !== pilih) g.recycle()
     }
 
     private fun umum(p: Prog) {
@@ -336,13 +340,16 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
 
         muatGambar()
-        val g = dimuat
+        val sendiri = dimuat is Bitmap
+        val foto = if (!sendiri && tekstur != 0) 1f else 0f
         umum(pLatar)
+        pLatar.f("uFoto", foto)
+        pLatar.f("uOff", off)
         pLatar.f("uMalam", if (suasana.malam) 1f else 0f)
-        pLatar.f("uGambar", if (g != null) 1f else 0f)
-        if (g != null) {
+        pLatar.f("uGambar", if (sendiri) 1f else 0f)
+        if (tekstur != 0) {
             // penuhkan skrin tanpa meregang gambar
-            val a = g.width.toFloat() / g.height
+            val a = nisbahGambar
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tekstur)
             GLES20.glUniform1i(pLatar.u("uTeks"), 0)
@@ -356,7 +363,8 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ZERO, GLES20.GL_ONE)
         umum(pLantai)
-        pLantai.f("uGambar", if (g != null) 1f else 0f)
+        pLantai.f("uGambar", if (sendiri) 1f else 0f)
+        pLantai.f("uFoto", foto)
         pLantai.m("uVP", mVP)
         pLantai.f("uParkir", kini[5])
         pLantai.f("uJalur", kini[6])

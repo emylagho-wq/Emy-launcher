@@ -451,7 +451,7 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         val di = nav?.di ?: 0.0
         AlertDialog.Builder(act).setTitle("${l.tuju.nama}  ·  ${Geo.teks(l.jarak)}")
             .setItems(l.langkah.filter { it.jenis != "depart" && it.mula >= di }.map {
-                "${Geo.teks(it.mula - di)}   ${Arahan.ayat(it, suara.melayu).replaceFirstChar { c -> c.uppercase() }}"
+                "${Geo.teks(it.mula - di)}   ${Arahan.ayat(it).replaceFirstChar { c -> c.uppercase() }}"
             }.toTypedArray(), null)
             .setPositiveButton("Tutup", null).show()
     }
@@ -638,7 +638,7 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         keadaan = Keadaan.NAVIGASI
         kn = null
         zumLaras = 0.0
-        suara.cakap(listOf("mula")) { ms -> if (ms) "Navigasi bermula. ${Geo.teks(l.jarak).replace("km", "kilometer")} ke destinasi." else "Navigation started. ${Geo.teks(l.jarak)} to your destination." }
+        suara.cakap(listOf("mula"), "Starting route guidance")
         penderia.lokasi?.let { lokasi(it) }
         lukisLaluan()
         sambung()
@@ -670,7 +670,7 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         if (sedangLaluan || kini < cubaLagi) return
         sedangLaluan = true
         val arah = if (l.hasBearing() && l.speed > 2.5f) l.bearing else null
-        suara.cakap(listOf("semula")) { ms -> if (ms) "Mengira semula laluan" else "Rerouting" }
+        suara.cakap(listOf("semula"), "Recalculating route")
         latar({
             // cuba ikut arah kereta dulu; kalau tiada jalan sepadan, tanpa arah
             runCatching { Servis.laluan(l.latitude, l.longitude, arah, n.laluan.tuju) }
@@ -701,9 +701,9 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
                 o = n.lon
                 r = n.arahJalan
             }
-            n.sebut(l.speed * 3.6f)?.let { s -> suara.cakap(s.klip) { ms -> if (ms) s.ms else s.en } }
+            n.sebut(l.speed * 3.6f)?.let { s -> suara.cakap(s.klip, s.ayat) }
             if (n.sampai) {
-                suara.cakap(listOf("sampai")) { ms -> if (ms) "Anda sudah sampai ke destinasi" else "You have arrived" }
+                suara.cakap(listOf("sampai"), "You have arrived at your destination")
                 Toast.makeText(act, "Sampai: ${n.laluan.tuju.nama}", Toast.LENGTH_LONG).show()
                 tamat()
             } else {

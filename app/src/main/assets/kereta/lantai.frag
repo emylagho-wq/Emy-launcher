@@ -1,6 +1,6 @@
 varying vec3 vW;
 uniform float uParkir; uniform float uJalur; uniform float uOff; uniform float uLampu;
-uniform vec3 uAtas; uniform vec3 uBawah; uniform vec2 uSkrin; uniform float uGambar;
+uniform vec3 uAtas; uniform vec3 uBawah; uniform vec2 uSkrin; uniform float uGambar; uniform float uFoto;
 float garis(float d, float w, float aa){ return smoothstep(w+aa, w, abs(d)); }
 void main(){
   float x = vW.x, z = vW.z; float d = length(vW - uEye); float aa = 0.004 + d*0.0022;
@@ -23,7 +23,7 @@ void main(){
   if (abs(x) > 6.0) b = uS[11]*0.85;
   vec3 r = reflect(normalize(vW-uEye), vec3(0.0,1.0,0.0));
   b += langit(r) * (0.03 + 0.30*pow(1.0-max(r.y,0.0),6.0));
-  b = mix(b, langit(normalize(vec3(vW.x-uEye.x,0.0,vW.z-uEye.z))), smoothstep(30.0,200.0,d));
+  b = mix(b, mix(langit(normalize(vec3(vW.x-uEye.x,0.0,vW.z-uEye.z))), uS[0], uFoto), smoothstep(30.0,200.0,d));
   vec3 c = mix(a, b, uSenja);
   // cahaya lampu depan dan bayang
   c += vec3(0.9,0.95,1.0) * uLampu * mix(0.22,0.05,uSenja) * smoothstep(2.0,3.2,z) * smoothstep(11.0,3.0,z) * smoothstep(1.0+z*0.18,0.3,abs(x));
@@ -34,5 +34,6 @@ void main(){
   float lut = uGambar * uSenja;
   vec3 h = mix(pow(c,vec3(1.0/2.2)), nada(c), uSenja);
   float a2 = (1.0 - mix(0.18, 1.0, smoothstep(0.0,0.95,sd))) + 0.22*smoothstep(4.5,0.0,length(vW.xz*vec2(1.0,0.6)));
-  gl_FragColor = vec4(mix(h, vec3(0.0), lut), mix(1.0, clamp(a2,0.0,0.88), lut));
+  float luarJalan = uFoto * uSenja * step(6.2, abs(x));       // luar tembok: nampak bandar
+  gl_FragColor = vec4(mix(h, vec3(0.0), lut), mix(1.0, clamp(a2,0.0,0.88), lut) * (1.0 - luarJalan));
 }
