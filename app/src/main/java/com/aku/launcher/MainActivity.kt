@@ -227,7 +227,8 @@ class MainActivity : Activity() {
         tambah(langkah(R.drawable.ic_suara, tVol) { volume(it) }, 2.3f)
         val l = baris(true, Gravity.CENTER)
         tLaju = teks("0", 27, tebal = true)
-        l.addView(tLaju)
+        tLaju.gravity = Gravity.CENTER
+        l.addView(tLaju, lp(100, MUAT))
         l.addView(teks("km/h", 12, Rupa.PUDAR), lp(MUAT, MUAT, atas = 3))
         l.setOnClickListener { halaman(Halaman.KAWALAN, Kawalan.Menu.TRIP) }
         tambah(l, 1.5f)

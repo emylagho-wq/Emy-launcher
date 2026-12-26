@@ -45,6 +45,7 @@ tap(169, 679, 3)
 # jauh dari laluan: mesti kira semula
 for i in range(8): gps(pts[75][1] + 0.0025, pts[75][0] + 0.0025, 20); time.sleep(1.2)
 time.sleep(6); snap('21-reroute')
-open('gambar/log.txt', 'wb').write(sh('logcat', '-d', '-s', 'AndroidRuntime:E', 'Adegan3D:*', 'Peta:*', 'Mbgl:W'))
+pid = sh('shell', 'pidof', P).decode().strip()
+open('gambar/log.txt', 'wb').write(sh('logcat', '-d', '--pid', pid)[-400000:] + sh('logcat', '-d', '-b', 'crash'))
 print(open('gambar/log.txt').read()[-6000:])
 print(sh('shell', 'dumpsys', 'meminfo', P).decode()[:3000])

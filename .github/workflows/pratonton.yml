@@ -28,6 +28,7 @@ jobs:
           api-level: 30
           target: google_apis
           arch: x86_64
+          profile: pixel_xl
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096
           script: python3 tools/uji/uji.py
       - name: Simpan dalam branch
@@ -39,4 +40,55 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f gambar
           git commit -q -m "Gambar skrin [skip ci]" || exit 0
-          for n in 1 2 3; do git pull -q --rebase -X theirs && git push -q && break; sleep 3; done
+          for n in 1 2 3 4 5 6; do git pull -q --rebase -X theirs && git push -q && break; sleep 3; done
+  peta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: animasi, gpu: swiftshader_indirect }
+          - { n: ikon, gpu: swiftshader_indirect }
+          - { n: lama, gpu: swiftshader_indirect }
+          - { n: angle, gpu: swangle_indirect }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.11.1"
+      - run: |
+          curl -sSI https://tiles.openfreemap.org/fonts/Noto%20Sans%20Regular/0-255.pbf | head -20
+          if [ ${{ matrix.n }} = ikon ]; then python3 - <<'E'
+          import json
+          p='app/src/main/assets/peta.json'; s=json.load(open(p))
+          s['layers']=[l for l in s['layers'] if l['type']!='symbol' or l['id'] in ('saya','tuju')]
+          json.dump(s,open(p,'w'))
+          E
+          fi
+          if [ ${{ matrix.n }} = lama ]; then sed -i 's/android-sdk-opengl:13.8.1/android-sdk-opengl:12.3.1/' app/build.gradle*; fi
+          gradle assembleDebug
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_xl
+          disable-animations: ${{ matrix.n != 'animasi' }}
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -memory 4096
+          script: python3 tools/uji/peta.py ${{ matrix.n }}
+      - if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f gambar
+          git commit -q -m "Ujian peta ${{ matrix.n }} [skip ci]" || exit 0
+          git checkout -q -- .
+          for n in 1 2 3 4 5 6; do git pull -q --rebase -X theirs && git push -q && break; sleep 4; done
