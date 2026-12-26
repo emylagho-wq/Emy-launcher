@@ -36,6 +36,10 @@ class Kawalan(private val act: MainActivity) : FrameLayout(act) {
         private set
     private val isi = FrameLayout(act)
     private val tajuk = HashMap<Menu, Pair<LinearLayout, View>>()
+    // gelapkan belakang tulisan bila menu dibuka atas latar jalan
+    private val teduh = View(act).apply {
+        background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0x000B0E13, 0xE00B0E13.toInt(), 0xF00B0E13.toInt()))
+    }
     private var segarTrip: (() -> Unit)? = null
     private val s get() = act.simpan()
 
@@ -53,6 +57,7 @@ class Kawalan(private val act: MainActivity) : FrameLayout(act) {
             tajuk[m] = b to garis
             kanan.addView(b, lp(PENUH, 66))
         }
+        addView(teduh, fp(960, PENUH, Gravity.END))
         addView(isi, fp(PENUH, PENUH, kanan = LEBAR_MENU))
         addView(ScrollView(act).apply { isVerticalScrollBarEnabled = false; addView(kanan) }, fp(LEBAR_MENU, PENUH, Gravity.END, atas = 52))
     }
@@ -60,6 +65,7 @@ class Kawalan(private val act: MainActivity) : FrameLayout(act) {
     fun buka(m: Menu) {
         menu = m
         act.pandang(m.pandang)
+        teduh.visibility = if (m.pandang.senja > 0f) View.VISIBLE else View.GONE
         for ((k, v) in tajuk) {
             val c = if (k == m) terang(Rupa.aksen) else Rupa.PUTIH
             (v.first.getChildAt(0) as android.widget.ImageView).setColorFilter(c)

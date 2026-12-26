@@ -701,7 +701,6 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
                 o = n.lon
                 r = n.arahJalan
             }
-            Log.i("Lokasi", "laju ${l.speed} baki ${n.keSeterusnya.toInt()} luar ${n.luar.toInt()}")
             n.sebut(l.speed * 3.6f)?.let { s -> suara.cakap(s.klip) { ms -> if (ms) s.ms else s.en } }
             if (n.sampai) {
                 suara.cakap(listOf("sampai")) { ms -> if (ms) "Anda sudah sampai ke destinasi" else "You have arrived" }
