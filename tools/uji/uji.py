@@ -40,7 +40,7 @@ for a, b in zip(c, c[1:]):
 for i, p in enumerate(pts[:75]):
     gps(p[1], p[0], 27); time.sleep(0.9)
     if i in (25, 50, 74): snap(f'18-drive-{i}')
-sh('shell', 'input', 'swipe', '500', '400', '700', '250', '400'); time.sleep(3); snap('19-pan'); tap(640, 595, 5); snap('19b-sambung')
+time.sleep(10); snap('18z'); sh('shell', 'input', 'swipe', '500', '300', '900', '500', '600'); time.sleep(8); snap('19-pan'); tap(640, 595, 10); snap('19b-sambung')
 tap(1215, 679, 5); snap('20-home-nav')
 tap(169, 679, 3)
 # jauh dari laluan: mesti kira semula

@@ -638,7 +638,12 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
     private fun sambung() {
         ikut = true
         segarUi()
-        ikutKamera(false)
+        peta?.cancelTransitions()
+        // MapLibre abaikan kedudukan yang sama dengan simpanannya, walaupun peta sudah diseret:
+        // zum beza sedikit pastikan kamera betul-betul kembali ke kereta
+        zumKini = zumSasar() + if (kotlin.math.abs(zumKini - zumSasar()) < 0.002) 0.004 else 0.0
+        lukisAkhir = 0L
+        if (adaPos && width > 0) peta?.moveCamera(CameraUpdateFactory.newCameraPosition(kamera()))
     }
 
     private fun kiraSemula(l: Location) {
