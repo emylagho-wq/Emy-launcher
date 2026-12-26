@@ -1,0 +1,135 @@
+--------- beginning of kernel
+--------- beginning of main
+--------- beginning of system
+12-26 12:04:04.714 I/Suara   ( 3297): mula: [mula]
+12-26 12:04:04.772 I/Lokasi  ( 3297): laju 0.0 baki 35 luar 9
+12-26 12:04:05.451 I/Lokasi  ( 3297): laju 0.0 baki 35 luar 9
+12-26 12:04:05.621 V/MediaPlayer( 3297): resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 12:04:05.621 V/MediaPlayer( 3297): cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 12:04:06.268 I/Lokasi  ( 3297): laju 0.0 baki 35 luar 9
+12-26 12:04:07.279 I/Lokasi  ( 3297): laju 0.0 baki 35 luar 9
+12-26 12:04:07.718 V/MediaPlayer( 3297): resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 12:04:07.718 V/MediaPlayer( 3297): cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 12:04:07.723 I/Suara   ( 3297): siap: [ting, mula]
+12-26 12:04:07.724 I/Suara   ( 3297): mula: [belok_kiri]
+12-26 12:04:08.269 I/Lokasi  ( 3297): laju 0.0 baki 35 luar 9
+12-26 12:04:08.399 V/MediaPlayer( 3297): resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 12:04:08.399 V/MediaPlayer( 3297): cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 12:04:09.272 I/Lokasi  ( 3297): laju 0.0 baki 35 luar 9
+12-26 12:04:10.125 V/MediaPlayer( 3297): resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 12:04:10.125 V/MediaPlayer( 3297): cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 12:04:10.138 I/Suara   ( 3297): siap: [ting, belok_kiri]
+12-26 12:04:10.139 W/MediaPlayer( 3297): mediaplayer went away with unhandled events
+12-26 12:04:10.275 I/Lokasi  ( 3297): laju 0.0 baki 35 luar 9
+12-26 12:04:10.794 I/Lokasi  ( 3297): laju 22.121092 baki 597 luar 41
+12-26 12:04:10.795 I/Suara   ( 3297): mula: [m600, ikut_kanan]
+12-26 12:04:11.281 I/Lokasi  ( 3297): laju 22.121092 baki 597 luar 41
+12-26 12:04:11.591 V/MediaPlayer( 3297): resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 12:04:11.591 V/MediaPlayer( 3297): cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 12:04:12.394 I/Lokasi  ( 3297): laju 22.121092 baki 597 luar 41
+12-26 12:04:13.571 I/Lokasi  ( 3297): laju 22.121092 baki 596 luar 33
+12-26 12:04:14.163 I/Lokasi  ( 3297): laju 22.121092 baki 573 luar 31
+12-26 12:04:14.249 V/MediaPlayer( 3297): resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 12:04:14.249 V/MediaPlayer( 3297): cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 12:04:14.278 W/MediaPlayer( 3297): mediaplayer went away with unhandled events
+12-26 12:04:15.478 I/Lokasi  ( 3297): laju 22.121092 baki 573 luar 31
+12-26 12:04:16.344 I/Lokasi  ( 3297): laju 22.121092 baki 552 luar 28
+12-26 12:04:16.447 V/MediaPlayer( 3297): resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 12:04:16.447 V/MediaPlayer( 3297): cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 12:04:16.485 I/Suara   ( 3297): siap: [ting, m600, ikut_kanan]
+12-26 12:04:16.486 W/MediaPlayer( 3297): mediaplayer went away with unhandled events
+12-26 12:04:17.353 I/Lokasi  ( 3297): laju 22.121092 baki 536 luar 29
+12-26 12:04:18.338 I/Lokasi  ( 3297): laju 22.121092 baki 536 luar 29
+12-26 12:04:19.028 I/Lokasi  ( 3297): laju 22.121092 baki 536 luar 39
+12-26 12:04:19.475 I/Lokasi  ( 3297): laju 22.121092 baki 536 luar 39
+12-26 12:04:20.293 I/Lokasi  ( 3297): laju 22.121092 baki 536 luar 39
+12-26 12:04:21.364 I/Lokasi  ( 3297): laju 22.121092 baki 536 luar 48
+12-26 12:04:22.245 I/Lokasi  ( 3297): laju 22.121092 baki 536 luar 45
+12-26 12:04:23.295 I/Lokasi  ( 3297): laju 22.121092 baki 536 luar 45
+12-26 12:04:23.302 I/Suara   ( 3297): mula: [semula]
+12-26 12:04:24.395 V/MediaPlayer( 3297): resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 12:04:24.395 V/MediaPlayer( 3297): cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 12:04:24.435 I/Lokasi  ( 3297): laju 22.121092 baki 102 luar 31
+12-26 12:04:25.415 I/Lokasi  ( 3297): laju 22.121092 baki 102 luar 47
+12-26 12:04:26.413 I/Lokasi  ( 3297): laju 22.121092 baki 102 luar 47
+12-26 12:04:26.981 V/MediaPlayer( 3297): resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 12:04:26.981 V/MediaPlayer( 3297): cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 12:04:26.985 I/Suara   ( 3297): siap: [ting, semula]
+12-26 12:04:26.986 I/Suara   ( 3297): mula: [belok_kiri]
+12-26 12:04:27.024 W/MediaPlayer( 3297): mediaplayer went away with unhandled events
+12-26 12:04:27.024 I/Lokasi  ( 3297): laju 22.121092 baki 102 luar 48
+12-26 12:04:28.045 V/MediaPlayer( 3297): resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 12:04:28.045 V/MediaPlayer( 3297): cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 12:04:28.455 I/Lokasi  ( 3297): laju 22.121092 baki 102 luar 48
+12-26 12:04:29.429 I/Lokasi  ( 3297): laju 22.121092 baki 14 luar 47
+12-26 12:04:30.052 V/MediaPlayer( 3297): resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 12:04:30.052 V/MediaPlayer( 3297): cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 12:04:30.056 I/Suara   ( 3297): siap: [ting, belok_kiri]
+12-26 12:04:30.056 I/Suara   ( 3297): mula: [bulatan2]
+12-26 12:04:30.168 I/Lokasi  ( 3297): laju 22.121092 baki 14 luar 46
+12-26 12:04:31.014 V/MediaPlayer( 3297): resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 12:04:31.014 V/MediaPlayer( 3297): cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 12:04:31.278 I/Lokasi  ( 3297): laju 22.121092 baki 14 luar 46
+12-26 12:04:31.849 I/Lokasi  ( 3297): laju 22.121092 baki 14 luar 46
+12-26 12:04:32.385 I/Lokasi  ( 3297): laju 22.121092 baki 14 luar 46
+12-26 12:04:33.280 I/Lokasi  ( 3297): laju 22.121092 baki 14 luar 46
+12-26 12:04:34.382 I/Lokasi  ( 3297): laju 22.121092 baki 272 luar 53
+12-26 12:04:34.777 V/MediaPlayer( 3297): resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 12:04:34.777 V/MediaPlayer( 3297): cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 12:04:34.791 I/Suara   ( 3297): siap: [ting, bulatan2]
+12-26 12:04:34.794 I/Suara   ( 3297): mula: [m250, ikut_kanan]
+12-26 12:04:34.880 W/MediaPlayer( 3297): mediaplayer went away with unhandled events
+12-26 12:04:34.957 I/Lokasi  ( 3297): laju 22.121092 baki 261 luar 40
+12-26 12:04:35.862 V/MediaPlayer( 3297): resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 12:04:35.862 V/MediaPlayer( 3297): cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 12:04:36.526 I/Lokasi  ( 3297): laju 22.121092 baki 261 luar 40
+12-26 12:04:37.415 I/Lokasi  ( 3297): laju 22.121092 baki 220 luar 19
+12-26 12:04:38.222 I/Lokasi  ( 3297): laju 22.121092 baki 219 luar 2
+12-26 12:04:39.323 V/MediaPlayer( 3297): resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 12:04:39.323 V/MediaPlayer( 3297): cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 12:04:39.352 W/MediaPlayer( 3297): mediaplayer went away with unhandled events
+12-26 12:04:39.515 I/Lokasi  ( 3297): laju 22.121092 baki 219 luar 2
+12-26 12:04:39.859 I/Lokasi  ( 3297): laju 22.121092 baki 219 luar 24
+12-26 12:04:40.668 I/Lokasi  ( 3297): laju 22.121092 baki 219 luar 24
+12-26 12:04:41.367 I/Lokasi  ( 3297): laju 22.121092 baki 219 luar 24
+12-26 12:04:41.569 V/MediaPlayer( 3297): resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 12:04:41.569 V/MediaPlayer( 3297): cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 12:04:41.576 I/Suara   ( 3297): siap: [ting, m250, ikut_kanan]
+12-26 12:04:42.448 I/Lokasi  ( 3297): laju 22.121092 baki 219 luar 47
+12-26 12:04:43.051 I/Lokasi  ( 3297): laju 22.121092 baki 219 luar 69
+12-26 12:04:44.282 I/Lokasi  ( 3297): laju 22.121092 baki 219 luar 69
+12-26 12:04:44.282 I/Suara   ( 3297): mula: [semula]
+12-26 12:04:45.097 V/MediaPlayer( 3297): resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 12:04:45.097 V/MediaPlayer( 3297): cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 12:04:45.452 I/Lokasi  ( 3297): laju 22.121092 baki 113 luar 27
+12-26 12:04:46.413 I/Lokasi  ( 3297): laju 22.121092 baki 113 luar 50
+12-26 12:04:47.455 I/Lokasi  ( 3297): laju 22.121092 baki 113 luar 50
+12-26 12:04:47.765 V/MediaPlayer( 3297): resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 12:04:47.765 V/MediaPlayer( 3297): cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 12:04:47.780 I/Suara   ( 3297): siap: [ting, semula]
+12-26 12:04:47.783 I/Suara   ( 3297): mula: [pusing]
+12-26 12:04:47.833 W/MediaPlayer( 3297): mediaplayer went away with unhandled events
+12-26 12:04:47.857 I/Lokasi  ( 3297): laju 22.121092 baki 113 luar 72
+12-26 12:04:48.386 I/Lokasi  ( 3297): laju 22.121092 baki 113 luar 72
+12-26 12:04:48.713 V/MediaPlayer( 3297): resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 12:04:48.713 V/MediaPlayer( 3297): cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 12:04:49.291 I/Lokasi  ( 3297): laju 22.121092 baki 113 luar 72
+12-26 12:04:50.302 I/Lokasi  ( 3297): laju 22.121092 baki 59 luar 28
+12-26 12:04:51.327 I/Lokasi  ( 3297): laju 22.121092 baki 59 luar 28
+12-26 12:04:51.338 V/MediaPlayer( 3297): resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 12:04:51.338 V/MediaPlayer( 3297): cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 12:04:51.360 I/Suara   ( 3297): siap: [ting, pusing]
+12-26 12:04:51.361 I/Suara   ( 3297): mula: [belok_kanan]
+12-26 12:04:51.402 W/MediaPlayer( 3297): mediaplayer went away with unhandled events
+12-26 12:04:52.219 V/MediaPlayer( 3297): resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 12:04:52.219 V/MediaPlayer( 3297): cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 12:04:52.508 I/Lokasi  ( 3297): laju 22.121092 baki 59 luar 28
+12-26 12:04:53.326 I/Lokasi  ( 3297): laju 22.121092 baki 59 luar 28
+12-26 12:04:54.310 V/MediaPlayer( 3297): resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 12:04:54.310 V/MediaPlayer( 3297): cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 12:04:54.315 I/Suara   ( 3297): siap: [ting, belok_kanan]
+12-26 12:04:54.316 W/MediaPlayer( 3297): mediaplayer went away with unhandled events
+12-26 12:04:54.316 I/Lokasi  ( 3297): laju 22.121092 baki 59 luar 28
+12-26 12:04:55.394 I/Lokasi  ( 3297): laju 22.121092 baki 59 luar 28
+12-26 12:04:56.483 I/Lokasi  ( 3297): laju 22.121092 baki 59 luar 28
+12-26 12:04:57.384 I/Lokasi  ( 3297): laju 22.121092 baki 59 luar 28
