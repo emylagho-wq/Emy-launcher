@@ -7,6 +7,6 @@ const D = path.join(__dirname, '../../app/src/main/assets/kereta/');
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); const p = await b.newPage();
   p.on('console', m => console.log(m.text())); p.on('pageerror', e => console.log(String(e)));
   await p.addScriptTag({ path: path.join(__dirname, 'lihatweb.js') });
-  const u = await p.evaluate(a => mula(a), { f, bin: b64('jazz.bin'), w: b64('warna.png'), b: b64('bahan.png'), v: JSON.parse(process.argv[3]) });
+  const u = await p.evaluate(a => mula(a), { f, bin: b64('jazz.bin'), v: JSON.parse(process.argv[3]) });
   fs.writeFileSync(process.argv[2], Buffer.from(u.split(',')[1], 'base64')); await b.close();
 })();

@@ -28,4 +28,4 @@ Semua servis percuma tanpa kunci, dan perlukan internet (kawasan yang pernah dib
 
 ## Model Jazz
 
-`tools/jazz` menjana bentuk dan tekstur ke `app/src/main/assets/kereta`: `node bina.js`. Pratonton: `node lihat.js keluar.png '[{"yaw":40,"pitch":10,"jarak":8}]'` (perlukan Playwright).
+Model Jazz dibina dalam **Blender**: `tools/jazz3d/jazz.blend`. Untuk jana semula: `pip install bpy numpy`, kemudian `python tools/jazz3d/jazz.py` (menulis `app/src/main/assets/kereta/jazz.bin`). Pratonton: `node lihat.js keluar.png '[{"yaw":40,"pitch":10,"jarak":8}]'` (perlukan Playwright).

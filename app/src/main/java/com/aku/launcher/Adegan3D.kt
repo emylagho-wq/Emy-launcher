@@ -1,10 +1,8 @@
 package com.aku.launcher
 
 import android.content.Context
-import android.graphics.BitmapFactory
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
-import android.opengl.GLUtils
 import android.opengl.Matrix
 import android.os.SystemClock
 import android.util.Log
@@ -83,6 +81,11 @@ class Adegan3D(ctx: Context) : GLSurfaceView(ctx) {
 private class PemilihConfig : GLSurfaceView.EGLConfigChooser {
     override fun chooseConfig(egl: EGL10, display: EGLDisplay): EGLConfig {
         val cubaan = arrayOf(
+            intArrayOf(
+                EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8,
+                EGL10.EGL_DEPTH_SIZE, 24, EGL10.EGL_RENDERABLE_TYPE, 4,
+                EGL10.EGL_SAMPLE_BUFFERS, 1, EGL10.EGL_SAMPLES, 4, EGL10.EGL_NONE
+            ),
             intArrayOf(
                 EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8,
                 EGL10.EGL_DEPTH_SIZE, 16, EGL10.EGL_RENDERABLE_TYPE, 4,
@@ -208,22 +211,6 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
         return penimbal(GLES20.GL_ARRAY_BUFFER, b, v.size * 4)
     }
 
-    private fun tekstur(n: String, unit: Int) {
-        val d = aset(n)
-        val bmp = BitmapFactory.decodeByteArray(d, 0, d.size) ?: return
-        val id = IntArray(1)
-        GLES20.glGenTextures(1, id, 0)
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0 + unit)
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id[0])
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_LINEAR)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
-        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0)
-        GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
-        bmp.recycle()
-    }
-
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         val umum = kod("umum.glsl")
         pObjek = Prog(kod("objek.vert"), umum + kod("objek.frag"))
@@ -245,8 +232,6 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
         }
         quadLatar = quad(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
         quadLantai = quad(-300f, -300f, 300f, -300f, -300f, 300f, 300f, 300f)
-        tekstur("warna.png", 0)
-        tekstur("bahan.png", 1)
         masaLepas = SystemClock.uptimeMillis()
     }
 
@@ -256,11 +241,11 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
         GLES20.glViewport(0, 0, lebar, tinggi)
     }
 
-    private fun atribut(p: Prog, nama: String, saiz: Int, langkah: Int, mula: Int) {
+    private fun atribut(p: Prog, nama: String, saiz: Int, langkah: Int, mula: Int, jenis: Int = GLES20.GL_FLOAT) {
         val l = p.at(nama)
         if (l < 0) return
         GLES20.glEnableVertexAttribArray(l)
-        GLES20.glVertexAttribPointer(l, saiz, GLES20.GL_FLOAT, false, langkah, mula)
+        GLES20.glVertexAttribPointer(l, saiz, jenis, jenis != GLES20.GL_FLOAT, langkah, mula)
     }
 
     private fun umum(p: Prog) {
@@ -299,7 +284,7 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
 
         // skrin lebar: kereta kekal di tempat yang sama secara nisbah
         val asp = lebar.toFloat() / tinggi
-        Matrix.perspectiveM(mP, 0, 26f, asp, 0.5f, 600f)
+        Matrix.perspectiveM(mP, 0, 26f, asp, 2f, 600f)
         mP[8] = -kini[3]
         mP[9] = -kini[4]
         val yr = Math.toRadians(kini[0].toDouble()).toFloat()
@@ -335,39 +320,51 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         umum(pObjek)
         pObjek.m("uVP", mVP)
-        GLES20.glUniform1i(pObjek.u("uWarna"), 0)
-        GLES20.glUniform1i(pObjek.u("uBahan"), 1)
         pObjek.v3("uCat", cat)
         pObjek.f("uBrek", if (brek) 1f else 0f)
-        pObjek.f("uPusing", putar)
-        for (sisi in floatArrayOf(1f, -1f)) {
-            pObjek.f("uCermin", sisi)
+        pObjek.f("uKanta", 0f)
+        // jaring: 0 badan (separuh, dicermin), 1 roda, 2 kanta lampu (separuh), 3 plat dan pengelap
+        for (sisi in SISI) {
             objek(0, sisi, 0f, 0f, 0f)
-            objek(1, sisi, sisi * 0.725f, 0.305f, 1.265f)
-            objek(1, sisi, sisi * 0.725f, 0.305f, -1.265f)
+            objek(1, sisi, sisi * 0.735f, 0.305f, 1.265f, putar)
+            objek(1, sisi, sisi * 0.735f, 0.305f, -1.265f, putar)
         }
+        objek(3, 1f, 0f, 0f, 0f)
+        GLES20.glEnable(GLES20.GL_BLEND)
+        GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ZERO, GLES20.GL_ONE)
+        pObjek.f("uKanta", 1f)
+        for (sisi in SISI) objek(2, sisi, 0f, 0f, 0f)
+        GLES20.glDisable(GLES20.GL_BLEND)
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
         GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
         if (gerak) mintaLukis()
     }
 
-    private fun objek(i: Int, sisi: Float, x: Float, y: Float, z: Float) {
+    private fun objek(i: Int, sisi: Float, x: Float, y: Float, z: Float, pusing: Float = 0f) {
         val j = jaring[i]
         Matrix.setIdentityM(mM, 0)
         mM[0] = sisi
         mM[12] = x
         mM[13] = y
         mM[14] = z
+        if (pusing != 0f) {
+            mM[5] = cos(pusing)
+            mM[6] = sin(pusing)
+            mM[9] = -sin(pusing)
+            mM[10] = cos(pusing)
+        }
         pObjek.m("uM", mM)
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, j.vb)
         GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, j.ib)
         atribut(pObjek, "aP", 3, LANGKAH, 0)
-        atribut(pObjek, "aN", 3, LANGKAH, 12)
-        atribut(pObjek, "aB", 1, LANGKAH, 24)
+        atribut(pObjek, "aN", 3, LANGKAH, 12, GLES20.GL_BYTE)
+        atribut(pObjek, "aW", 4, LANGKAH, 16, GLES20.GL_UNSIGNED_BYTE)
+        atribut(pObjek, "aB", 4, LANGKAH, 20, GLES20.GL_UNSIGNED_BYTE)
         GLES20.glDrawElements(GLES20.GL_TRIANGLES, j.kira, GLES20.GL_UNSIGNED_SHORT, 0)
     }
 
     private companion object {
-        const val LANGKAH = 28
+        const val LANGKAH = 24
+        val SISI = floatArrayOf(1f, -1f)
     }
 }
