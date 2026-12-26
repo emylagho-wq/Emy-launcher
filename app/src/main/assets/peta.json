@@ -1083,22 +1083,6 @@
    "minzoom": 8
   },
   {
-   "id": "saya",
-   "type": "symbol",
-   "source": "saya",
-   "layout": {
-    "icon-image": "saya",
-    "icon-rotate": [
-     "get",
-     "arah"
-    ],
-    "icon-rotation-alignment": "map",
-    "icon-pitch-alignment": "map",
-    "icon-allow-overlap": true,
-    "icon-ignore-placement": true
-   }
-  },
-  {
    "id": "bangunan",
    "type": "fill-extrusion",
    "source": "omt",
@@ -1518,6 +1502,22 @@
     "text-halo-width": 1.4
    },
    "maxzoom": 8.5
+  },
+  {
+   "id": "saya",
+   "type": "symbol",
+   "source": "saya",
+   "layout": {
+    "icon-image": "saya",
+    "icon-rotate": [
+     "get",
+     "arah"
+    ],
+    "icon-rotation-alignment": "map",
+    "icon-pitch-alignment": "map",
+    "icon-allow-overlap": true,
+    "icon-ignore-placement": true
+   }
   },
   {
    "id": "hasil",
