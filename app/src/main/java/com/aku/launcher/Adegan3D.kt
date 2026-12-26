@@ -1,8 +1,10 @@
 package com.aku.launcher
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
+import android.opengl.GLUtils
 import android.opengl.Matrix
 import android.os.SystemClock
 import android.util.Log
@@ -29,6 +31,7 @@ class Pandangan(
         val KAWALAN = Pandangan(140f, 28f, 11.5f, -0.18f, 0.06f, parkir = 1f)
         val KENDERAAN = Pandangan(33f, 9f, 11.3f, -0.65f, 0.02f)
         val MEMANDU = Pandangan(33f, 9f, 11.3f, -0.65f, 0.02f, jalur = 1f)
+        val RUPA = Pandangan(158f, 4.5f, 11.5f, -0.62f, -0.02f, senja = 1f)
         val LAMPU = Pandangan(24f, 7f, 11.3f, -0.65f, 0.02f)
         val TRIP = Pandangan(148f, 16f, 12.5f, -0.66f, 0.02f, jalur = 0.6f)
     }
@@ -59,6 +62,14 @@ class Adegan3D(ctx: Context) : GLSurfaceView(ctx) {
     fun rupa(cat: Int, aksen: Int, ambien: Boolean) {
         pelukis.cat = warna(cat)
         pelukis.aksen = if (ambien) warna(aksen) else floatArrayOf(0f, 0f, 0f)
+        requestRender()
+    }
+
+    // Latar jalan; gambar = gambar sendiri di belakang kereta
+    fun latar(s: Suasana, gambar: Bitmap?) {
+        if (pelukis.suasana == s && pelukis.gambar === gambar) return
+        pelukis.suasana = s
+        pelukis.gambar = gambar
         requestRender()
     }
 
@@ -145,6 +156,10 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
 
     @Volatile var laju = 0f
     @Volatile var brek = false
+    @Volatile var suasana = Suasana.SENJA
+    @Volatile var gambar: Bitmap? = null
+    private var dimuat: Bitmap? = null
+    private var tekstur = 0
     @Volatile var lampu = false
     @Volatile var cat = floatArrayOf(0.78f, 0.80f, 0.84f)
     @Volatile var aksen = floatArrayOf(0.02f, 0.12f, 1f)
@@ -212,6 +227,8 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        dimuat = null   // konteks baru: tekstur lama hilang
+        tekstur = 0
         val umum = kod("umum.glsl")
         pObjek = Prog(kod("objek.vert"), umum + kod("objek.frag"))
         pLantai = Prog(kod("lantai.vert"), umum + kod("lantai.frag"))
@@ -248,11 +265,28 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
         GLES20.glVertexAttribPointer(l, saiz, jenis, jenis != GLES20.GL_FLOAT, langkah, mula)
     }
 
+    private fun muatGambar() {
+        val g = gambar
+        if (g === dimuat) return
+        if (tekstur != 0) GLES20.glDeleteTextures(1, intArrayOf(tekstur), 0)
+        tekstur = 0
+        dimuat = g
+        if (g == null) return
+        val id = IntArray(1)
+        GLES20.glGenTextures(1, id, 0)
+        tekstur = id[0]
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tekstur)
+        for (k in intArrayOf(GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_TEXTURE_MAG_FILTER)) GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, k, GLES20.GL_LINEAR)
+        for (k in intArrayOf(GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_TEXTURE_WRAP_T)) GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, k, GLES20.GL_CLAMP_TO_EDGE)
+        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, g, 0)
+    }
+
     private fun umum(p: Prog) {
         GLES20.glUseProgram(p.id)
         p.v3("uEye", mata)
         p.f("uSenja", kini[7])
         p.v3("uAksen", aksen)
+        GLES20.glUniform3fv(p.u("uS"), suasana.warna.size / 3, suasana.warna, 0)
         p.f("uLampu", kini[8])
         GLES20.glUniform3f(p.u("uAtas"), 0.055f, 0.075f, 0.095f)
         GLES20.glUniform3f(p.u("uBawah"), 0.105f, 0.145f, 0.235f)
@@ -301,13 +335,28 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
         GLES20.glDisable(GLES20.GL_CULL_FACE)
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
 
+        muatGambar()
+        val g = dimuat
         umum(pLatar)
+        pLatar.f("uMalam", if (suasana.malam) 1f else 0f)
+        pLatar.f("uGambar", if (g != null) 1f else 0f)
+        if (g != null) {
+            // penuhkan skrin tanpa meregang gambar
+            val a = g.width.toFloat() / g.height
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tekstur)
+            GLES20.glUniform1i(pLatar.u("uTeks"), 0)
+            GLES20.glUniform2f(pLatar.u("uPotong"), min(1f, asp / a), min(1f, a / asp))
+        }
         pLatar.m("uInv", mInv)
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, quadLatar)
         atribut(pLatar, "aP", 2, 0, 0)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
 
+        GLES20.glEnable(GLES20.GL_BLEND)
+        GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ZERO, GLES20.GL_ONE)
         umum(pLantai)
+        pLantai.f("uGambar", if (g != null) 1f else 0f)
         pLantai.m("uVP", mVP)
         pLantai.f("uParkir", kini[5])
         pLantai.f("uJalur", kini[6])
@@ -317,6 +366,7 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
         atribut(pLantai, "aP", 2, 0, 0)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
 
+        GLES20.glDisable(GLES20.GL_BLEND)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         umum(pObjek)
         pObjek.m("uVP", mVP)

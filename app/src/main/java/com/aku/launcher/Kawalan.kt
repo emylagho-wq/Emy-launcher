@@ -26,7 +26,7 @@ class Kawalan(private val act: MainActivity) : FrameLayout(act) {
         LAMPU("Lighting", R.drawable.ic_lampu, Pandangan.LAMPU),
         ADAS("ADAS", R.drawable.ic_adas, Pandangan.MEMANDU),
         VR("VR", R.drawable.ic_mik, Pandangan.KENDERAAN),
-        RUPA("Appearance", R.drawable.ic_rupa, Pandangan.KENDERAAN),
+        RUPA("Appearance", R.drawable.ic_rupa, Pandangan.RUPA),
         SOLAT("Prayer Times", R.drawable.ic_masjid, Pandangan.KENDERAAN),
         SISTEM("System", R.drawable.ic_gear, Pandangan.KENDERAAN),
         TRIP("Trip Computer", R.drawable.ic_masa, Pandangan.TRIP)
@@ -269,11 +269,18 @@ class Kawalan(private val act: MainActivity) : FrameLayout(act) {
         }
         bahagian("Home Wallpaper")
         val gambar = s.getString("dinding", null) != null
-        val b = act.baris()
-        b.addView(jubin(R.drawable.ic_kereta, "Jazz 3D", !gambar, { act.buangDinding(); ulang() }, true), lp(0, 56, 1f))
-        b.addView(jubin(R.drawable.ic_gambar, "My Picture", gambar, { act.pilihDinding() }, true), lp(0, 56, 1f, kiri = 10))
-        addView(b, lp(PENUH, MUAT, atas = 6))
-        nota("My Picture: pilih gambar sendiri dari player.")
+        val latar = if (gambar) null else s.getString("latar", null) ?: Suasana.SENJA.name
+        val semua = Suasana.entries.map { it.name to it.nama } + (Suasana.AUTO to "Auto")
+        val ikon = listOf(R.drawable.ic_c_separa, R.drawable.ic_c_cerah, R.drawable.ic_ambien, R.drawable.ic_c_malam, R.drawable.ic_masa)
+        val pilihan = semua.mapIndexed { i, (k, n) -> jubin(ikon[i], n, latar == k, { act.pilihSuasana(k); ulang() }, true) } +
+            jubin(R.drawable.ic_gambar, "My Picture", gambar, { act.pilihDinding() }, true)
+        for (r in pilihan.chunked(3)) {
+            val b = act.baris()
+            r.forEachIndexed { i, v -> b.addView(v, lp(0, 56, 1f, kiri = if (i == 0) 0 else 10)) }
+            addView(b, lp(PENUH, MUAT, atas = 8))
+        }
+        if (gambar) suis("Show Jazz On Picture", "Letak kereta 3D di depan gambar", "dinding_kereta", true) { act.segarLatar() }
+        nota("Auto: tukar sendiri ikut waktu.\nMy Picture: pilih gambar sendiri dari player.")
     }
 
     private fun LinearLayout.solat() {

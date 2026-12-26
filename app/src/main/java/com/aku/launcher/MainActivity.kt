@@ -38,6 +38,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.concurrent.thread
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 class MainActivity : Activity() {
@@ -103,6 +104,7 @@ class MainActivity : Activity() {
             iPetua = (iPetua + 1) % PETUA.size
             petua.text = PETUA[iPetua]
             solat.kemas()
+            segarLatar()
             muatCuaca(false)
             status()
             pemasa.postDelayed(this, 15_000)
@@ -268,7 +270,7 @@ class MainActivity : Activity() {
             peta?.sorok()
             adegan.visibility = View.VISIBLE
         }
-        dinding.visibility = if (papar == Halaman.UTAMA && dinding.drawable != null) View.VISIBLE else View.GONE
+        segarLatar()
         when (papar) {
             Halaman.UTAMA -> { pandang(Pandangan.UTAMA); utama.kemas() }
             Halaman.KAWALAN -> kawalan.buka(if (h == Halaman.SOLAT) Kawalan.Menu.SOLAT else menu ?: kawalan.menu)
@@ -288,6 +290,7 @@ class MainActivity : Activity() {
         adegan.rupa(s.getInt("cat", Kawalan.CAT[0].second), Rupa.aksen, tetapan("ambien", true))
         if (tetapan("skrin_hidup", true)) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        segarLatar()
         segarLampu()
         setCerah(cerah)
         volume(0)
@@ -335,12 +338,36 @@ class MainActivity : Activity() {
 
     private fun failDinding() = File(filesDir, "dinding.jpg")
 
+    private var gambarLatar: Bitmap? = null
+    private var gambarCerah = false
+
     private fun muatDinding() {
-        if (simpan().getString("dinding", null) == null) {
-            dinding.setImageDrawable(null)
-            return
-        }
-        dinding.setImageBitmap(BitmapFactory.decodeFile(failDinding().path))
+        gambarLatar = if (simpan().getString("dinding", null) == null) null
+        else BitmapFactory.decodeFile(failDinding().path, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 })
+        // cahaya pada kereta ikut gambar cerah atau gelap
+        gambarCerah = gambarLatar?.let { g ->
+            val k = Bitmap.createScaledBitmap(g, 16, 16, true)
+            var j = 0
+            for (y in 0 until 16) for (x in 0 until 16) k.getPixel(x, y).let { j += Color.red(it) * 3 + Color.green(it) * 6 + Color.blue(it) }
+            j / 2560 > 95
+        } ?: false
+        segarLatar()
+    }
+
+    fun segarLatar() {
+        val g = gambarLatar
+        val kereta = tetapan("dinding_kereta", true)
+        dinding.setImageBitmap(if (kereta) null else g)
+        dinding.visibility = if (kini == Halaman.UTAMA && g != null && !kereta) View.VISIBLE else View.GONE
+        adegan.latar(
+            when { g == null -> Suasana.pilih(simpan().getString("latar", null)); gambarCerah -> Suasana.SIANG; else -> Suasana.MALAM },
+            if (kereta) g else null
+        )
+    }
+
+    fun pilihSuasana(kunci: String) {
+        simpan().edit().putString("latar", kunci).apply()
+        buangDinding()
     }
 
     fun pilihDinding() {
@@ -361,7 +388,7 @@ class MainActivity : Activity() {
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             contentResolver.openInputStream(u).use { BitmapFactory.decodeStream(it, null, o) }
             o.inSampleSize = 1
-            while (o.outWidth / (o.inSampleSize * 2) >= akar.width.coerceAtLeast(1024)) o.inSampleSize *= 2
+            while (o.outWidth / (o.inSampleSize * 2) >= akar.width.coerceAtLeast(1024) || max(o.outWidth, o.outHeight) / o.inSampleSize > 2048) o.inSampleSize *= 2
             o.inJustDecodeBounds = false
             val b = contentResolver.openInputStream(u).use { BitmapFactory.decodeStream(it, null, o) }!!
             failDinding().outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }

@@ -16,4 +16,19 @@ sh('shell', 'input', 'swipe', '300', '250', '300', '600', '300'); time.sleep(1);
 tap(1100, 215, 1); tap(1100, 245, 4)
 for i in range(25): sh('emu', 'geo', 'fix', f'{101.6118+i*.0002:.5f}', '3.1556', '40', '10', '43'); time.sleep(1.6)
 time.sleep(6); snap('6nav')
-open('gambar/log.txt', 'wb').write(sh('logcat', '-d', '-v', 'time', '-s', 'AndroidRuntime:E', 'Suara:*', 'Peta:*', 'MediaPlayer:*', 'Lokasi:*'))
+# wallpaper: tiap suasana, kemudian gambar sendiri di belakang kereta
+tap(1008, 679, 5); tap(1150, 488, 6); snap('7rupa')
+for n, x, y in (('8fajar', 560, 262), ('9siang', 740, 262), ('10malam', 560, 326)):
+    tap(1008, 679, 3); tap(1150, 488, 3); tap(x, y, 3)
+    if n == '9siang': snap('7siang')
+    tap(1215, 679, 6); snap(n)
+import zlib, struct
+W, H = 1600, 900
+def ch(t, d): return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+raw = b''.join(b'\0' + b''.join(bytes((40 + 190 * y // H, 90 + 90 * y // H, 170 - 90 * y // H)) if (x // 100 + y // 100) % 2 else bytes((60, 110, 150)) for x in range(W)) for y in range(H))
+open('/tmp/d.png', 'wb').write(b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', W, H, 8, 2, 0, 0, 0)) + ch(b'IDAT', zlib.compress(raw)) + ch(b'IEND', b''))
+sh('push', '/tmp/d.png', '/data/local/tmp/d.png'); sh('shell', 'am', 'force-stop', P)
+sh('shell', f"run-as {P} cp /data/local/tmp/d.png files/dinding.jpg")
+sh('shell', f"run-as {P} sed -i 's#</map>#<string name=\"dinding\">ya</string></map>#' shared_prefs/jazz.xml")
+sh('shell', 'am', 'start', '-n', f'{P}/.MainActivity'); time.sleep(12); snap('11gambar')
+open('gambar/log.txt', 'wb').write(sh('logcat', '-d', '-v', 'time', '-s', 'AndroidRuntime:E', 'Suara:*', 'Peta:*', 'MediaPlayer:*', 'Lokasi:*', 'Adegan3D:*'))

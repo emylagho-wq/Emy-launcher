@@ -13,10 +13,10 @@ void main(){
     float a = clamp(mix(0.05, 0.42, logam) + fr * 0.8, 0.0, 1.0);
     gl_FragColor = vec4(nada(c), a); return;
   }
-  vec3 l = normalize(mix(vec3(0.45,0.80,0.42), vec3(0.42,0.35,1.0), uSenja));
-  vec3 atas = mix(vec3(0.23,0.25,0.30), vec3(0.24,0.17,0.24), uSenja), bawah = mix(vec3(0.020,0.026,0.045), vec3(0.07,0.04,0.045), uSenja);
-  vec3 amb = mix(bawah, atas, n.y*0.5+0.5) + mix(vec3(0.030,0.036,0.052), vec3(0.06,0.035,0.04), uSenja) * abs(n.x);
-  vec3 lc = mix(vec3(0.39,0.40,0.43), vec3(0.85,0.36,0.17), uSenja);
+  vec3 l = normalize(mix(vec3(0.45,0.80,0.42), uS[10], uSenja));
+  vec3 atas = mix(vec3(0.23,0.25,0.30), uS[8], uSenja), bawah = mix(vec3(0.020,0.026,0.045), uS[9], uSenja);
+  vec3 amb = mix(bawah, atas, n.y*0.5+0.5) + mix(vec3(0.030,0.036,0.052), uS[8]*0.25, uSenja) * abs(n.x);
+  vec3 lc = mix(vec3(0.39,0.40,0.43), uS[7], uSenja);
   vec3 c = dasar * (1.0 - logam*0.75) * (amb * ao + lc * max(dot(n,l),0.0) * mix(0.25,1.0,ao));
   float k2 = kilat*kilat;
   c += pantul * mix(vec3(fr * k2), dasar * (0.25 + 0.75*k2), logam);

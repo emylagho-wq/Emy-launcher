@@ -1,6 +1,6 @@
 varying vec3 vW;
 uniform float uParkir; uniform float uJalur; uniform float uOff; uniform float uLampu;
-uniform vec3 uAtas; uniform vec3 uBawah; uniform vec2 uSkrin;
+uniform vec3 uAtas; uniform vec3 uBawah; uniform vec2 uSkrin; uniform float uGambar;
 float garis(float d, float w, float aa){ return smoothstep(w+aa, w, abs(d)); }
 void main(){
   float x = vW.x, z = vW.z; float d = length(vW - uEye); float aa = 0.004 + d*0.0022;
@@ -17,10 +17,10 @@ void main(){
   a += uAksen * 0.10 * smoothstep(2.6,0.7,length(vW.xz*vec2(1.0,0.55)));
   // jalan senja
   float zz = z + uOff;
-  vec3 b = vec3(0.020,0.018,0.024);
+  vec3 b = uS[11];
   float jl = max(garis(abs(x)-5.4,0.07,aa*1.5), garis(abs(x)-1.75,0.06,aa*1.5)*step(fract(zz/12.0),0.38));
-  b = mix(b, vec3(0.30,0.21,0.18), jl);
-  if (abs(x) > 6.0) b = vec3(0.020,0.015,0.018);
+  b = mix(b, uS[12], jl);
+  if (abs(x) > 6.0) b = uS[11]*0.85;
   vec3 r = reflect(normalize(vW-uEye), vec3(0.0,1.0,0.0));
   b += langit(r) * (0.03 + 0.30*pow(1.0-max(r.y,0.0),6.0));
   b = mix(b, langit(normalize(vec3(vW.x-uEye.x,0.0,vW.z-uEye.z))), smoothstep(30.0,200.0,d));
@@ -28,6 +28,11 @@ void main(){
   // cahaya lampu depan dan bayang
   c += vec3(0.9,0.95,1.0) * uLampu * mix(0.22,0.05,uSenja) * smoothstep(2.0,3.2,z) * smoothstep(11.0,3.0,z) * smoothstep(1.0+z*0.18,0.3,abs(x));
   vec2 q = max(abs(vec2(x,z+0.03)) - vec2(0.52,1.62), 0.0); float sd = length(q);
-  c *= mix(0.06, 1.0, smoothstep(0.0,0.62,sd));
-  gl_FragColor = vec4(mix(pow(c,vec3(1.0/2.2)), nada(c), uSenja), 1.0);
+  float by = mix(0.06, 1.0, smoothstep(0.0,0.62,sd));
+  c *= by;
+  // atas gambar sendiri: jalan hilang, tinggal bayang kereta
+  float lut = uGambar * uSenja;
+  vec3 h = mix(pow(c,vec3(1.0/2.2)), nada(c), uSenja);
+  float a2 = (1.0 - mix(0.18, 1.0, smoothstep(0.0,0.95,sd))) + 0.22*smoothstep(4.5,0.0,length(vW.xz*vec2(1.0,0.6)));
+  gl_FragColor = vec4(mix(h, vec3(0.0), lut), mix(1.0, clamp(a2,0.0,0.88), lut));
 }
