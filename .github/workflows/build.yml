@@ -33,4 +33,4 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk emy-launcher.apk
           gh release create "$t" emy-launcher.apk --latest=false --target "$GITHUB_SHA" \
             --title "Emy Launcher (Honda Jazz) v$v" \
-            --notes "Launcher player kereta: Jazz 3D dan maps sendiri. Buang app launcher lama sebelum pasang."
+            --notes "Launcher player kereta: Jazz 3D dan maps sendiri. Pasang terus untuk kemas kini (dari 3.5 ke atas)."

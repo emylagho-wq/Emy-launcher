@@ -311,7 +311,7 @@ class Kawalan(private val act: MainActivity) : FrameLayout(act) {
         pergi("Display", null) { act.tetapanAndroid(Settings.ACTION_DISPLAY_SETTINGS) }
         pergi("Location", null) { act.tetapanAndroid(Settings.ACTION_LOCATION_SOURCE_SETTINGS) }
         pergi("Android Settings", null) { act.startActivity(Intent(Settings.ACTION_SETTINGS)) }
-        nota("Launcher Aku ${act.packageManager.getPackageInfo(act.packageName, 0).versionName}  ·  Data peta © OpenStreetMap contributors")
+        nota("Emy Launcher ${act.packageManager.getPackageInfo(act.packageName, 0).versionName}  ·  Data peta © OpenStreetMap contributors")
     }
 
     private fun trip() {

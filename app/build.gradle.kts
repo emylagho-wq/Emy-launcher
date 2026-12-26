@@ -7,13 +7,23 @@ android {
     namespace = "com.aku.launcher"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.aku.launcher"
+        // ID baru sejak 3.5: versi lama ditandatangan kunci sementara CI dan tak boleh dikemas kini.
+        // Jangan tukar ID ini atau app/emy-launcher.keystore, nanti pengguna kena uninstall.
+        applicationId = "com.emy.jazz"
         minSdk = 23
         targetSdk = 29
-        versionCode = 7
+        versionCode = 8
         versionName = "3.4"
         // x86_64 untuk player Intel dan emulator
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64") }
+    }
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("emy-launcher.keystore")
+            storePassword = "android"
+            keyAlias = "emy"
+            keyPassword = "android"
+        }
     }
     packaging { jniLibs.useLegacyPackaging = true }
     compileOptions {
