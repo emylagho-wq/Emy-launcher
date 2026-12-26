@@ -2,6 +2,8 @@ name: Gambar skrin
 on:
   push:
     branches: [claude/sharp-wright-2c1ebo]
+permissions:
+  contents: write
 jobs:
   gambar:
     runs-on: ubuntu-latest
@@ -14,7 +16,7 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "8.10.2"
+          gradle-version: "8.11.1"
       - run: gradle assembleDebug
       - name: Hidupkan KVM
         run: |
@@ -28,8 +30,13 @@ jobs:
           arch: x86_64
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096
           script: python3 tools/uji/uji.py
-      - uses: actions/upload-artifact@v6
+      - name: Simpan dalam branch
         if: always()
-        with:
-          name: gambar
-          path: gambar
+        run: |
+          sudo apt-get install -y -q imagemagick >/dev/null
+          for f in gambar/*.png; do convert "$f" -quality 82 "${f%.png}.jpg" && rm "$f"; done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f gambar
+          git commit -q -m "Gambar skrin [skip ci]" || exit 0
+          for n in 1 2 3; do git pull -q --rebase -X theirs && git push -q && break; sleep 3; done
