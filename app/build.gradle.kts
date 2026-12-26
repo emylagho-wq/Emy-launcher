@@ -13,7 +13,7 @@ android {
         minSdk = 23
         targetSdk = 29
         versionCode = 8
-        versionName = "3.4"
+        versionName = "3.5"
         // x86_64 untuk player Intel dan emulator
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64") }
     }
