@@ -1,0 +1,99 @@
+--------- beginning of main
+12-26 08:53:45.792  2791  2791 I om.aku.launche: Late-enabling -Xcheck:jni
+12-26 08:53:45.848  2791  2791 I om.aku.launche: Unquickening 12 vdex files!
+12-26 08:53:45.852  2791  2791 W om.aku.launche: Unexpected CPU variant for X86 using defaults: x86_64
+12-26 08:53:45.935  2791  2791 D ApplicationLoaders: Returning zygote-cached class loader: /system/framework/android.test.base.jar
+12-26 08:53:46.386  2791  2791 D NetworkSecurityConfig: No Network Security Config specified, using platform default
+12-26 08:53:46.386  2791  2791 D NetworkSecurityConfig: No Network Security Config specified, using platform default
+12-26 08:53:46.454  2791  2845 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-26 08:53:46.455  2791  2845 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-26 08:53:46.480  2791  2845 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-26 08:53:46.490  2791  2791 I TextToSpeech: Sucessfully bound to com.google.android.tts
+12-26 08:53:46.633  2791  2843 D HostConnection: HostConnection::get() New Host Connection established 0x74b1d623cc50, tid 2843
+12-26 08:53:46.637  2791  2843 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_1 
+12-26 08:53:46.661  2791  2843 W OpenGLRenderer: Failed to choose config with EGL_SWAP_BEHAVIOR_PRESERVED, retrying without...
+12-26 08:53:46.708  2791  2843 D EGL_emulation: eglCreateContext: 0x74b1c6288e30: maj 3 min 1 rcv 4
+12-26 08:53:46.709  2791  2843 D EGL_emulation: eglMakeCurrent: 0x74b1c6288e30: ver 3 1 (tinfo 0x74b166268220) (first time)
+12-26 08:53:46.862  2791  2843 I Gralloc4: mapper 4.x is not supported
+12-26 08:53:46.862  2791  2843 D HostConnection: createUnique: call
+12-26 08:53:46.863  2791  2843 D HostConnection: HostConnection::get() New Host Connection established 0x74b1d623db50, tid 2843
+12-26 08:53:46.958  2791  2843 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_1 
+12-26 08:53:47.042  2791  2874 D HostConnection: HostConnection::get() New Host Connection established 0x74b1d623de50, tid 2874
+12-26 08:53:47.335  2791  2874 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_1 
+12-26 08:53:47.496  2791  2874 D EGL_emulation: eglCreateContext: 0x74b1c625ff00: maj 3 min 1 rcv 4
+12-26 08:53:47.522  2791  2874 D EGL_emulation: eglMakeCurrent: 0x74b1c625ff00: ver 3 1 (tinfo 0x74b166268430) (first time)
+12-26 08:53:47.849  2791  2791 I TetheringManager: registerTetheringEventCallback:com.aku.launcher
+12-26 08:53:48.060  2791  2843 I OpenGLRenderer: Davey! duration=711ms; Flags=1, IntendedVsync=34715548905, Vsync=35048882225, OldestInputEvent=9223372036854775807, NewestInputEvent=0, HandleInputStart=35060752480, AnimationStart=35060753702, PerformTraversalsStart=35060754574, DrawStart=35094391731, SyncQueued=35161069004, SyncStart=35161144787, IssueDrawCommandsStart=35161315932, SwapBuffers=35314364682, FrameCompleted=35427224871, DequeueBufferDuration=27758060, QueueBufferDuration=329592, GpuCompleted=-502761581221019727, 
+12-26 08:53:48.177  2791  2806 I om.aku.launche: Background young concurrent copying GC freed 26005(1530KB) AllocSpace objects, 2(104KB) LOS objects, 91% free, 2389KB/26MB, paused 279us total 323.185ms
+12-26 08:53:51.642  2791  2791 I TextToSpeech: Connected to ComponentInfo{com.google.android.tts/com.google.android.tts.service.GoogleTTSService}
+12-26 08:53:51.742  2791  3298 I TextToSpeech: Set up connection to ComponentInfo{com.google.android.tts/com.google.android.tts.service.GoogleTTSService}
+12-26 08:53:52.453  2791  3373 D ProfileInstaller: Installing profile for com.aku.launcher
+12-26 08:54:16.597  2791  2843 I OpenGLRenderer: Davey! duration=1248ms; Flags=0, IntendedVsync=62715601092, Vsync=62715601092, OldestInputEvent=9223372036854775807, NewestInputEvent=0, HandleInputStart=62719354187, AnimationStart=62719358003, PerformTraversalsStart=62719358814, DrawStart=62728971779, SyncQueued=62730598707, SyncStart=62730672577, IssueDrawCommandsStart=62730985103, SwapBuffers=63962706281, FrameCompleted=63964558455, DequeueBufferDuration=23355, QueueBufferDuration=1072601, GpuCompleted=8243067400030330994, 
+12-26 08:54:25.613  2791  2843 I OpenGLRenderer: Davey! duration=1715ms; Flags=0, IntendedVsync=71265513428, Vsync=71332180092, OldestInputEvent=9223372036854775807, NewestInputEvent=0, HandleInputStart=71346165056, AnimationStart=71346167880, PerformTraversalsStart=71346168551, DrawStart=71350466364, SyncQueued=71353098372, SyncStart=71353183920, IssueDrawCommandsStart=71353791487, SwapBuffers=72829125588, FrameCompleted=72980881591, DequeueBufferDuration=27602, QueueBufferDuration=226758, GpuCompleted=21474836488, 
+12-26 08:54:55.485  2791  2791 W om.aku.launche: Accessing hidden field Landroid/graphics/Typeface;->sSystemFontMap:Ljava/util/Map; (greylist, reflection, allowed)
+12-26 08:54:55.532  2791  5749 I Mbgl-EGLConfigChooser: In emulator: false
+12-26 08:54:55.533  2791  5749 D HostConnection: HostConnection::get() New Host Connection established 0x74b1d626e090, tid 5749
+12-26 08:54:55.537  2791  5749 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_1 
+12-26 08:54:55.578  2791  5749 D EGL_emulation: eglCreateContext: 0x74b1c62db0b0: maj 3 min 1 rcv 4
+12-26 08:54:55.583  2791  2791 V Mbgl-ConnectivityReceiver: connected - true
+12-26 08:54:55.589  2791  5749 D EGL_emulation: eglMakeCurrent: 0x74b1c62db0b0: ver 3 1 (tinfo 0x74b1662b15a0) (first time)
+12-26 08:54:55.653  2791  5760 I Mbgl    : {RenderThread 24}[General]: GPU Identifier: Android Emulator OpenGL ES Translator (ANGLE (Google, Vulkan 1.2.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0))
+12-26 08:54:56.379  2791  5761 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-26 08:54:56.386  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:54:56.574  2791  5761 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-26 08:54:56.624  2791  5773 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-26 08:54:56.627  2791  5774 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-26 08:54:56.631  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261220_080001_pt/13/6408/4024.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:54:56.647  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261220_080001_pt/14/12816/8047.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:54:56.691  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261220_080001_pt/14/12816/8048.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:54:56.714  2791  5772 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-26 08:54:56.718  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261220_080001_pt/13/6408/4023.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:54:56.969  2791  5773 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-26 08:54:56.981  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/fonts/Noto%20Sans%20Regular/0-255.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:54:57.001  2791  5772 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-26 08:54:57.007  2791  5774 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-26 08:54:57.007  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/fonts/Noto%20Sans%20Regular/8192-8447.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:54:57.009  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/fonts/Noto%20Sans%20Bold/0-255.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:55:42.560  2791  2791 I AssistStructure: Flattened final assist data: 5840 bytes, containing 1 windows, 60 views
+12-26 08:56:20.953  2791  5749 E EGL_emulation: tid 5749: eglMakeCurrent(1779): error 0x3009 (EGL_BAD_MATCH)
+12-26 08:56:20.953  2791  5749 E libEGL  : eglMakeCurrentImpl:1100 error 3009 (EGL_BAD_MATCH)
+12-26 08:56:21.034  2791  2791 V Mbgl-ConnectivityReceiver: connected - true
+12-26 08:56:21.116  2791  5749 E Surface : getSlotFromBufferLocked: unknown buffer: 0x0
+12-26 08:56:23.274  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261220_080001_pt/9/400/251.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:56:23.275  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261220_080001_pt/13/6407/4023.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:56:23.275  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261220_080001_pt/13/6407/4024.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:56:23.275  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261220_080001_pt/13/6409/4023.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:56:23.275  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261220_080001_pt/13/6409/4024.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:56:23.275  2791  6031 W Mbgl-HttpRequest: Request failed due to a permanent error: Canceled 
+12-26 08:56:23.277  2791  6033 W Mbgl-HttpRequest: Request failed due to a permanent error: Canceled 
+12-26 08:56:23.278  2791  6036 W Mbgl-HttpRequest: Request failed due to a permanent error: Canceled 
+12-26 08:56:23.278  2791  6035 W Mbgl-HttpRequest: Request failed due to a permanent error: Canceled 
+12-26 08:56:23.279  2791  6034 W Mbgl-HttpRequest: Request failed due to a permanent error: Canceled 
+12-26 08:56:23.483  2791  6035 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-26 08:56:23.509  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261220_080001_pt/12/3204/2011.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:56:23.531  2791  6034 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-26 08:56:23.766  2791  6031 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-26 08:56:23.767  2791  6039 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-26 08:56:23.770  2791  6036 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-26 08:56:23.770  2791  6033 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-26 08:56:23.771  2791  6040 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-26 08:56:23.923  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261220_080001_pt/12/3204/2012.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:56:23.923  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261220_080001_pt/12/3205/2011.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:56:23.923  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261220_080001_pt/12/3203/2012.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:56:23.925  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261220_080001_pt/8/200/125.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:56:23.925  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261220_080001_pt/12/3203/2011.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:56:24.112  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261220_080001_pt/12/3205/2012.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:56:59.118  2791  6031 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-26 08:56:59.121  2791  6039 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-26 08:56:59.126  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261220_080001_pt/14/12817/8047.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:56:59.214  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261220_080001_pt/14/12817/8048.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:57:06.245  2791  6031 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-26 08:57:06.464  2791  5739 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261220_080001_pt/14/12817/8049.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-26 08:57:12.491  2791  2806 I om.aku.launche: NativeAlloc concurrent copying GC freed 20114(1564KB) AllocSpace objects, 16(644KB) LOS objects, 49% free, 4222KB/8444KB, paused 46us total 101.829ms
+12-26 08:57:41.786  2791  2806 I om.aku.launche: Background young concurrent copying GC freed 32836(3087KB) AllocSpace objects, 35(840KB) LOS objects, 47% free, 4393KB/8444KB, paused 27.662ms total 62.708ms
+12-26 08:58:08.967  2791  5749 E EGL_emulation: tid 5749: eglMakeCurrent(1779): error 0x3009 (EGL_BAD_MATCH)
+12-26 08:58:08.967  2791  5749 E libEGL  : eglMakeCurrentImpl:1100 error 3009 (EGL_BAD_MATCH)
+12-26 08:58:09.403  2791  2791 I Choreographer: Skipped 49 frames!  The application may be doing too much work on its main thread.
+12-26 08:58:09.584  2791  2843 I OpenGLRenderer: Davey! duration=996ms; Flags=0, IntendedVsync=295948627869, Vsync=296765294503, OldestInputEvent=9223372036854775807, NewestInputEvent=0, HandleInputStart=296770440871, AnimationStart=296770442193, PerformTraversalsStart=296770491716, DrawStart=296776125374, SyncQueued=296776785178, SyncStart=296783458777, IssueDrawCommandsStart=296786468939, SwapBuffers=296946648432, FrameCompleted=296951761863, DequeueBufferDuration=29695, QueueBufferDuration=207650, GpuCompleted=284044731666, 
+12-26 08:58:15.493  2791  5749 E Surface : getSlotFromBufferLocked: unknown buffer: 0x0
+12-26 08:58:15.536  2791  2791 V Mbgl-ConnectivityReceiver: connected - true
