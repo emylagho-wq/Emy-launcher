@@ -10,8 +10,8 @@ android {
         applicationId = "com.aku.launcher"
         minSdk = 23
         targetSdk = 29
-        versionCode = 6
-        versionName = "3.3"
+        versionCode = 7
+        versionName = "3.4"
         // x86_64 untuk player Intel dan emulator
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64") }
     }
