@@ -1,5 +1,8 @@
 # Emy-launcher
 
+![Skrin utama](docs/utama.jpg)
+![Navigasi](docs/navigasi.jpg)
+
 Launcher Android untuk player kereta, gaya skrin Proton X50 tetapi untuk **Honda Jazz**.
 
 - **Home**: Jazz 3D di jalan waktu senja (atau gambar sendiri), kad cuaca, lagu, navigasi, waktu solat dan Phone Link.
