@@ -104,6 +104,7 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
     private val panel = act.baris(true)
     private val senarai = act.baris(true)
     private val medan = EditText(act)
+    private val papan = Papan(act, medan, { cari(medan.text.toString()); papanKekunci(false) }) { papanKekunci(false) }
     private val kotakCari = act.baris()
     private val kemajuan = Kemajuan()
     private val skalaPeta = SkalaPeta()
@@ -210,6 +211,7 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
     }
 
     fun undur(): Boolean = when {
+        papan.visibility == View.VISIBLE -> { papanKekunci(false); true }
         panel.visibility == View.VISIBLE -> { tutupCari(); true }
         keadaan == Keadaan.PRATONTON -> { batalPratonton(); true }
         !ikut -> { sambung(); true }
@@ -290,6 +292,8 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
             ruang(8, 0)
+            showSoftInputOnFocus = false
+            setOnClickListener { papanKekunci(true) }
             setOnEditorActionListener { _, _, _ -> cari(text.toString()); papanKekunci(false); true }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -313,8 +317,14 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
             setOnClickListener { dekat(k.nama, k.tapis, k.jejari) }
         }, lp(MUAT, 36, kiri = 8))
         panel.addView(HorizontalScrollView(act).apply { isHorizontalScrollBarEnabled = false; addView(kat) }, lp(PENUH, 44))
-        panel.addView(ScrollView(act).apply { addView(senarai) }, lp(PENUH, 0, 1f))
+        panel.addView(ScrollView(act).apply {
+            addView(senarai)
+            isScrollbarFadingEnabled = false
+        }, lp(PENUH, 0, 1f))
         addView(panel, fp(440, PENUH, Gravity.START, kiri = 84, atas = 56, bawah = 16))
+        // di sebelah panel, supaya senarai hasil tak tertutup semasa menaip
+        papan.visibility = View.GONE
+        addView(papan, fp(620, 290, Gravity.START or Gravity.BOTTOM, kiri = 536, bawah = 16))
         segarUi()
     }
 
@@ -452,10 +462,7 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         panel.visibility = View.VISIBLE
         segarUi()
         if (medan.text.isBlank()) pintasan()
-        if (kekunci) {
-            medan.requestFocus()
-            post { papanKekunci(true) }
-        }
+        if (kekunci) papanKekunci(true)
     }
 
     private fun tutupCari() {
@@ -469,10 +476,9 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
 
     private fun papanKekunci(v: Boolean) {
         val i = act.getSystemService(Activity.INPUT_METHOD_SERVICE) as InputMethodManager
-        if (v) i.showSoftInput(medan, 0) else {
-            i.hideSoftInputFromWindow(medan.windowToken, 0)
-            medan.clearFocus()
-        }
+        i.hideSoftInputFromWindow(medan.windowToken, 0)
+        papan.visibility = if (v) View.VISIBLE else View.GONE
+        if (v) medan.requestFocus() else medan.clearFocus()
     }
 
     private fun barisHasil(ikon: Int, tajuk: String, bawah: String, hujung: String, bila: () -> Unit) = act.baris().apply {
@@ -634,7 +640,7 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         zumLaras = 0.0
         penderia.lokasi?.let { lokasi(it) }
         lukisLaluan()
-        suara.cakap { ms -> if (ms) "Navigasi bermula. ${Geo.teks(l.jarak).replace("km", "kilometer")} ke destinasi." else "Navigation started. ${Geo.teks(l.jarak)} to your destination." }
+        suara.cakap(listOf("mula")) { ms -> if (ms) "Navigasi bermula. ${Geo.teks(l.jarak).replace("km", "kilometer")} ke destinasi." else "Navigation started. ${Geo.teks(l.jarak)} to your destination." }
         sambung()
     }
 
@@ -664,7 +670,7 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         if (sedangLaluan || kini < cubaLagi) return
         sedangLaluan = true
         val arah = if (l.hasBearing() && l.speed > 2.5f) l.bearing else null
-        suara.cakap { ms -> if (ms) "Mengira semula laluan" else "Rerouting" }
+        suara.cakap(listOf("semula")) { ms -> if (ms) "Mengira semula laluan" else "Rerouting" }
         latar({
             // cuba ikut arah kereta dulu; kalau tiada jalan sepadan, tanpa arah
             runCatching { Servis.laluan(l.latitude, l.longitude, arah, n.laluan.tuju) }
@@ -695,9 +701,9 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
                 o = n.lon
                 r = n.arahJalan
             }
-            n.sebut(l.speed * 3.6f, suara.melayu)?.let { s -> suara.cakap { s } }
+            n.sebut(l.speed * 3.6f)?.let { s -> suara.cakap(s.klip) { ms -> if (ms) s.ms else s.en } }
             if (n.sampai) {
-                suara.cakap { ms -> if (ms) "Anda sudah sampai ke destinasi" else "You have arrived" }
+                suara.cakap(listOf("sampai")) { ms -> if (ms) "Anda sudah sampai ke destinasi" else "You have arrived" }
                 Toast.makeText(act, "Sampai: ${n.laluan.tuju.nama}", Toast.LENGTH_LONG).show()
                 tamat()
             } else {

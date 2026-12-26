@@ -61,12 +61,30 @@ class NavigasiTest {
     @Test fun suaraSekaliSahaja() {
         val n = nav()
         n.kemas(a + u * 0.1, o, 0f, 5f)
-        assertNull(n.sebut(50f, true))
+        assertNull(n.sebut(50f))
         n.kemas(a + u * 0.25, o, 0f, 5f)
-        assertEquals("Dalam 750 meter, belok kanan ke Jalan B", n.sebut(50f, true))
-        assertNull(n.sebut(50f, true))
+        n.sebut(50f)!!.let {
+            assertEquals("Dalam 750 meter, belok kanan ke Jalan B", it.ms)
+            assertEquals(listOf("m750", "belok_kanan"), it.klip)
+        }
+        assertNull(n.sebut(50f))
         n.kemas(a + u * 0.95, o, 0f, 5f)
-        assertEquals("turn right onto Jalan B", n.sebut(50f, false))
-        assertNull(n.sebut(50f, false))
+        n.sebut(50f)!!.let {
+            assertEquals("turn right onto Jalan B", it.en)
+            assertEquals(listOf("belok_kanan"), it.klip)
+        }
+        assertNull(n.sebut(50f))
+    }
+
+    // Setiap klip yang boleh diminta mesti wujud dalam app
+    @Test fun semuaKlipAda() {
+        val perlu = HashSet(listOf("ting", "mula", "semula", "sampai"))
+        for (j in listOf("turn", "arrive", "roundabout", "rotary", "off ramp", "fork", "merge", "continue"))
+            for (h in listOf("", "straight", "left", "right", "slight left", "slight right", "sharp left", "uturn"))
+                for (k in 0..10) perlu += Arahan.klip(Langkah(0.0, 0.0, j, h, "", k))
+        for (m in 50..950 step 50) perlu += "m$m"
+        for (k in 10..20) perlu += "k$k"
+        val folder = java.io.File("src/main/assets/suara")
+        assertEquals(emptyList<String>(), perlu.filter { !java.io.File(folder, "$it.ogg").isFile })
     }
 }

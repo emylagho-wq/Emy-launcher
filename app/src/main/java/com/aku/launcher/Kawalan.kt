@@ -12,6 +12,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
 import kotlin.math.roundToInt
 
 // Menu ala X50: senarai di kanan, tetapan di tengah, Jazz 3D di kiri (dilukis oleh Adegan3D di belakang).
@@ -250,8 +251,10 @@ class Kawalan(private val act: MainActivity) : FrameLayout(act) {
 
     private fun LinearLayout.vr() {
         suis("Voice Guidance", "Arahan suara semasa navigasi", "suara_nav", true)
-        pergi("Test Voice", if (!act.suara.ada) "Tiada enjin suara dalam player" else if (act.suara.melayu) "Bahasa Melayu" else "English") {
-            act.suara.cakap { ms -> if (ms) "Dalam tiga ratus meter, belok kanan" else "In 300 metres, turn right" }
+        suis("Player Voice Engine", "Sebut nama jalan guna suara player. Kalau tiada, suara app digunakan", "suara_player", false)
+        pergi("Test Voice", "Dalam 300 meter, belok kanan") {
+            if (act.suara.senyap) Toast.makeText(act, "Volume media 0. Kuatkan dulu", Toast.LENGTH_SHORT).show()
+            act.suara.cakap(listOf("m300", "belok_kanan")) { ms -> if (ms) "Dalam 300 meter, belok kanan" else "In 300 metres, turn right" }
         }
         pergi("Voice Command", "Tekan, kemudian cakap") { act.arahanSuara() }
         bahagian("Contoh")

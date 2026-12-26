@@ -182,7 +182,7 @@ class Navigasi(val laluan: Laluan) {
     }
 
     // Arahan suara bila cukup dekat; null kalau belum masanya
-    fun sebut(lajuKmj: Float, melayu: Boolean): String? {
+    fun sebut(lajuKmj: Float): Sebutan? {
         val i = iSeterus
         val l = laluan.langkah[i]
         val d = keSeterusnya
@@ -191,11 +191,19 @@ class Navigasi(val laluan: Laluan) {
             if (d > had[k]) continue
             if (!dahSebut.add(i * 3 + k)) return null
             for (q in 0 until k) dahSebut.add(i * 3 + q)
-            val m = if (k == 2) "" else jarakSebut(d, melayu)
-            return m + Arahan.ayat(l, melayu)
+            val dekat = k == 2
+            return Sebutan(
+                (if (dekat) emptyList() else listOf(klipJarak(d))) + Arahan.klip(l),
+                (if (dekat) "" else jarakSebut(d, true)) + Arahan.ayat(l, true),
+                (if (dekat) "" else jarakSebut(d, false)) + Arahan.ayat(l, false)
+            )
         }
         return null
     }
+
+    // m50..m950 setiap 50 m, k10..k20 setiap 100 m
+    private fun klipJarak(d: Double) =
+        if (d >= 950) "k${(d / 100).roundToInt().coerceIn(10, 20)}" else "m${(d / 50).roundToInt().coerceIn(1, 19) * 50}"
 
     private fun jarakSebut(d: Double, melayu: Boolean): String {
         val km = d >= 950
@@ -205,7 +213,24 @@ class Navigasi(val laluan: Laluan) {
     }
 }
 
+// Satu arahan: klip suara dalam app, dan ayat penuh untuk enjin suara player
+class Sebutan(val klip: List<String>, val ms: String, val en: String)
+
 object Arahan {
+    fun klip(l: Langkah): String {
+        val kiri = l.arah.endsWith("left")
+        val sisi = if (kiri) "kiri" else "kanan"
+        return when {
+            l.jenis == "arrive" -> "tiba"
+            l.jenis.startsWith("round") || l.jenis == "rotary" -> if (l.keluar in 1..8) "bulatan${l.keluar}" else "bulatan"
+            l.arah == "uturn" -> "pusing"
+            !kiri && !l.arah.endsWith("right") -> "terus"
+            l.jenis == "off ramp" -> "susur_$sisi"
+            l.jenis == "fork" || l.jenis == "merge" || l.arah.startsWith("slight") -> "ikut_$sisi"
+            else -> "belok_$sisi"
+        }
+    }
+
     fun ikon(l: Langkah): Int = when {
         l.jenis == "arrive" -> R.drawable.ic_bendera
         l.jenis == "roundabout" || l.jenis == "rotary" || l.jenis == "roundabout turn" -> R.drawable.ic_m_bulatan

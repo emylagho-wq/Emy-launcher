@@ -1,0 +1,43 @@
+name: Gambar skrin
+on:
+  push:
+    branches: [claude/sharp-wright-2c1ebo]
+permissions:
+  contents: write
+jobs:
+  gambar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.11.1"
+      - run: gradle assembleDebug
+      - name: Hidupkan KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_xl
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096
+          script: python3 tools/uji/uji.py
+      - name: Simpan dalam branch
+        if: always()
+        run: |
+          pip install -q --break-system-packages pillow
+          python3 -c "import glob,os; from PIL import Image; [(Image.open(f).convert('RGB').save(f[:-3]+'jpg',quality=85), os.remove(f)) for f in glob.glob('gambar/*.png')]"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f gambar
+          git commit -q -m "Gambar skrin [skip ci]" || exit 0
+          for n in 1 2 3 4 5 6; do git pull -q --rebase -X theirs && git push -q && break; sleep 3; done
