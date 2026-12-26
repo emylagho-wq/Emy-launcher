@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.util.Log
 import java.util.Locale
@@ -16,6 +17,8 @@ class Suara(private val ctx: Context) {
     private var ttsMelayu = false
     private var main: MediaPlayer? = null
     private var giliran = 0
+    private var mulaMain = 0L
+    private var tunggu: (() -> Unit)? = null    // arahan terbaru yang menunggu ayat semasa habis
     private val audio = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val fokus = AudioManager.OnAudioFocusChangeListener {}
     // Saluran media: saluran navigasi selalunya senyap pada player kereta
@@ -40,7 +43,14 @@ class Suara(private val ctx: Context) {
     // Dipanggil dari utas utama
     fun cakap(klip: List<String>, ayat: (Boolean) -> String) {
         if (!ctx.tetapan("suara_nav", true)) return
+        // Jangan potong ayat yang sedang disebut. Had 8 saat kalau player tak pernah lapor tamat.
+        if (main != null && SystemClock.uptimeMillis() - mulaMain < 8000) {
+            tunggu = { cakap(klip, ayat) }
+            return
+        }
         diam()
+        mulaMain = SystemClock.uptimeMillis()
+        Log.i("Suara", "mula: $klip")
         if (gunaPlayer && tts?.speak(ayat(ttsMelayu), TextToSpeech.QUEUE_FLUSH, null, "nav") == TextToSpeech.SUCCESS) return
         @Suppress("DEPRECATION")
         audio.requestAudioFocus(fokus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
@@ -53,6 +63,7 @@ class Suara(private val ctx: Context) {
         if (i >= klip.size) {
             Log.i("Suara", "siap: $klip")
             lepasFokus()
+            tunggu?.let { tunggu = null; it() }
             return
         }
         val m = MediaPlayer()
@@ -80,6 +91,7 @@ class Suara(private val ctx: Context) {
 
     private fun diam() {
         giliran++
+        tunggu = null
         lepas()
         runCatching { tts?.stop() }
     }
