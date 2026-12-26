@@ -18,21 +18,25 @@ void main(){
     vec3 bD = texture2D(uBahan,uD).rgb, bB = texture2D(uBahan,uB).rgb, bS = texture2D(uBahan,uS).rgb, bA = texture2D(uBahan,uA).rgb;
     if (vL.z > 1.45 && ln.z > ax*0.95 && ln.z > ln.y*0.62) { alb = wD; b = bD; }
     else if (vL.z < -1.45 && -ln.z > ax*0.95 && -ln.z > ln.y) { alb = wB; b = bB; }
-    else if (ax > ln.y*0.80) { alb = wS; b = bS; }
+    else if (ax > ln.y*0.80 || (vL.x > 0.50 && vL.y < 1.12 - vL.z*0.072 && vL.z < 0.60) || (vL.y < 0.795 && vL.z > 1.3 && vL.x > 0.40)) { alb = wS; b = bS; }
     else { alb = wA; b = bA; }
     dasar = pow(alb, vec3(2.2)); cat = b.r; kilat = b.g; pancar = b.b;
   } else if (vB < 1.5) { dasar = vec3(0.006); kilat = 0.02; }
   else if (vB < 2.5) { cat = 1.0; kilat = 0.5; }
+  else if (vB > 3.5) { dasar = vec3(0.007,0.007,0.008); kilat = 0.50; }
   else {
     float r = length(vL.yz); float a = atan(vL.z, vL.y) + uPusing;
-    if (r > 0.224) { dasar = vec3(0.012); kilat = 0.04; }
+    if (r > 0.234) { dasar = vec3(0.012); kilat = 0.04; }
     else {
-      float s = abs(fract(a/6.28318*5.0) - 0.5) * 2.0;          // 5 jejari berkembar
-      float lebar = 0.36 - r*0.55;
-      float jejari = smoothstep(lebar+0.05, lebar, abs(s-0.30-r*0.6)*1.0);
-      jejari = max(jejari, max(smoothstep(0.070,0.062,r), smoothstep(0.198,0.204,r)));
+      // 8 jejari dua warna: muka perak nipis, sisi hitam, bercabang di hujung
+      float s = abs(fract(a/6.28318*8.0) - 0.5) * 0.7854 * r;
+      float cabang = max(0.0, r - 0.150) * 0.26;
+      float jejari = smoothstep(0.0105, 0.0080, abs(s - cabang));
+      jejari *= smoothstep(0.050,0.056,r);
+      jejari = max(jejari, smoothstep(0.220,0.223,r));
+      jejari = max(jejari, smoothstep(0.034,0.032,r) * 0.35);
       if (vL.x < 0.0) jejari = 0.0;
-      dasar = mix(vec3(0.006), vec3(0.34,0.35,0.37), jejari); kilat = mix(0.03, 0.80, jejari);
+      dasar = mix(vec3(0.006), vec3(0.42,0.43,0.45), jejari); kilat = mix(0.03, 0.80, jejari);
       if (r < 0.022) { dasar = vec3(0.02); }
     }
   }
