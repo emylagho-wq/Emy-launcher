@@ -30,7 +30,7 @@ jobs:
           v=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
           t="emy-launcher-v$v"
           if gh release view "$t" >/dev/null 2>&1; then echo "$t sudah ada"; exit 0; fi
-          cp app/build/outputs/apk/debug/app-debug.apk emy-launcher.apk
-          gh release create "$t" emy-launcher.apk --latest=false --target "$GITHUB_SHA" \
-            --title "Emy Launcher (Honda Jazz) v$v" \
+          cp app/build/outputs/apk/debug/app-debug.apk zulhel-launcher.apk
+          gh release create "$t" zulhel-launcher.apk --latest=false --target "$GITHUB_SHA" \
+            --title "Zulhel Launcher (Honda Jazz) v$v" \
             --notes "Launcher player kereta: Jazz 3D dan maps sendiri. Pasang terus untuk kemas kini (dari 3.5 ke atas)."

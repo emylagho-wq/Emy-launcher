@@ -1,4 +1,4 @@
-# Emy-launcher
+# Zulhel Launcher
 
 ![Skrin utama](docs/utama.jpg)
 ![Navigasi](docs/navigasi.jpg)

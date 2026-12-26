@@ -12,8 +12,8 @@ android {
         applicationId = "com.emy.jazz"
         minSdk = 23
         targetSdk = 29
-        versionCode = 8
-        versionName = "3.5"
+        versionCode = 9
+        versionName = "3.6"
         // x86_64 untuk player Intel dan emulator
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64") }
     }

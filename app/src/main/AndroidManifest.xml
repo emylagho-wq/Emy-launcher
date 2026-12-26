@@ -13,7 +13,8 @@
         </intent>
     </queries>
     <application
-        android:label="Emy Launcher"
+        android:icon="@mipmap/ikon"
+        android:label="Zulhel Launcher"
         android:largeHeap="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity
@@ -42,7 +43,7 @@
         <service
             android:name=".PendengarMedia"
             android:exported="true"
-            android:label="Emy Launcher"
+            android:label="Zulhel Launcher"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
