@@ -14,7 +14,7 @@ lic = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a),
 
 # bahan: warna linear, cat badan, kilat, cahaya sendiri, logam
 BAHAN = dict(cat=((1, 1, 1), 1, .9, 0, 0), plastik=((.012, .012, .013), 0, .25, 0, 0), hitam=((.006, .006, .007), 0, .85, 0, 0), kaca=((.004, .005, .006), 0, 1, 0, 0),
-    krom=((.62, .64, .67), 0, .95, 0, 1), satin=((.36, .37, .39), 0, .6, 0, 1), celah=((.002, .002, .002), 0, 0, 0, 0), rumah=((.020, .022, .025), 0, .5, 0, 0), led=((.85, .92, 1), 0, .5, 1, 0),
+    krom=((.62, .64, .67), 0, .95, 0, 1), satin=((.36, .37, .39), 0, .6, 0, 1), celah=((.002, .002, .002), 0, 0, 0, 0), garis=((.085, .092, .105), 0, .1, 0, 0), rumah=((.020, .022, .025), 0, .5, 0, 0), led=((.85, .92, 1), 0, .5, 1, 0),
     merah=((.16, .006, .008), 0, .6, .12, 0), merah_led=((1, .02, .02), 0, .5, 1, 0), oren=((.75, .22, .02), 0, .5, .05, 0), putih=((.75, .76, .78), 0, .2, 0, 0), tayar=((.010, .010, .011), 0, .10, 0, 0),
     aloi=((.62, .63, .65), 0, .75, 0, .55), aloi_hitam=((.008, .008, .009), 0, .6, 0, 0), cakera=((.25, .25, .26), 0, .5, 0, 1), kanta=((.6, .7, .8), 0, 1, 0, 0), kanta_merah=((.40, .012, .016), 0, 1, .10, 1))
 NAMA = list(BAHAN)
@@ -160,8 +160,8 @@ for jenis, pts in K.celah_:
     L = K.garis_bulat(pts); o = [L[0]]
     for a, b2 in zip(L, L[1:]):
         k = max(1, int(np.hypot(*(b2 - a)) / .03)); o += [a + (b2 - a) * (i + 1) / k for i in range(k)]
-    L = np.array(o); D2 = np.gradient(L, axis=0); D2 /= np.linalg.norm(D2, axis=1)[:, None]; G = np.c_[-D2[:, 1], D2[:, 0]] * .0026
-    sapu(kum, 'celah', len(L) - 1, lambda t: [letak(jenis, L[int(round(t * (len(L) - 1)))] + s * G[int(round(t * (len(L) - 1)))], .0010) for s in (-1, 1)], tutup=False, gelung=False)
+    L = np.array(o); D2 = np.gradient(L, axis=0); D2 /= np.linalg.norm(D2, axis=1)[:, None]; G = np.c_[-D2[:, 1], D2[:, 0]] * .0044
+    sapu(kum, 'garis', len(L) - 1, lambda t: [letak(jenis, L[int(round(t * (len(L) - 1)))] + s * G[int(round(t * (len(L) - 1)))], .0010) for s in (-1, 1)], tutup=False, gelung=False)
 # gril, mulut bumper
 for i in range(4): jalur(kum, 'plastik', [(0, .735 - i * .026), (.18, .733 - i * .026), (.37, .712 - i * .017)], .007, -.012, .012)
 def sayap(s):
