@@ -61,7 +61,7 @@ def haluskan(P, Nn, T, jarak, halus=.007, kali=5):
 
 def kontur(P, Nn, T, f):
     """Belah semua tepi yang merentas f=0."""
-    v = f(P); v = np.where(np.abs(v) < 8e-4, 0, v); U, idt = tepi(T); a, b = v[U[:, 0]], v[U[:, 1]]
+    v = f(P); v = np.where(np.abs(v) < 1.0e-3, 0, v); U, idt = tepi(T); a, b = v[U[:, 0]], v[U[:, 1]]
     pilih = (a * b < 0) & (np.abs(a - b) < .5)
     with np.errstate(divide='ignore', invalid='ignore'): t = np.where(pilih, a / (a - b), .5)
     return belah(P, Nn, T, U, idt, pilih, np.nan_to_num(t))

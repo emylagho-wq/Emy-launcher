@@ -323,11 +323,12 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
         pObjek.v3("uCat", cat)
         pObjek.f("uBrek", if (brek) 1f else 0f)
         pObjek.f("uKanta", 0f)
-        // jaring: 0 badan (separuh, dicermin), 1 roda, 2 kanta lampu (separuh), 3 plat dan pengelap
+        // jaring: 0 badan (separuh, dicermin), 1 roda, 2 kanta lampu (separuh), 3 plat dan pengelap, 4 bahagian kecil (separuh)
         for (sisi in SISI) {
             objek(0, sisi, 0f, 0f, 0f)
-            objek(1, sisi, sisi * 0.735f, 0.305f, 1.265f, putar)
-            objek(1, sisi, sisi * 0.735f, 0.305f, -1.265f, putar)
+            objek(4, sisi, 0f, 0f, 0f)
+            objek(1, sisi, sisi * 0.728f, 0.305f, 1.265f, putar)
+            objek(1, sisi, sisi * 0.728f, 0.305f, -1.265f, putar)
         }
         objek(3, 1f, 0f, 0f, 0f)
         GLES20.glEnable(GLES20.GL_BLEND)

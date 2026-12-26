@@ -22,7 +22,7 @@ async function mula({ f, bin, v: senarai }) {
     g.enable(g.DEPTH_TEST); g.useProgram(pO); um(pO); U3(pO, 'uCat', s.cat ?? [.80, .82, .86]);
     const luk = (m, T) => { g.bindBuffer(g.ARRAY_BUFFER, M[m][0]); at(pO, 'aP', 3, 24, 0); const by = (k, of, t, nr) => { const l = g.getAttribLocation(pO, k); if (l < 0) return; g.enableVertexAttribArray(l); g.vertexAttribPointer(l, nr, t, true, 24, of); }; by('aN', 12, g.BYTE, 3); by('aW', 16, g.UNSIGNED_BYTE, 4); by('aB', 20, g.UNSIGNED_BYTE, 4); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, M[m][1]); g.uniformMatrix4fv(g.getUniformLocation(pO, 'uM'), false, T); g.drawElements(g.TRIANGLES, M[m][2], g.UNSIGNED_SHORT, 0); };
     const D = (c, x, y, z, a = 0) => [c, 0, 0, 0, 0, Math.cos(a), Math.sin(a), 0, 0, -Math.sin(a), Math.cos(a), 0, x, y, z, 1];
-    U1(pO, 'uKanta', 0); for (const c of [1, -1]) { luk(0, D(c, 0, 0, 0)); for (const z of [1.265, -1.265]) luk(1, D(c, c * .735, .305, z, .3)); } luk(3, D(1, 0, 0, 0));
+    U1(pO, 'uKanta', 0); for (const c of [1, -1]) { luk(0, D(c, 0, 0, 0)); luk(4, D(c, 0, 0, 0)); for (const z of [1.265, -1.265]) luk(1, D(c, c * .728, .305, z, .3)); } luk(3, D(1, 0, 0, 0));
     g.enable(g.BLEND); g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA); U1(pO, 'uKanta', 1); for (const c of [1, -1]) luk(2, D(c, 0, 0, 0)); g.disable(g.BLEND);
     o.drawImage(cv, i % kol * W, Math.floor(i / kol) * H);
   });
