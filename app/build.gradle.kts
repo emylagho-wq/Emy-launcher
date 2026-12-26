@@ -1,6 +1,6 @@
 plugins {
     id("com.android.application") version "8.7.3"
-    id("org.jetbrains.kotlin.android") version "2.0.21"
+    id("org.jetbrains.kotlin.android") version "2.2.21"
 }
 
 android {
@@ -10,12 +10,23 @@ android {
         applicationId = "com.aku.launcher"
         minSdk = 23
         targetSdk = 29
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 3
+        versionName = "3.0"
+        // x86_64 untuk player Intel dan emulator
+        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64") }
     }
+    packaging { jniLibs.useLegacyPackaging = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+}
+
+kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
+
+dependencies {
+    // Enjin lukisan peta (sumber terbuka). Versi OpenGL supaya serasi dengan player lama.
+    implementation("org.maplibre.gl:android-sdk-opengl:13.8.1")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

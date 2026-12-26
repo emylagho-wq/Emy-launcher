@@ -1,0 +1,1564 @@
+{
+ "version": 8,
+ "name": "Peta Jazz",
+ "sources": {
+  "omt": {
+   "type": "vector",
+   "url": "https://tiles.openfreemap.org/planet"
+  },
+  "laluan": {
+   "type": "geojson",
+   "data": {
+    "type": "FeatureCollection",
+    "features": []
+   }
+  },
+  "lepas": {
+   "type": "geojson",
+   "data": {
+    "type": "FeatureCollection",
+    "features": []
+   }
+  },
+  "saya": {
+   "type": "geojson",
+   "data": {
+    "type": "FeatureCollection",
+    "features": []
+   }
+  },
+  "hasil": {
+   "type": "geojson",
+   "data": {
+    "type": "FeatureCollection",
+    "features": []
+   }
+  },
+  "tuju": {
+   "type": "geojson",
+   "data": {
+    "type": "FeatureCollection",
+    "features": []
+   }
+  }
+ },
+ "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+ "light": {
+  "anchor": "map",
+  "position": [
+   1.3,
+   215,
+   38
+  ],
+  "color": "#ffffff",
+  "intensity": 0.42
+ },
+ "layers": [
+  {
+   "id": "latar",
+   "type": "background",
+   "paint": {
+    "background-color": "#1d1e2a"
+   }
+  },
+  {
+   "id": "guna-tanah",
+   "type": "fill",
+   "source": "omt",
+   "source-layer": "landuse",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "residential",
+     "suburb",
+     "neighbourhood"
+    ],
+    true,
+    false
+   ],
+   "paint": {
+    "fill-color": "#20212e"
+   },
+   "maxzoom": 16
+  },
+  {
+   "id": "komersial",
+   "type": "fill",
+   "source": "omt",
+   "source-layer": "landuse",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "commercial",
+     "retail",
+     "industrial"
+    ],
+    true,
+    false
+   ],
+   "paint": {
+    "fill-color": "#232434"
+   }
+  },
+  {
+   "id": "kampus",
+   "type": "fill",
+   "source": "omt",
+   "source-layer": "landuse",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "school",
+     "university",
+     "college",
+     "hospital"
+    ],
+    true,
+    false
+   ],
+   "paint": {
+    "fill-color": "#252738"
+   }
+  },
+  {
+   "id": "hijau",
+   "type": "fill",
+   "source": "omt",
+   "source-layer": "landcover",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "wood",
+     "grass",
+     "farmland",
+     "wetland"
+    ],
+    true,
+    false
+   ],
+   "paint": {
+    "fill-color": [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     "wood",
+     "#1c3029",
+     [
+      "farmland",
+      "wetland"
+     ],
+     "#1f2a2b",
+     "#20362c"
+    ],
+    "fill-opacity": 0.85
+   }
+  },
+  {
+   "id": "taman",
+   "type": "fill",
+   "source": "omt",
+   "source-layer": "park",
+   "paint": {
+    "fill-color": "#1f372c",
+    "fill-opacity": 0.7
+   }
+  },
+  {
+   "id": "padang",
+   "type": "fill",
+   "source": "omt",
+   "source-layer": "landuse",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "cemetery",
+     "stadium",
+     "pitch",
+     "playground",
+     "track"
+    ],
+    true,
+    false
+   ],
+   "paint": {
+    "fill-color": "#22362e"
+   }
+  },
+  {
+   "id": "sungai",
+   "type": "line",
+   "source": "omt",
+   "source-layer": "waterway",
+   "paint": {
+    "line-color": "#13203f",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     9,
+     0.6,
+     14,
+     2,
+     18,
+     10
+    ]
+   }
+  },
+  {
+   "id": "air",
+   "type": "fill",
+   "source": "omt",
+   "source-layer": "water",
+   "filter": [
+    "!=",
+    [
+     "get",
+     "brunnel"
+    ],
+    "tunnel"
+   ],
+   "paint": {
+    "fill-color": "#111c3a"
+   }
+  },
+  {
+   "id": "landasan",
+   "type": "line",
+   "source": "omt",
+   "source-layer": "aeroway",
+   "paint": {
+    "line-color": "#3a3c52",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     1,
+     14,
+     8,
+     17,
+     40
+    ]
+   },
+   "minzoom": 10
+  },
+  {
+   "id": "laluan-kaki",
+   "type": "line",
+   "source": "omt",
+   "source-layer": "transportation",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "path",
+     "pedestrian"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#43445a",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     14,
+     0.6,
+     18,
+     3
+    ],
+    "line-dasharray": [
+     2,
+     2
+    ]
+   },
+   "minzoom": 15
+  },
+  {
+   "id": "jalan-kecil-tepi",
+   "type": "line",
+   "source": "omt",
+   "source-layer": "transportation",
+   "filter": [
+    "all",
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "minor",
+      "service",
+      "track",
+      "busway"
+     ],
+     true,
+     false
+    ],
+    [
+     "!=",
+     [
+      "get",
+      "class"
+     ],
+     "path"
+    ]
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#14151d",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     12.5,
+     0.8,
+     15,
+     3.4,
+     17,
+     9.5,
+     19,
+     24
+    ]
+   },
+   "minzoom": 12.5
+  },
+  {
+   "id": "jalan-sedang-tepi",
+   "type": "line",
+   "source": "omt",
+   "source-layer": "transportation",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "secondary",
+     "tertiary"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#14151d",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     9,
+     1,
+     13,
+     3.4,
+     15,
+     6.5,
+     17,
+     15,
+     19,
+     35
+    ]
+   },
+   "minzoom": 9
+  },
+  {
+   "id": "jalan-besar-tepi",
+   "type": "line",
+   "source": "omt",
+   "source-layer": "transportation",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "primary",
+     "trunk"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#14151d",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     7,
+     1.2,
+     12,
+     4,
+     15,
+     8.5,
+     17,
+     18.5,
+     19,
+     41
+    ]
+   },
+   "minzoom": 7
+  },
+  {
+   "id": "lebuhraya-tepi",
+   "type": "line",
+   "source": "omt",
+   "source-layer": "transportation",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "motorway"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#23263a",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     5,
+     1.4,
+     10,
+     3.6,
+     13,
+     6.5,
+     15,
+     10,
+     17,
+     21,
+     19,
+     46
+    ]
+   },
+   "minzoom": 5
+  },
+  {
+   "id": "jalan-kecil",
+   "type": "line",
+   "source": "omt",
+   "source-layer": "transportation",
+   "filter": [
+    "all",
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "minor",
+      "service",
+      "track",
+      "busway"
+     ],
+     true,
+     false
+    ],
+    [
+     "!=",
+     [
+      "get",
+      "class"
+     ],
+     "path"
+    ]
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#55556c",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     12.5,
+     0.4,
+     15,
+     2,
+     17,
+     7,
+     19,
+     20
+    ]
+   },
+   "minzoom": 12.5
+  },
+  {
+   "id": "jalan-sedang",
+   "type": "line",
+   "source": "omt",
+   "source-layer": "transportation",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "secondary",
+     "tertiary"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#7a7b98",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     9,
+     0.5,
+     13,
+     2,
+     15,
+     4.5,
+     17,
+     12,
+     19,
+     30
+    ]
+   },
+   "minzoom": 9
+  },
+  {
+   "id": "jalan-besar",
+   "type": "line",
+   "source": "omt",
+   "source-layer": "transportation",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "primary",
+     "trunk"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#9294b4",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     7,
+     0.6,
+     12,
+     2.4,
+     15,
+     6,
+     17,
+     15,
+     19,
+     36
+    ]
+   },
+   "minzoom": 7
+  },
+  {
+   "id": "lebuhraya",
+   "type": "line",
+   "source": "omt",
+   "source-layer": "transportation",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "motorway"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#a9b2d2",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     5,
+     0.7,
+     10,
+     2,
+     13,
+     4,
+     15,
+     7,
+     17,
+     17,
+     19,
+     40
+    ]
+   },
+   "minzoom": 5
+  },
+  {
+   "id": "rel",
+   "type": "line",
+   "source": "omt",
+   "source-layer": "transportation",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "rail",
+     "transit"
+    ],
+    true,
+    false
+   ],
+   "paint": {
+    "line-color": "#6b6d8a",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     0.6,
+     16,
+     2
+    ],
+    "line-dasharray": [
+     4,
+     2.5
+    ]
+   },
+   "minzoom": 10
+  },
+  {
+   "id": "sempadan",
+   "type": "line",
+   "source": "omt",
+   "source-layer": "boundary",
+   "filter": [
+    "<=",
+    [
+     "get",
+     "admin_level"
+    ],
+    4
+   ],
+   "paint": {
+    "line-color": "#5e6080",
+    "line-width": 1.2,
+    "line-dasharray": [
+     3,
+     2
+    ]
+   }
+  },
+  {
+   "id": "lepas",
+   "type": "line",
+   "source": "lepas",
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#5a6474",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     6,
+     3,
+     12,
+     5,
+     15,
+     8,
+     17,
+     15,
+     19,
+     28
+    ]
+   }
+  },
+  {
+   "id": "laluan-tepi",
+   "type": "line",
+   "source": "laluan",
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#04584d",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     6,
+     5,
+     12,
+     8,
+     15,
+     12,
+     17,
+     20,
+     19,
+     36
+    ]
+   }
+  },
+  {
+   "id": "laluan",
+   "type": "line",
+   "source": "laluan",
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#1fd6ae",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     6,
+     3,
+     12,
+     5,
+     15,
+     8,
+     17,
+     14.5,
+     19,
+     28
+    ]
+   }
+  },
+  {
+   "id": "sehala",
+   "type": "symbol",
+   "source": "omt",
+   "source-layer": "transportation",
+   "filter": [
+    "==",
+    [
+     "get",
+     "oneway"
+    ],
+    1
+   ],
+   "layout": {
+    "symbol-placement": "line",
+    "icon-image": "sehala",
+    "symbol-spacing": 160,
+    "icon-rotation-alignment": "map",
+    "icon-size": 0.8
+   },
+   "paint": {
+    "icon-opacity": 0.6
+   },
+   "minzoom": 16
+  },
+  {
+   "id": "nama-kecil",
+   "type": "symbol",
+   "source": "omt",
+   "source-layer": "transportation_name",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "minor",
+     "service",
+     "track"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "symbol-placement": "line",
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:latin"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 11,
+    "symbol-spacing": 300
+   },
+   "paint": {
+    "text-color": "#9b9db6",
+    "text-halo-color": "#171822",
+    "text-halo-width": 1.2
+   },
+   "minzoom": 15.3
+  },
+  {
+   "id": "nama-besar",
+   "type": "symbol",
+   "source": "omt",
+   "source-layer": "transportation_name",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "secondary",
+     "tertiary",
+     "primary",
+     "trunk",
+     "motorway"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "symbol-placement": "line",
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:latin"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     12,
+     11,
+     17,
+     14
+    ],
+    "symbol-spacing": 380,
+    "text-max-angle": 30
+   },
+   "paint": {
+    "text-color": "#c3c5dc",
+    "text-halo-color": "#171822",
+    "text-halo-width": 1.4
+   },
+   "minzoom": 12
+  },
+  {
+   "id": "no-jalan",
+   "type": "symbol",
+   "source": "omt",
+   "source-layer": "transportation_name",
+   "filter": [
+    "all",
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "motorway",
+      "trunk",
+      "primary"
+     ],
+     true,
+     false
+    ],
+    [
+     "has",
+     "ref"
+    ],
+    [
+     "<=",
+     [
+      "to-number",
+      [
+       "get",
+       "ref_length"
+      ],
+      99
+     ],
+     7
+    ]
+   ],
+   "layout": {
+    "symbol-placement": [
+     "step",
+     [
+      "zoom"
+     ],
+     "point",
+     11,
+     "line"
+    ],
+    "icon-image": "perisai",
+    "icon-text-fit": "both",
+    "icon-text-fit-padding": [
+     2,
+     5,
+     2,
+     5
+    ],
+    "text-field": [
+     "get",
+     "ref"
+    ],
+    "text-font": [
+     "Noto Sans Bold"
+    ],
+    "text-size": 10.5,
+    "symbol-spacing": 500,
+    "text-rotation-alignment": "viewport",
+    "icon-rotation-alignment": "viewport"
+   },
+   "paint": {
+    "text-color": "#10131c"
+   },
+   "minzoom": 8
+  },
+  {
+   "id": "saya",
+   "type": "symbol",
+   "source": "saya",
+   "layout": {
+    "icon-image": "saya",
+    "icon-rotate": [
+     "get",
+     "arah"
+    ],
+    "icon-rotation-alignment": "map",
+    "icon-pitch-alignment": "map",
+    "icon-allow-overlap": true,
+    "icon-ignore-placement": true
+   }
+  },
+  {
+   "id": "bangunan",
+   "type": "fill-extrusion",
+   "source": "omt",
+   "source-layer": "building",
+   "filter": [
+    "!=",
+    [
+     "get",
+     "hide_3d"
+    ],
+    true
+   ],
+   "paint": {
+    "fill-extrusion-color": [
+     "case",
+     [
+      "has",
+      "colour"
+     ],
+     [
+      "to-color",
+      [
+       "get",
+       "colour"
+      ],
+      "#c9b79f"
+     ],
+     [
+      "interpolate",
+      [
+       "linear"
+      ],
+      [
+       "coalesce",
+       [
+        "get",
+        "render_height"
+       ],
+       4
+      ],
+      0,
+      "#4b4c63",
+      10,
+      "#686a86",
+      20,
+      "#b09c8c",
+      45,
+      "#8fb3b6",
+      100,
+      "#74a9bd",
+      250,
+      "#a8d2de"
+     ]
+    ],
+    "fill-extrusion-height": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     14.2,
+     0,
+     15.2,
+     [
+      "coalesce",
+      [
+       "get",
+       "render_height"
+      ],
+      4
+     ]
+    ],
+    "fill-extrusion-base": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     14.2,
+     0,
+     15.2,
+     [
+      "coalesce",
+      [
+       "get",
+       "render_min_height"
+      ],
+      0
+     ]
+    ],
+    "fill-extrusion-opacity": 0.92,
+    "fill-extrusion-vertical-gradient": true
+   },
+   "minzoom": 14.2
+  },
+  {
+   "id": "poi",
+   "type": "symbol",
+   "source": "omt",
+   "source-layer": "poi",
+   "filter": [
+    "any",
+    [
+     "<",
+     [
+      "get",
+      "rank"
+     ],
+     14
+    ],
+    [
+     "match",
+     [
+      "get",
+      "subclass"
+     ],
+     [
+      "fuel",
+      "charging_station",
+      "hospital",
+      "mall",
+      "mosque",
+      "place_of_worship",
+      "supermarket",
+      "university"
+     ],
+     true,
+     false
+    ]
+   ],
+   "layout": {
+    "icon-image": [
+     "match",
+     [
+      "get",
+      "subclass"
+     ],
+     [
+      "fuel"
+     ],
+     "p-minyak",
+     [
+      "charging_station"
+     ],
+     "p-ev",
+     [
+      "parking"
+     ],
+     "p-parkir",
+     [
+      "place_of_worship"
+     ],
+     [
+      "case",
+      [
+       "==",
+       [
+        "get",
+        "religion"
+       ],
+       "muslim"
+      ],
+      "p-masjid",
+      "p-lain"
+     ],
+     [
+      "mosque"
+     ],
+     "p-masjid",
+     [
+      "hospital",
+      "clinic",
+      "doctors",
+      "pharmacy"
+     ],
+     "p-hospital",
+     [
+      "restaurant",
+      "fast_food",
+      "food_court"
+     ],
+     "p-makan",
+     [
+      "cafe"
+     ],
+     "p-kopi",
+     [
+      "mall",
+      "supermarket",
+      "convenience",
+      "department_store",
+      "marketplace"
+     ],
+     "p-kedai",
+     [
+      "hotel",
+      "motel",
+      "guest_house",
+      "hostel"
+     ],
+     "p-hotel",
+     [
+      "school",
+      "university",
+      "college",
+      "kindergarten"
+     ],
+     "p-sekolah",
+     [
+      "bank",
+      "atm"
+     ],
+     "p-bank",
+     "p-lain"
+    ],
+    "icon-size": 0.85,
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:latin"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 11,
+    "text-anchor": "top",
+    "text-offset": [
+     0,
+     1.1
+    ],
+    "text-max-width": 8,
+    "text-optional": true,
+    "icon-padding": 6,
+    "symbol-sort-key": [
+     "get",
+     "rank"
+    ]
+   },
+   "paint": {
+    "text-color": "#c9cbe0",
+    "text-halo-color": "#171822",
+    "text-halo-width": 1.3
+   },
+   "minzoom": 14.6
+  },
+  {
+   "id": "tempat-kecil",
+   "type": "symbol",
+   "source": "omt",
+   "source-layer": "place",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "suburb",
+     "village",
+     "hamlet",
+     "neighbourhood",
+     "quarter"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:latin"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     11,
+     15,
+     15
+    ],
+    "text-max-width": 8
+   },
+   "paint": {
+    "text-color": "#a9abc4",
+    "text-halo-color": "#171822",
+    "text-halo-width": 1.4
+   },
+   "minzoom": 10.5,
+   "maxzoom": 16
+  },
+  {
+   "id": "tempat",
+   "type": "symbol",
+   "source": "omt",
+   "source-layer": "place",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "city",
+     "town"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:latin"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Noto Sans Bold"
+    ],
+    "text-size": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     6,
+     12,
+     12,
+     20
+    ],
+    "text-max-width": 8,
+    "symbol-sort-key": [
+     "get",
+     "rank"
+    ]
+   },
+   "paint": {
+    "text-color": "#e4e6f4",
+    "text-halo-color": "#171822",
+    "text-halo-width": 1.6
+   },
+   "minzoom": 5,
+   "maxzoom": 14.5
+  },
+  {
+   "id": "negeri",
+   "type": "symbol",
+   "source": "omt",
+   "source-layer": "place",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "state",
+     "country"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:latin"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Noto Sans Bold"
+    ],
+    "text-size": 13,
+    "text-transform": "uppercase",
+    "text-letter-spacing": 0.12
+   },
+   "paint": {
+    "text-color": "#8b8eac",
+    "text-halo-color": "#171822",
+    "text-halo-width": 1.4
+   },
+   "maxzoom": 8.5
+  },
+  {
+   "id": "hasil",
+   "type": "symbol",
+   "source": "hasil",
+   "layout": {
+    "icon-image": "pin",
+    "icon-anchor": "bottom",
+    "icon-allow-overlap": true,
+    "text-field": [
+     "get",
+     "nama"
+    ],
+    "text-font": [
+     "Noto Sans Bold"
+    ],
+    "text-size": 12,
+    "text-anchor": "top",
+    "text-offset": [
+     0,
+     0.3
+    ],
+    "text-optional": true,
+    "text-max-width": 9
+   },
+   "paint": {
+    "text-color": "#fff",
+    "text-halo-color": "#10121a",
+    "text-halo-width": 1.6
+   }
+  },
+  {
+   "id": "tuju",
+   "type": "symbol",
+   "source": "tuju",
+   "layout": {
+    "icon-image": "tuju",
+    "icon-anchor": "bottom",
+    "icon-allow-overlap": true,
+    "icon-ignore-placement": true
+   }
+  }
+ ]
+}

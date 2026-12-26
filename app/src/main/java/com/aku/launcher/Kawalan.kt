@@ -1,0 +1,349 @@
+package com.aku.launcher
+
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.TextView
+import kotlin.math.roundToInt
+
+// Menu ala X50: senarai di kanan, tetapan di tengah, Jazz 3D di kiri (dilukis oleh Adegan3D di belakang).
+@SuppressLint("ViewConstructor")
+class Kawalan(private val act: MainActivity) : FrameLayout(act) {
+
+    enum class Menu(val nama: String, val ikon: Int, val pandang: Pandangan) {
+        PUSAT("Control Centre", R.drawable.ic_laras, Pandangan.KAWALAN),
+        KENDERAAN("Vehicle Control", R.drawable.ic_kereta, Pandangan.KENDERAAN),
+        MEMANDU("Driving", R.drawable.ic_stereng, Pandangan.MEMANDU),
+        LAMPU("Lighting", R.drawable.ic_lampu, Pandangan.LAMPU),
+        ADAS("ADAS", R.drawable.ic_adas, Pandangan.MEMANDU),
+        VR("VR", R.drawable.ic_mik, Pandangan.KENDERAAN),
+        RUPA("Appearance", R.drawable.ic_rupa, Pandangan.KENDERAAN),
+        SOLAT("Prayer Times", R.drawable.ic_masjid, Pandangan.KENDERAAN),
+        SISTEM("System", R.drawable.ic_gear, Pandangan.KENDERAAN),
+        TRIP("Trip Computer", R.drawable.ic_masa, Pandangan.TRIP)
+    }
+
+    var menu = Menu.PUSAT
+        private set
+    private val isi = FrameLayout(act)
+    private val tajuk = HashMap<Menu, Pair<LinearLayout, View>>()
+    private var segarTrip: (() -> Unit)? = null
+    private val s get() = act.simpan()
+
+    init {
+        val kanan = act.baris(true)
+        kanan.ruang(0, 8)
+        for (m in Menu.entries) {
+            val b = act.baris()
+            b.background = tekanan(null)
+            b.addView(act.ikon(m.ikon, 26), lp(26, 26, kiri = 22))
+            b.addView(act.teks(m.nama, 18), lp(0, MUAT, 1f, kiri = 18))
+            val garis = View(act).apply { background = bentuk(Rupa.aksen, 2) }
+            b.addView(garis, lp(4, 44))
+            b.setOnClickListener { buka(m) }
+            tajuk[m] = b to garis
+            kanan.addView(b, lp(PENUH, 66))
+        }
+        addView(isi, fp(PENUH, PENUH, kanan = LEBAR_MENU))
+        addView(ScrollView(act).apply { isVerticalScrollBarEnabled = false; addView(kanan) }, fp(LEBAR_MENU, PENUH, Gravity.END, atas = 52))
+    }
+
+    fun buka(m: Menu) {
+        menu = m
+        act.pandang(m.pandang)
+        for ((k, v) in tajuk) {
+            val c = if (k == m) terang(Rupa.aksen) else Rupa.PUTIH
+            (v.first.getChildAt(0) as android.widget.ImageView).setColorFilter(c)
+            (v.first.getChildAt(1) as TextView).setTextColor(c)
+            v.second.background = bentuk(Rupa.aksen, 2)
+            v.second.visibility = if (k == m) View.VISIBLE else View.INVISIBLE
+        }
+        segarTrip = null
+        isi.removeAllViews()
+        when (m) {
+            Menu.PUSAT -> pusat()
+            Menu.TRIP -> trip()
+            else -> lajur {
+                when (m) {
+                    Menu.KENDERAAN -> kenderaan()
+                    Menu.MEMANDU -> memandu()
+                    Menu.LAMPU -> lampu()
+                    Menu.ADAS -> adas()
+                    Menu.VR -> vr()
+                    Menu.RUPA -> rupa()
+                    Menu.SOLAT -> solat()
+                    else -> sistem()
+                }
+            }
+        }
+    }
+
+    fun segar() = segarTrip?.invoke()
+    fun ulang() = buka(menu)
+
+    private fun terang(c: Int) = Color.rgb(((Color.red(c) + 60).coerceAtMost(255)), (Color.green(c) + 50).coerceAtMost(255), (Color.blue(c) + 30).coerceAtMost(255))
+
+    // ===== Alat bina =====
+
+    // Lajur tetapan di sebelah kanan kereta
+    private fun lajur(kerja: LinearLayout.() -> Unit) {
+        val l = act.baris(true)
+        l.ruang(0, 62, 30, 24)
+        l.kerja()
+        isi.addView(ScrollView(act).apply {
+            isVerticalScrollBarEnabled = false
+            addView(l)
+        }, fp(560, PENUH, Gravity.END))
+    }
+
+    private fun LinearLayout.bahagian(t: String) = addView(act.teks(t, 14, Rupa.PUDAR), lp(PENUH, MUAT, atas = 14, bawah = 6))
+
+    private fun LinearLayout.nota(t: String) = addView(act.teks(t, 13, Rupa.PUDAR, baris = 4), lp(PENUH, MUAT, atas = 6, bawah = 8))
+
+    private fun LinearLayout.barisSet(t: String, sub: String?, hujung: View, bila: (() -> Unit)? = null) {
+        val b = act.baris()
+        b.minimumHeight = 64.px
+        val k = act.baris(true)
+        k.addView(act.teks(t, 18, tebal = true))
+        if (sub != null) k.addView(act.teks(sub, 13, Rupa.PUDAR, baris = 3), lp(MUAT, MUAT, atas = 5))
+        b.addView(k, lp(0, MUAT, 1f, atas = 8, bawah = 8, kanan = 20))
+        b.addView(hujung)
+        if (bila != null) {
+            b.background = tekanan(null)
+            b.setOnClickListener { bila() }
+        }
+        addView(b, lp(PENUH, MUAT))
+    }
+
+    private fun LinearLayout.suis(t: String, sub: String?, kunci: String, asal: Boolean, bila: (Boolean) -> Unit = {}) {
+        val v = Suis(act, act.tetapan(kunci, asal)) {
+            s.edit().putBoolean(kunci, it).apply()
+            bila(it)
+        }
+        barisSet(t, sub, v) { v.tukar() }
+    }
+
+    private fun LinearLayout.pergi(t: String, sub: String?, bila: () -> Unit) = barisSet(t, sub, act.ikon(R.drawable.ic_kanan, 26, Rupa.PUDAR), bila)
+
+    private fun jubin(ikon: Int, nama: String, hidup: Boolean, bila: () -> Unit, lintang: Boolean = false) = act.baris(!lintang, Gravity.CENTER).apply {
+        background = tekanan(bentuk(if (hidup) Rupa.aksen else Rupa.JUBIN, 6))
+        addView(act.ikon(ikon, if (lintang) 22 else 28))
+        addView(act.teks(nama, if (lintang) 17 else 14, baris = 2).apply { gravity = Gravity.CENTER }, if (lintang) lp(MUAT, MUAT, kiri = 12) else lp(MUAT, MUAT, atas = 8))
+        setOnClickListener { bila() }
+    }
+
+    private fun LinearLayout.warna(senarai: List<Pair<String, Int>>, kini: Int, bila: (Int) -> Unit) {
+        val b = act.baris()
+        for ((n, c) in senarai) b.addView(FrameLayout(act).apply {
+            contentDescription = n
+            if (c == kini) background = bentuk(0, 28, Rupa.PUTIH)
+            addView(View(act).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c); setStroke(1, 0x55FFFFFF) } }, fp(38, 38, Gravity.CENTER))
+            setOnClickListener { bila(c); ulang() }
+        }, lp(52, 52, kanan = 8))
+        addView(b, lp(PENUH, 60))
+    }
+
+    // ===== Halaman =====
+
+    private fun pusat() {
+        isi.addView(act.baris().apply {
+            background = tekanan(null)
+            ruang(24, 0)
+            addView(act.teks("Sound", 18, tebal = true), lp(0, MUAT, 1f))
+            addView(act.ikon(R.drawable.ic_kanan, 26, Rupa.PUDAR))
+            setOnClickListener { act.tetapanAndroid(Settings.ACTION_SOUND_SETTINGS) }
+        }, fp(340, 54, Gravity.START, kiri = 20, atas = 62))
+        val b = act.baris()
+        val ambien = act.tetapan("ambien", true)
+        for (v in listOf(
+            jubin(R.drawable.ic_bluetooth, "Bluetooth", false, { act.tetapanAndroid(Settings.ACTION_BLUETOOTH_SETTINGS) }),
+            jubin(R.drawable.ic_wifi, "Wi-Fi", false, { act.tetapanAndroid(Settings.ACTION_WIFI_SETTINGS) }),
+            jubin(R.drawable.ic_masa, "Trip\nComputer", false, { buka(Menu.TRIP) }),
+            jubin(R.drawable.ic_skrin, "Screen Off", false, { act.skrinGelap() }),
+            jubin(R.drawable.ic_ambien, "Ambient\nLight", ambien, {
+                s.edit().putBoolean("ambien", !ambien).apply()
+                act.segarRupa()
+                ulang()
+            })
+        )) b.addView(v, lp(104, 92, kanan = 12))
+        isi.addView(b, fp(MUAT, MUAT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, bawah = 20))
+    }
+
+    private fun LinearLayout.kenderaan() {
+        suis("Auto Open Maps", "Buka peta bila kereta mula bergerak", "auto_peta", false)
+        suis("Speed Compensated Volume", "Kuatkan bunyi sedikit bila laju di lebuh raya", "vol_laju", false)
+        suis("Keep Screen On", "Skrin tak padam sendiri", "skrin_hidup", true) { act.segarRupa() }
+        bahagian("OBD")
+        suis("Connect OBD Automatically", "Adapter ELM327 Bluetooth: RPM, minyak, suhu enjin", "obd_auto", true)
+        pergi("OBD Adapter", if (act.penderia.rpm >= 0) "Connected" else "Not connected") { act.penderia.pilihObd() }
+    }
+
+    private fun LinearLayout.memandu() {
+        addView(act.teks("Drive Mode", 18, tebal = true), lp(PENUH, MUAT, atas = 6, bawah = 12))
+        val kini = s.getInt("mod", 3)
+        for (r in 0..1) {
+            val b = act.baris()
+            for (c in 0..1) {
+                val i = r * 2 + c
+                val (n, k) = listOf("Sport" to R.drawable.ic_bendera, "Comfort" to R.drawable.ic_selesa, "ECO" to R.drawable.ic_daun, "Adaptive" to R.drawable.ic_cip)[i]
+                b.addView(jubin(k, n, i == kini, {
+                    s.edit().putInt("mod", i).apply()
+                    act.segarRupa()
+                    ulang()
+                }, true), lp(0, 56, 1f, kiri = if (c == 1) 10 else 0))
+            }
+            addView(b, lp(PENUH, MUAT, bawah = 10))
+        }
+        nota("Menukar warna paparan sahaja. Enjin Jazz tak berubah.")
+        suis("Drive Mode Linkage", "Ambient light ikut drive mode", "mod_ambien", true) { act.segarRupa(); ulang() }
+        bahagian("Driving Assistance")
+        suis("Speed Alert", "Bunyi bila melebihi ${act.hadLaju} km/h", "amaran_laju", true)
+        pergi("Trip Computer", "Jarak, masa, laju dan data enjin") { buka(Menu.TRIP) }
+    }
+
+    private fun LinearLayout.lampu() {
+        suis("Ambient Light", "Cahaya di bawah kereta pada paparan", "ambien", true) { act.segarRupa() }
+        val pilih = s.getInt("aksen", BIRU)
+        addView(act.teks("Colour", 18, tebal = true), lp(PENUH, MUAT, atas = 12, bawah = 8))
+        warna(listOf("Blue" to BIRU, "Cyan" to 0xFF0891B2.toInt(), "Green" to HIJAU, "Orange" to 0xFFE06A10.toInt(), "Red" to MERAH, "Purple" to 0xFF7C3AED.toInt()), pilih) {
+            s.edit().putInt("aksen", it).putBoolean("mod_ambien", false).apply()
+            act.segarRupa()
+        }
+        suis("Auto Headlights on Display", "Lampu Jazz 3D menyala selepas Maghrib", "lampu_auto", true) { act.segarRupa() }
+        bahagian("Screen")
+        val bar = SeekBar(act).apply {
+            max = 100
+            progress = (act.cerah * 100).roundToInt()
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(b: SeekBar?, p: Int, u: Boolean) { if (u) act.setCerah(p / 100f) }
+                override fun onStartTrackingTouch(b: SeekBar?) {}
+                override fun onStopTrackingTouch(b: SeekBar?) {}
+            })
+        }
+        barisSet("Brightness", null, bar.apply { layoutParams = lp(280, 48) })
+        suis("Dim at Night", "Malapkan skrin sedikit waktu malam", "malap_malam", true) { act.segarRupa() }
+    }
+
+    private fun LinearLayout.adas() {
+        suis("Speed Alert", "Bunyi amaran bila melebihi had", "amaran_laju", true)
+        val had = act.teks("${act.hadLaju} km/h", 18, tebal = true).apply { gravity = Gravity.CENTER }
+        val b = act.baris()
+        fun ubah(d: Int) {
+            act.hadLaju = (act.hadLaju + d).coerceIn(30, 160)
+            had.text = "${act.hadLaju} km/h"
+        }
+        b.addView(act.ikon(R.drawable.ic_kiri, 26, Rupa.PUTIH, 9) { ubah(-10) })
+        b.addView(had, lp(100, MUAT))
+        b.addView(act.ikon(R.drawable.ic_kanan, 26, Rupa.PUTIH, 9) { ubah(10) })
+        barisSet("Alert Speed", null, b)
+        suis("Rest Reminder", "Ingatkan berehat selepas 2 jam memandu", "rehat", true)
+        nota("Jazz tiada radar atau kamera yang boleh dibaca oleh player, jadi bantuan ini guna GPS sahaja.")
+    }
+
+    private fun LinearLayout.vr() {
+        suis("Voice Guidance", "Arahan suara semasa navigasi", "suara_nav", true)
+        pergi("Test Voice", if (!act.suara.ada) "Tiada enjin suara dalam player" else if (act.suara.melayu) "Bahasa Melayu" else "English") {
+            act.suara.cakap { ms -> if (ms) "Dalam tiga ratus meter, belok kanan" else "In 300 metres, turn right" }
+        }
+        pergi("Voice Command", "Tekan, kemudian cakap") { act.arahanSuara() }
+        bahagian("Contoh")
+        nota("“Navigate to KLCC”   “Pergi ke Mid Valley”\n“Balik rumah”   “Petrol berdekatan”\n“Main lagu”   “Lagu seterusnya”   “Buka YouTube”")
+    }
+
+    private fun LinearLayout.rupa() {
+        addView(act.teks("Jazz Colour", 18, tebal = true), lp(PENUH, MUAT, atas = 6, bawah = 8))
+        warna(CAT, s.getInt("cat", CAT[0].second)) {
+            s.edit().putInt("cat", it).apply()
+            act.segarRupa()
+        }
+        bahagian("Home Wallpaper")
+        val gambar = s.getString("dinding", null) != null
+        val b = act.baris()
+        b.addView(jubin(R.drawable.ic_kereta, "Jazz 3D", !gambar, { act.buangDinding(); ulang() }, true), lp(0, 56, 1f))
+        b.addView(jubin(R.drawable.ic_gambar, "My Picture", gambar, { act.pilihDinding() }, true), lp(0, 56, 1f, kiri = 10))
+        addView(b, lp(PENUH, MUAT, atas = 6))
+        nota("My Picture: pilih gambar sendiri dari player.")
+    }
+
+    private fun LinearLayout.solat() {
+        val o = act.solat
+        pergi("Zone", o.zon ?: "Tekan untuk pilih zon") { o.pilihZon() }
+        for (i in 0..5) {
+            val hi = i == o.seterusnya
+            val b = act.baris()
+            if (hi) b.background = bentuk(Rupa.aksen, 6)
+            b.ruang(16, 0)
+            b.addView(act.teks(Solat.NAMA[i], 19, tebal = hi), lp(0, MUAT, 1f))
+            if (hi) b.addView(act.teks(o.info, 14, 0xDDFFFFFF.toInt()), lp(MUAT, MUAT, kanan = 18))
+            b.addView(act.teks(o.masa[i], 21, tebal = true))
+            addView(b, lp(PENUH, 58))
+        }
+    }
+
+    private fun LinearLayout.sistem() {
+        pergi("Song Info Access", if (act.media.izin) "On" else "Beri izin supaya tajuk lagu dipaparkan") { act.tetapanAndroid("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS") }
+        pergi("Default Launcher", "Jadikan ini skrin Home") { act.tetapanAndroid(Settings.ACTION_HOME_SETTINGS) }
+        pergi("Shortcut Apps", "Tukar app untuk Phone, Music, Radio dan Phone Link") { act.ubahSlot() }
+        pergi("Display", null) { act.tetapanAndroid(Settings.ACTION_DISPLAY_SETTINGS) }
+        pergi("Location", null) { act.tetapanAndroid(Settings.ACTION_LOCATION_SOURCE_SETTINGS) }
+        pergi("Android Settings", null) { act.startActivity(Intent(Settings.ACTION_SETTINGS)) }
+        nota("Launcher Aku ${act.packageManager.getPackageInfo(act.packageName, 0).versionName}  ·  Data peta © OpenStreetMap contributors")
+    }
+
+    private fun trip() {
+        val p = act.penderia
+        val nilai = ArrayList<Pair<TextView, () -> String>>()
+        val l = act.baris(true)
+        fun kotak(b: LinearLayout, nama: String, f: () -> String) {
+            val k = act.baris(true)
+            k.background = bentuk(0xB0141A23.toInt(), 8)
+            k.ruang(18, 16)
+            val v = act.teks(f(), 27, tebal = true)
+            k.addView(v)
+            k.addView(act.teks(nama, 14, Rupa.PUDAR), lp(MUAT, MUAT, atas = 8))
+            nilai.add(v to f)
+            b.addView(k, lp(0, MUAT, 1f, kiri = if (b.childCount == 0) 0 else 12))
+        }
+        val senarai = listOf<Pair<String, () -> String>>(
+            "Speed" to { "${p.laju.roundToInt()} km/h" },
+            "Engine Speed" to { if (p.rpm >= 0) "${p.rpm} rpm" else "--" },
+            "Trip" to { String.format(java.util.Locale.US, "%.1f km", p.jarakTrip / 1000) },
+            "Driving Time" to { "${p.masaTrip / 3_600_000} h ${p.masaTrip / 60_000 % 60} min" },
+            "Average Speed" to { if (p.masaTrip > 10_000) "${(p.jarakTrip * 3600 / p.masaTrip).roundToInt()} km/h" else "--" },
+            "Fuel Level" to { p.minyak?.let { "$it %" } ?: "--" },
+            "Coolant" to { p.penyejuk?.let { "$it °C" } ?: "--" },
+            "Battery" to { p.volt ?: "--" }
+        )
+        for (r in senarai.chunked(2)) {
+            val b = act.baris()
+            for ((n, f) in r) kotak(b, n, f)
+            l.addView(b, lp(PENUH, MUAT, bawah = 12))
+        }
+        l.addView(act.teks("Reset trip", 17, tebal = true).apply {
+            gravity = Gravity.CENTER
+            background = tekanan(bentuk(Rupa.JUBIN, 8))
+            setOnClickListener { p.resetTrip(); segar() }
+        }, lp(PENUH, 50))
+        isi.addView(ScrollView(act).apply { isVerticalScrollBarEnabled = false; addView(l) }, fp(520, PENUH, Gravity.END, atas = 62, kanan = 30))
+        segarTrip = { for ((v, f) in nilai) v.text = f() }
+    }
+
+    companion object {
+        const val LEBAR_MENU = 250
+        const val BIRU = 0xFF0A5CFF.toInt()
+        const val MERAH = 0xFFD91F2C.toInt()
+        const val HIJAU = 0xFF12A150.toInt()
+        val CAT = listOf(
+            "White" to 0xFFE6E8EC.toInt(), "Silver" to 0xFFA9AEB5.toInt(), "Grey" to 0xFF4B5058.toInt(), "Black" to 0xFF101215.toInt(),
+            "Red" to 0xFFB3121D.toInt(), "Blue" to 0xFF1D4FA8.toInt(), "Yellow" to 0xFFE9B90C.toInt(), "Orange" to 0xFFD9560F.toInt()
+        )
+    }
+}
