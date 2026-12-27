@@ -38,7 +38,7 @@ enum class Jenis(val nama: String, val ikon: String, vararg kata: String) {
     val kata = kata.map { Tempatan.ringkas(it) }
 }
 
-class Titik(val nama: String, val kawasan: String, val lat: Double, val lon: Double, val jenis: Jenis, val yakin: Float)
+class Titik(val nama: String, val kawasan: String, val lat: Double, val lon: Double, val jenis: Jenis, val yakin: Float, val jenama: Boolean = false)
 
 // Hampir sejuta tempat di Malaysia, Singapura dan Brunei, terus dalam app (assets/tempat.dat). Tak perlu internet.
 // Panggil dari utas latar sahaja. baca(mula, saiz) memulangkan bait fail.
@@ -101,12 +101,13 @@ class Tempatan(private val baca: (Long, Int) -> ByteArray) {
     private fun lat(i: Int, p: Petak, j: Int) = LAT + (kunci[i] / 4096 + (p.data.getShort(2 + j * 7).toInt() and 0xFFFF) / 65535.0) * SISI
     private fun lon(i: Int, p: Petak, j: Int) = LON + (kunci[i] % 4096 + (p.data.getShort(4 + j * 7).toInt() and 0xFFFF) / 65535.0) * SISI
     private fun jenis(p: Petak, j: Int) = Jenis.entries.getOrElse(p.data.get(6 + j * 7).toInt()) { Jenis.LAIN }
-    private fun yakin(p: Petak, j: Int) = p.data.get(7 + j * 7) / 100f
+    private fun yakin(p: Petak, j: Int) = (p.data.get(7 + j * 7).toInt() and 0x7F) / 100f
+    private fun jenama(p: Petak, j: Int) = p.data.get(7 + j * 7) < 0        // bit atas: kedai rangkaian (KK Mart, ZUS...)
     private fun kawasan(p: Petak, j: Int) = p.data.get(8 + j * 7).toInt() and 0xFF
 
     private fun titik(i: Int, p: Petak, j: Int): Titik {
         val m = p.baris[j]
-        return Titik(p.teks.substring(m, if (j + 1 < p.n) p.baris[j + 1] - 1 else p.teks.length), p.kawasan.getOrElse(kawasan(p, j)) { "" }, lat(i, p, j), lon(i, p, j), jenis(p, j), yakin(p, j))
+        return Titik(p.teks.substring(m, if (j + 1 < p.n) p.baris[j + 1] - 1 else p.teks.length), p.kawasan.getOrElse(kawasan(p, j)) { "" }, lat(i, p, j), lon(i, p, j), jenis(p, j), yakin(p, j), jenama(p, j))
     }
 
     // Jarak dari titik ke tepi petak terdekat (km)
@@ -130,9 +131,9 @@ class Tempatan(private val baca: (Long, Int) -> ByteArray) {
             val p = petak(i, true)
             for (j in 0 until p.n) {
                 val y = yakin(p, j)
-                if (y < 0.5f || jenis(p, j) == Jenis.KERJA || jenis(p, j) == Jenis.LAIN) continue
+                if (!jenama(p, j) && (y < 0.5f || jenis(p, j) == Jenis.KERJA || jenis(p, j) == Jenis.LAIN)) continue
                 val d = Geo.jarak(la, lo, lat(i, p, j), lon(i, p, j)) / 1000
-                if (d <= km) h.add(S(i, p, j, d * 0.5 - y))
+                if (d <= km) h.add(S(i, p, j, d * 0.5 - y - if (jenama(p, j)) 2.0 else 0.0))
             }
         }
         h.sortBy { it.s }
@@ -145,7 +146,7 @@ class Tempatan(private val baca: (Long, Int) -> ByteArray) {
             val h = ArrayList<Titik>()
             for (i in dalam(la, lo, km)) {
                 val p = petak(i, true)
-                for (k in 0 until p.n) if (jenis(p, k) in j && yakin(p, k) >= 0.35f && Geo.jarak(la, lo, lat(i, p, k), lon(i, p, k)) <= km * 1000) h.add(titik(i, p, k))
+                for (k in 0 until p.n) if (jenis(p, k) in j && (yakin(p, k) >= 0.35f || jenama(p, k)) && Geo.jarak(la, lo, lat(i, p, k), lon(i, p, k)) <= km * 1000) h.add(titik(i, p, k))
             }
             if (h.size >= 5 || km == 30.0) return h.sortedBy { Geo.jarak(la, lo, it.lat, it.lon) }.take(30)
         }
@@ -170,7 +171,7 @@ class Tempatan(private val baca: (Long, Int) -> ByteArray) {
                 val n = s.nilai(p.cari, m, e, jenis(p, j)) { p.kawasanCari.getOrElse(kawasan(p, j)) { "" } }
                 if (n != null) {
                     val d = Geo.jarak(la, lo, lat(i, p, j), lon(i, p, j)) / 1000
-                    h.add(titik(i, p, j) to ln(1 + d) + n - yakin(p, j) * 0.4)
+                    h.add(titik(i, p, j) to ln(1 + d) + n - yakin(p, j) * 0.4 - if (jenama(p, j)) 0.15 else 0.0)
                 }
                 m = e + 1
             }

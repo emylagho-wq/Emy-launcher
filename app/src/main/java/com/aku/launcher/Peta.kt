@@ -58,7 +58,7 @@ import kotlin.math.roundToInt
 
 // Peta sendiri: enjin MapLibre, data OpenStreetMap, gaya dalam assets/peta.json.
 @SuppressLint("ViewConstructor")
-class Peta(private val act: Activity, private val penderia: Penderia, private val suara: Suara) : FrameLayout(act) {
+class Peta(private val act: MainActivity, private val penderia: Penderia, private val suara: Suara) : FrameLayout(act) {
 
     var nav: Navigasi? = null
         private set
@@ -173,6 +173,7 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
                 gaya = s
                 gambar(s)
                 ringankan()
+                parkir()
                 penderia.terakhir().let { muatSekitar(it.latitude, it.longitude) }
                 penderia.terakhir().let { if (!adaPos) letak(it.latitude, it.longitude, 0.0) }
                 lukisLaluan()
@@ -466,15 +467,16 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
             setOnClickListener { if (l != null) mulaNav(l) else if (ralat) pratonton(t) }
         }, lp(PENUH, 52, atas = 14))
         val c = act.baris()
-        for ((ikon, nama, kunci) in listOf(Triple(R.drawable.ic_rumah, "Set Home", "rumah"), Triple(R.drawable.ic_kerja, "Set Work", "kerja"))) c.addView(act.baris(graviti = Gravity.CENTER).apply {
+        for ((ikon, nama, kunci) in listOf(Triple(R.drawable.ic_rumah, "Set Home", "rumah"), Triple(R.drawable.ic_kerja, "Set Work", "kerja"), Triple(R.drawable.ic_tambah, if (sendiri().any { sama(it, t) }) "Remove" else "Save", "sendiri"))) c.addView(act.baris(graviti = Gravity.CENTER).apply {
             background = tekanan(bentuk(Rupa.JUBIN, 8))
             addView(act.ikon(ikon, 18))
-            addView(act.teks(nama, 15), lp(MUAT, MUAT, kiri = 8))
+            addView(act.teks(nama, 14), lp(MUAT, MUAT, kiri = 5))
             setOnClickListener {
+                if (kunci == "sendiri") return@setOnClickListener tambahSendiri(t)
                 act.simpan().edit().putString(kunci, t.json().toString()).apply()
                 Toast.makeText(act, "${t.nama} disimpan", Toast.LENGTH_SHORT).show()
             }
-        }, lp(0, 42, 1f, kiri = if (kunci == "kerja") 10 else 0))
+        }, lp(0, 42, 1f, kiri = if (kunci == "rumah") 0 else 8))
         b.addView(c, lp(PENUH, MUAT, atas = 10))
         kad.addView(b, lp(PENUH, MUAT))
     }
@@ -547,7 +549,59 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
             val t = Tempat.dari(act.simpan().getString(k, null))
             senarai.addView(barisHasil(i, n, t?.nama ?: "Cari tempat, kemudian tekan Set $n", "") { if (t != null) pratonton(t) })
         }
+        act.parkirAkhir()?.let { r -> tempatParkir(r).let { t -> senarai.addView(barisHasil(R.drawable.ic_parkir, t.nama, t.alamat, jauh(t)) { pratonton(t) }) } }
+        for (t in sendiri()) senarai.addView(barisHasil(R.drawable.ic_pin, t.nama, "Tempat sendiri", jauh(t)) { pratonton(t) })
         for (t in sejarah()) senarai.addView(barisHasil(R.drawable.ic_sejarah, t.nama, t.alamat, jauh(t)) { pratonton(t) })
+    }
+
+    // ===== Last parking dan tempat sendiri =====
+
+    private fun tempatParkir(r: RekodParkir) = Tempat("Last Parking", listOf(act.waktu(r.masa), if (r.dekat.isBlank()) "" else "dekat ${r.dekat}").filter { it.isNotBlank() }.joinToString("  ·  "), r.lat, r.lon)
+    fun parkir() = titik("parkir", listOfNotNull(act.parkirAkhir()?.let { tempatParkir(it) }))
+    fun tunjukParkir(r: RekodParkir) = pratonton(tempatParkir(r))
+
+    private fun sendiri(): List<Tempat> = runCatching {
+        val a = JSONArray(act.simpan().getString("sendiri", "[]"))
+        (0 until a.length()).mapNotNull { Tempat.dari(a.getString(it)) }
+    }.getOrDefault(emptyList())
+
+    private fun sama(a: Tempat, b: Tempat) = Geo.jarak(a.lat, a.lon, b.lat, b.lon) < 5
+
+    private fun simpanSendiri(h: List<Tempat>) {
+        act.simpan().edit().putString("sendiri", JSONArray(h.map { it.json().toString() }).toString()).apply()
+        sekitarDi = null
+        muatSekitar(pA, pO)
+    }
+
+    private fun tambahSendiri(t: Tempat) {
+        if (sendiri().any { sama(it, t) }) {
+            simpanSendiri(sendiri().filter { !sama(it, t) })
+            Toast.makeText(act, "Dibuang dari tempat sendiri", Toast.LENGTH_SHORT).show()
+            return kadPratonton(t, pilihan)
+        }
+        val m = EditText(act).apply {
+            setText(if (t.nama == "Dropped pin" || t.nama == "Last Parking") "" else t.nama)
+            hint = "Nama kedai atau tempat"
+            isSingleLine = true
+            imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_ACTION_DONE
+        }
+        AlertDialog.Builder(act).setTitle("Save place").setView(m).setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
+            val n = m.text.toString().trim()
+            if (n.isEmpty()) return@setPositiveButton
+            val b = Tempat(n, "Tempat sendiri", t.lat, t.lon)
+            simpanSendiri(sendiri() + b)
+            if (keadaan == Keadaan.PRATONTON) kadPratonton(b, pilihan)
+        }.show()
+    }
+
+    // Data terbuka tak selengkap Google: buka app atau laman Google Maps untuk carian yang sama
+    private fun google(q: String) {
+        val p = penderia.terakhir()
+        val u = android.net.Uri.parse("https://www.google.com/maps/search/?api=1&query=" + android.net.Uri.encode(q))
+        val g = android.net.Uri.parse(String.format(Locale.US, "geo:%.5f,%.5f?q=%s", p.latitude, p.longitude, android.net.Uri.encode(q)))
+        if (runCatching { act.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, g).setPackage("com.google.android.apps.maps")) }.isFailure &&
+            runCatching { act.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, u)) }.isFailure)
+            Toast.makeText(act, "Tiada Google Maps atau browser dalam player", Toast.LENGTH_LONG).show()
     }
 
     private fun jauh(t: Tempat) = penderia.terakhir().let { Geo.teks(Geo.jarak(it.latitude, it.longitude, t.lat, t.lon)) }
@@ -570,19 +624,21 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         latar({
             var net: List<Tempat>? = null
             val internet = thread { net = runCatching { Servis.cari(c, p.latitude, p.longitude) }.onFailure { Log.w("Peta", "carian", it) }.getOrNull() }
+            val soalan = Tempatan.Soalan(c)
+            val milik = sendiri().filter { soalan.nilai(it.nama) != null }
             val sini = tempatan?.cari(c, p.latitude, p.longitude) { id != carian }.orEmpty()
             if (id != carian) return@latar null
-            if (!terus && sini.isNotEmpty()) Tempatan.gabung(c, sini, emptyList(), p.latitude, p.longitude).let { h -> act.runOnUiThread { if (id == carian) papar(h) } }
+            if (!terus && sini.isNotEmpty()) Tempatan.gabung(c, sini, emptyList(), p.latitude, p.longitude).let { h -> act.runOnUiThread { if (id == carian) papar(milik + h, c) } }
             internet.join()
             val n = net
-            if (n == null && sini.isEmpty()) null else Tempatan.gabung(c, sini, n.orEmpty(), p.latitude, p.longitude)
+            if (n == null && sini.isEmpty() && milik.isEmpty()) null else milik + Tempatan.gabung(c, sini, n.orEmpty(), p.latitude, p.longitude)
         }) { h ->
             if (id != carian) return@latar
             when {
                 h == null -> mesej("Carian gagal. Semak internet.")
-                h.isEmpty() -> mesej("Tiada hasil untuk \"$q\".")
+                h.isEmpty() -> { mesej("Tiada hasil untuk \"$q\"."); senarai.addView(barisGoogle(c)) }
                 terus -> { tutupCari(); pratonton(h[0]) }
-                else -> papar(h)
+                else -> papar(h, c)
             }
         }
     }
@@ -626,10 +682,13 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         sedangSekitar = true
         latar({
             val t = tempatan
-            if (t == null || !t.ada(a, o)) null else t.sekitar(a, o, 1.8, if (ringan > 1) 120 else 300).let { h ->
+            val milik = sendiri()
+            if (t == null || !t.ada(a, o)) null else t.sekitar(a, o, 2.2, if (ringan > 1) 150 else 420).let { h ->
                 val f = JSONArray()
+                for (x in milik) f.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("nama", x.nama).put("i", "p-kedai").put("s", -1).put("j", 1))
+                    .put("geometry", JSONObject().put("type", "Point").put("coordinates", JSONArray(listOf(x.lon, x.lat)))))
                 h.forEachIndexed { i, x ->
-                    f.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("nama", x.nama).put("i", x.jenis.ikon).put("s", i))
+                    f.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("nama", x.nama).put("i", x.jenis.ikon).put("s", i).put("j", if (x.jenama) 1 else 0))
                         .put("geometry", JSONObject().put("type", "Point").put("coordinates", JSONArray(listOf(x.lon, x.lat)))))
                 }
                 JSONObject().put("type", "FeatureCollection").put("features", f).toString()
@@ -671,11 +730,14 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         }
     }
 
-    private fun papar(h: List<Tempat>) {
+    private fun papar(h: List<Tempat>, q: String? = null) {
         senarai.removeAllViews()
         for (t in h) senarai.addView(barisHasil(R.drawable.ic_pin, t.nama, t.alamat, jauh(t)) { pratonton(t) })
+        if (q != null) senarai.addView(barisGoogle(q))
         hasil(h)
     }
+
+    private fun barisGoogle(q: String) = barisHasil(R.drawable.ic_cari, "Search \"$q\" in Google Maps", "Kalau kedai tu tiada dalam senarai", "") { google(q) }
 
     private fun hasil(h: List<Tempat>) = titik("hasil", h)
 
@@ -684,7 +746,7 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         val m = peta ?: return false
         val s = m.projection.toScreenLocation(p)
         val r = 22.px.toFloat()
-        val f = m.queryRenderedFeatures(RectF(s.x - r, s.y - r, s.x + r, s.y + r), "hasil", "tempat-ku", "poi").firstOrNull() ?: return false
+        val f = m.queryRenderedFeatures(RectF(s.x - r, s.y - r, s.x + r, s.y + r), "hasil", "parkir", "jenama", "tempat-ku", "poi").firstOrNull() ?: return false
         val nama = listOf("nama", "name:latin", "name").firstNotNullOfOrNull { k -> if (f.hasNonNullValueForProperty(k)) f.getStringProperty(k) else null } ?: return false
         val g = f.geometry() as? org.maplibre.geojson.Point
         pratonton(Tempat(nama, "", g?.latitude() ?: p.latitude, g?.longitude() ?: p.longitude))
@@ -1114,6 +1176,7 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         })
         pin("pin", 0xFF1E78F0.toInt(), R.drawable.ic_pin)
         pin("tuju", 0xFFE5305A.toInt(), R.drawable.ic_bendera)
+        pin("parkir", 0xFF7A4DF0.toInt(), R.drawable.ic_parkir)
     }
 
     // Bar menegak: berapa banyak laluan sudah dilalui

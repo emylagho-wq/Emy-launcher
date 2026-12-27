@@ -214,6 +214,52 @@ class Kawalan(private val act: MainActivity) : FrameLayout(act) {
         bahagian("Driving Assistance")
         suis("Speed Alert", "Bunyi bila melebihi ${act.hadLaju} km/h", "amaran_laju", true)
         pergi("Trip Computer", "Jarak, masa, laju dan data enjin") { buka(Menu.TRIP) }
+        bahagian("Last Parking")
+        suis("Save Last Parking", "Simpan bila kunci dimatikan, atau selepas berhenti 4 minit", "parkir", true) { act.aturServis(); ulang() }
+        val r = act.parkirAkhir()
+        pergi("Show Last Parking", r?.let { act.waktu(it.masa) + if (it.dekat.isBlank()) "" else "  ·  dekat ${it.dekat}" } ?: "Belum ada rekod") { act.bukaParkir() }
+        pergi("Park Here Now", "Simpan dan hantar lokasi sekarang, tanpa tunggu kunci dimatikan") { act.parkirSini() }
+        suis("Send To WhatsApp", "Hantar lokasi ke phone kau secara automatik", "parkir_wa", false) { hidup -> if (hidup && s.getString("wa_kunci", "").isNullOrBlank()) panduanWhatsApp() }
+        pergi("How To Get API Key", "Buat sekali sahaja, guna phone") { panduanWhatsApp() }
+        pergi("WhatsApp Number", s.getString("wa_nombor", null)?.ifBlank { null } ?: "Contoh: 0123456789") { isiTeks("WhatsApp Number", "wa_nombor", true) }
+        pergi("API Key", if (s.getString("wa_kunci", "").isNullOrBlank()) "Nombor yang bot beri" else "Sudah diisi") { isiTeks("API Key", "wa_kunci", false) }
+        pergi("Send Test", s.getString("wa_status", null) ?: "Hantar lokasi sekarang untuk cuba") { ujiWhatsApp() }
+        nota("Mesej dihantar melalui CallMeBot (servis percuma pihak ketiga), jadi lokasi parking dan nombor kau melalui server mereka. Player perlu ada internet semasa kunci dimatikan.")
+    }
+
+    private fun isiTeks(tajuk: String, kunci: String, nombor: Boolean) {
+        val m = android.widget.EditText(act).apply {
+            setText(s.getString(kunci, ""))
+            inputType = if (nombor) android.text.InputType.TYPE_CLASS_PHONE else android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI or android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+            isSingleLine = true
+        }
+        android.app.AlertDialog.Builder(act).setTitle(tajuk).setView(m).setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
+            val t = m.text.toString().trim()
+            if (nombor && t.isNotEmpty() && RekodParkir.nombor(t) == null) Toast.makeText(act, "Nombor tak lengkap", Toast.LENGTH_LONG).show()
+            else s.edit().putString(kunci, t).apply()
+            ulang()
+        }.show()
+    }
+
+    private fun panduanWhatsApp() {
+        val b = act.baris()
+        b.ruang(24, 14)
+        b.addView(android.widget.ImageView(act).apply { setImageResource(R.drawable.qr_callmebot) }, lp(230, 230))
+        b.addView(act.teks("1. Scan QR ni dengan phone. Laman CallMeBot akan terbuka.\n\n2. Ikut langkah di situ: simpan nombor bot, dan hantar WhatsApp:\nI allow callmebot to send me messages\n\n3. Bot akan balas dengan API key.\n\n4. Isi nombor phone dan API key di sini, kemudian tekan Send Test.", 17, 0xFF30343C.toInt(), baris = 16), lp(0, MUAT, 1f, kiri = 22))
+        android.app.AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert).setView(b).setPositiveButton("OK", null).show()
+    }
+
+    private fun ujiWhatsApp() {
+        val l = act.penderia.terakhir()
+        Toast.makeText(act, "Menghantar…", Toast.LENGTH_SHORT).show()
+        kotlin.concurrent.thread {
+            val e = act.hantarParkir(act.parkirAkhir() ?: RekodParkir(l.latitude, l.longitude, "", System.currentTimeMillis()), 1)
+            act.runOnUiThread {
+                Toast.makeText(act, e ?: "Dihantar. Semak WhatsApp kau.", Toast.LENGTH_LONG).show()
+                if (menu == Menu.MEMANDU) ulang()
+            }
+        }
     }
 
     private fun LinearLayout.lampu() {

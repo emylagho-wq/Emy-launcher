@@ -10,7 +10,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 
-// Hidup hanya semasa navigasi, supaya GPS dan arahan suara terus jalan bila app lain dibuka.
+// Hidup semasa navigasi, atau bila Last Parking dihidupkan, supaya GPS terus jalan bila app lain dibuka.
 class PanduServis : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -27,7 +27,7 @@ class PanduServis : Service() {
             Notification.Builder(this, SALURAN)
         } else Notification.Builder(this)
         startForeground(
-            1, b.setSmallIcon(R.drawable.ic_nav).setContentTitle("Navigasi ke ${intent?.getStringExtra("tuju") ?: "destinasi"}")
+            1, b.setSmallIcon(R.drawable.ic_nav).setContentTitle(intent?.getStringExtra("tuju")?.let { "Navigasi ke $it" } ?: "Last Parking dihidupkan")
                 .setContentIntent(buka).setOngoing(true).build()
         )
         return START_NOT_STICKY
@@ -35,13 +35,17 @@ class PanduServis : Service() {
 
     companion object {
         private const val SALURAN = "nav"
-        private var hidup = false
+        private var keadaan: String? = null     // null = tak hidup
 
-        fun atur(act: Activity, n: Navigasi?) {
-            if ((n != null) == hidup) return
-            val i = Intent(act, PanduServis::class.java).putExtra("tuju", n?.laluan?.tuju?.nama)
-            hidup = n != null && runCatching { if (Build.VERSION.SDK_INT >= 26) act.startForegroundService(i) else act.startService(i) }.isSuccess
-            if (n == null) act.stopService(i)
+        fun atur(act: Activity, n: Navigasi?, parkir: Boolean = false) {
+            val baru = if (n != null) "nav:" + n.laluan.tuju.nama else if (parkir) "parkir" else null
+            if (baru == keadaan) return
+            val i = Intent(act, PanduServis::class.java)
+            if (n != null) i.putExtra("tuju", n.laluan.tuju.nama)
+            if (baru == null) {
+                act.stopService(i)
+                keadaan = null
+            } else if (runCatching { if (Build.VERSION.SDK_INT >= 26) act.startForegroundService(i) else act.startService(i) }.isSuccess) keadaan = baru
         }
     }
 }

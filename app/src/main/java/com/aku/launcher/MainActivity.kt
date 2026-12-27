@@ -120,6 +120,7 @@ class MainActivity : Activity() {
         penderia = Penderia(this) { if (siap) paparKereta() }
         penderia.bilaLokasi = { l ->
             peta?.lokasi(l)
+            jagaParkir(l)
             if (siap) paparKereta()
         }
         media = Media(this) { if (siap) utama.kemas() }
@@ -133,6 +134,11 @@ class MainActivity : Activity() {
             if (r - l > 8 && (r - l != or - ol || b - t != ob - ot)) akar.post { bina() }
         }
         setContentView(akar)
+        val f = android.content.IntentFilter()
+        for (a in KUNCI_MATI) f.addAction(a)
+        f.addAction(Intent.ACTION_SCREEN_ON)
+        f.addAction(Intent.ACTION_POWER_CONNECTED)
+        registerReceiver(kunciMati, f)
         niat(intent)
     }
 
@@ -256,7 +262,7 @@ class MainActivity : Activity() {
                 peta = it
                 it.bilaNav = {
                     if (kini == Halaman.UTAMA) utama.kemas()
-                    PanduServis.atur(this, peta?.nav)
+                    aturServis()
                 }
                 badan.addView(it, 0, fp(PENUH, PENUH))
             }
@@ -616,6 +622,8 @@ class MainActivity : Activity() {
             ada("pejabat", "tempat kerja", "office", "to work") -> keTempat("kerja")
             ada("petrol", "minyak", "fuel") -> { halaman(Halaman.PETA); peta?.dekatNama("Petrol") }
             ada("masjid", "surau") && tujuan == null -> { halaman(Halaman.PETA); peta?.dekatNama("Masjid") }
+            ada("simpan parking", "parking sini", "parkir sini", "save parking") -> parkirSini()
+            ada("last parking", "parking tadi", "mana kereta", "parking mana", "mana parking") -> bukaParkir()
             ada("parking", "parkir") -> { halaman(Halaman.PETA); peta?.dekatNama("Parking") }
             tujuan != null -> { halaman(Halaman.PETA); peta?.pergi(tujuan) }
             ada("seterusnya", "next") -> media.depan()
@@ -666,12 +674,84 @@ class MainActivity : Activity() {
         peta?.pratonton(t)
     }
 
+    // ===== Last parking =====
+
+    private val pengesan = PengesanParkir()
+    private val kunciMati = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: Intent) {
+            if (!tetapan("parkir", true)) return
+            if (i.action == Intent.ACTION_SCREEN_ON || i.action == Intent.ACTION_POWER_CONNECTED) return penderia.mula()
+            val p = pengesan.kunciMati(SystemClock.elapsedRealtime()) ?: return
+            simpanParkir(p.lat, p.lon)
+            // dah parkir: hentikan GPS supaya player boleh tidur dan tak makan bateri kereta
+            pemasa.postDelayed({ if (!hidup && peta?.nav == null) penderia.henti() }, 5000L)
+        }
+    }
+
+    fun aturServis() = PanduServis.atur(this, peta?.nav, tetapan("parkir", true) && checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
+
+    private fun jagaParkir(l: Location) {
+        if (!tetapan("parkir", true)) return
+        pengesan.lokasi(SystemClock.elapsedRealtime(), l.latitude, l.longitude, penderia.laju, if (l.hasAccuracy()) l.accuracy else 20f)?.let { simpanParkir(it.lat, it.lon) }
+    }
+
+    fun parkirAkhir() = RekodParkir.dari(simpan().getString("parkir_akhir", null))
+    fun waktu(t: Long): String = SimpleDateFormat("d/M h:mm a", Locale.US).format(Date(t))
+
+    fun simpanParkir(a: Double, o: Double) {
+        val t = System.currentTimeMillis()
+        // simpan dulu: kuasa mungkin terputus bila-bila masa
+        simpan().edit().putString("parkir_akhir", RekodParkir(a, o, "", t).json()).commit()
+        val kunci = (getSystemService(POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "zulhel:parkir")
+        kunci.acquire(90_000L)
+        thread {
+            try {
+                val dekat = runCatching { Tempatan.buka(this)?.sekitar(a, o, 0.15, 40)?.minByOrNull { Geo.jarak(a, o, it.lat, it.lon) }?.nama }.getOrNull() ?: ""
+                val r = RekodParkir(a, o, dekat, t)
+                simpan().edit().putString("parkir_akhir", r.json()).commit()
+                runOnUiThread {
+                    peta?.parkir()
+                    Toast.makeText(this, "Tempat parking disimpan", Toast.LENGTH_SHORT).show()
+                }
+                if (tetapan("parkir_wa", false)) hantarParkir(r, 4)
+            } finally {
+                runCatching { kunci.release() }
+            }
+        }
+    }
+
+    // Utas latar sahaja. Pulangkan null kalau berjaya.
+    fun hantarParkir(r: RekodParkir, cuba: Int): String? {
+        val n = RekodParkir.nombor(simpan().getString("wa_nombor", "")!!) ?: return "Nombor WhatsApp belum betul"
+        val k = simpan().getString("wa_kunci", "")!!.trim().ifEmpty { return "Belum ada API key" }
+        var ralat: String? = "Tiada internet"
+        for (i in 0 until cuba) {
+            val h = runCatching { Servis.whatsapp(n, k, r.mesej(waktu(r.masa))) }
+            // jangan simpan pautan dalam log: ada nombor dan kunci
+            ralat = if (h.isSuccess) h.getOrNull() else "Tak dapat hubungi CallMeBot"
+            if (h.isSuccess) break
+            if (i < cuba - 1) Thread.sleep(6000L * (i + 1))
+        }
+        simpan().edit().putString("wa_status", if (ralat == null) "Dihantar ${waktu(System.currentTimeMillis())}" else "Gagal: $ralat").commit()
+        return ralat
+    }
+
+    // Simpan (dan hantar) sekarang, untuk player yang terus terputus kuasa bila kunci dimatikan
+    fun parkirSini() = penderia.terakhir().let { simpanParkir(it.latitude, it.longitude) }
+
+    fun bukaParkir() {
+        val r = parkirAkhir() ?: return Toast.makeText(this, "Belum ada rekod parking", Toast.LENGTH_SHORT).show()
+        halaman(Halaman.PETA)
+        peta?.tunjukParkir(r)
+    }
+
     private fun mulaPenderia() {
         penderia.mula()
         media.mula()
         pemasa.removeCallbacks(detik)
         pemasa.post(detik)
         paparKereta()
+        aturServis()
         bukaGeo()
     }
 
@@ -695,7 +775,7 @@ class MainActivity : Activity() {
         hidup = false
         pemasa.removeCallbacks(detik)
         // semasa navigasi, GPS terus jalan supaya arahan suara tetap kedengaran di bawah app lain
-        if (peta?.nav == null) penderia.henti()
+        if (peta?.nav == null && !tetapan("parkir", true)) penderia.henti()
         media.henti()
         adegan.onPause()
         peta?.sorok()
@@ -703,6 +783,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(kunciMati) }
         penderia.henti()
         PanduServis.atur(this, null)
         peta?.musnah()
@@ -744,6 +825,8 @@ class MainActivity : Activity() {
     }
 
     private companion object {
+        // skrin padam atau kuasa terputus = kunci dimatikan. Dua yang akhir digunakan oleh sesetengah player.
+        val KUNCI_MATI = listOf(Intent.ACTION_SCREEN_OFF, Intent.ACTION_SHUTDOWN, Intent.ACTION_POWER_DISCONNECTED, "com.fyt.boot.ACCOFF", "com.microntek.accoff")
         const val DOK = 82
         const val KOD_GAMBAR = 21
         const val KOD_SUARA = 22
