@@ -41,7 +41,10 @@ class Pandangan(
 }
 
 // Honda Jazz 3D (OpenGL ES 2.0). Model, tekstur dan shader dalam assets/kereta (dijana oleh tools/jazz).
-// Lukis hanya bila ada perubahan supaya unit tak panas. Kualiti dilaraskan sendiri ikut kekuatan GPU player.
+// Lukis hanya bila ada perubahan supaya unit tak panas.
+// Kereta dilukis sekali pada ketajaman 2x, disimpan sebagai gambar dan diguna semula selagi sudut dan cahaya tak berubah;
+// roda dari 8 kedudukan yang disimpan. Yang dilukis setiap bingkai hanya jalan dan latar, dan hanya itu yang diringankan
+// (resolusi lebih rendah) kalau GPU player tak kuat. Kereta sentiasa tajam.
 class Adegan3D(ctx: Context) : GLSurfaceView(ctx), Choreographer.FrameCallback {
 
     private val simpan = ctx.simpan()
@@ -51,14 +54,14 @@ class Adegan3D(ctx: Context) : GLSurfaceView(ctx), Choreographer.FrameCallback {
 
     init {
         setEGLContextClientVersion(2)
-        pelukis.kualiti = simpan.getInt("k3d", 0)
-        pelukis.laju60 = simpan.getBoolean("k3d_60", true)
+        pelukis.kualiti = simpan.getInt("k3d2", -1)
+        pelukis.laju60 = simpan.getBoolean("k3d2_60", true)
         setEGLConfigChooser(PemilihConfig())
         preserveEGLContextOnPause = true
         setRenderer(pelukis)
         renderMode = RENDERMODE_WHEN_DIRTY
         // kali pertama: ukur GPU selepas app siap dimuat, supaya dah lancar sebelum mula memandu
-        if (!simpan.contains("k3d")) postDelayed({ pelukis.uji = 90; requestRender() }, 5000)
+        if (!simpan.contains("k3d2")) postDelayed({ pelukis.uji = 90; requestRender() }, 5000)
     }
 
     // Lukis ikut denyut skrin (bukan sleep) supaya gerakan rata
@@ -80,39 +83,16 @@ class Adegan3D(ctx: Context) : GLSurfaceView(ctx), Choreographer.FrameCallback {
         if (isShown) requestRender()
     }
 
-    private var lebarAsal = 0
-    private var tinggiAsal = 0
-
-    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
-        super.onSizeChanged(w, h, ow, oh)
-        lebarAsal = w
-        tinggiAsal = h
-        saiz()
-    }
-
-    // Lukis pada resolusi lebih rendah, skrin yang besarkan (percuma, dibuat oleh pemapar)
-    private fun saiz() {
-        if (lebarAsal < 8 || tinggiAsal < 8) return
-        val s = min(1f, 720f / tinggiAsal) * SKALA[pelukis.kualiti]
-        if (s >= 0.999f) holder.setSizeFromLayout()
-        else holder.setFixedSize((lebarAsal * s).toInt() / 2 * 2, (tinggiAsal * s).toInt() / 2 * 2)
-    }
-
     private fun ukuran(k: Int, laju60: Boolean, ms: Float) {
-        val tukar = k != pelukis.kualiti
         pelukis.kualiti = k
-        simpan.edit().putInt("k3d", k).putBoolean("k3d_60", laju60).putFloat("k3d_ms", ms).apply()
+        simpan.edit().putInt("k3d2", k).putBoolean("k3d2_60", laju60).putFloat("k3d2_ms", ms).apply()
         Log.i("Adegan3D", "kualiti $k, 60=$laju60, $ms ms, ${pelukis.gpu}")
-        if (tukar) saiz()
+        requestRender()
     }
 
     // Untuk halaman System: apa GPU player dan berapa lancar
-    fun maklumat() = "${pelukis.gpu}  ·  ${lebarAsal}x$tinggiAsal  ·  ${(SKALA[pelukis.kualiti] * 100).toInt()}%  ·  " +
-        simpan.getFloat("k3d_ms", 0f).let { if (it > 0) "${(1000 / it).toInt()} fps" else "- fps" }
-
-    private companion object {
-        val SKALA = floatArrayOf(1f, 0.8f, 0.65f, 0.5f)
-    }
+    fun maklumat() = "${pelukis.gpu}  ·  ${width}x$height  ·  latar ${(pelukis.skala() * 100).toInt()}%  ·  " +
+        simpan.getFloat("k3d2_ms", 0f).let { if (it > 0) "${(1000 / it).toInt()} fps" else "- fps" }
 
     fun kemaskini(laju: Float, brek: Boolean, lampu: Boolean) {
         if (pelukis.laju == laju && pelukis.brek == brek && pelukis.lampu == lampu) return
@@ -151,33 +131,18 @@ class Adegan3D(ctx: Context) : GLSurfaceView(ctx), Choreographer.FrameCallback {
     private fun warna(c: Int) = FloatArray(3) { Math.pow(((c shr (16 - 8 * it)) and 255) / 255.0, 2.2).toFloat() }
 }
 
-// Cuba MSAA 4x dulu supaya tepi kereta licin. Kalau tak ada, guna biasa.
+// Tanpa MSAA: kereta dilicinkan sendiri (dilukis 2x), latar tak perlukannya
 private class PemilihConfig : GLSurfaceView.EGLConfigChooser {
     override fun chooseConfig(egl: EGL10, display: EGLDisplay): EGLConfig {
-        val cubaan = arrayOf(
-            intArrayOf(
-                EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8,
-                EGL10.EGL_DEPTH_SIZE, 24, EGL10.EGL_RENDERABLE_TYPE, 4,
-                EGL10.EGL_SAMPLE_BUFFERS, 1, EGL10.EGL_SAMPLES, 4, EGL10.EGL_NONE
-            ),
-            intArrayOf(
-                EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8,
-                EGL10.EGL_DEPTH_SIZE, 16, EGL10.EGL_RENDERABLE_TYPE, 4,
-                EGL10.EGL_SAMPLE_BUFFERS, 1, EGL10.EGL_SAMPLES, 4, EGL10.EGL_NONE
-            ),
-            intArrayOf(
-                EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8,
-                EGL10.EGL_DEPTH_SIZE, 16, EGL10.EGL_RENDERABLE_TYPE, 4, EGL10.EGL_NONE
-            ),
+        val warna = intArrayOf(EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8)
+        for (a in arrayOf(
+            warna + intArrayOf(EGL10.EGL_DEPTH_SIZE, 24, EGL10.EGL_RENDERABLE_TYPE, 4, EGL10.EGL_NONE),
+            warna + intArrayOf(EGL10.EGL_DEPTH_SIZE, 16, EGL10.EGL_RENDERABLE_TYPE, 4, EGL10.EGL_NONE),
             intArrayOf(EGL10.EGL_DEPTH_SIZE, 16, EGL10.EGL_RENDERABLE_TYPE, 4, EGL10.EGL_NONE)
-        )
-        for (a in cubaan) {
+        )) {
             val bil = IntArray(1)
             val hasil = arrayOfNulls<EGLConfig>(1)
-            if (egl.eglChooseConfig(display, a, hasil, 1, bil) && bil[0] > 0) {
-                val k = hasil[0]
-                if (k != null) return k
-            }
+            if (egl.eglChooseConfig(display, a, hasil, 1, bil) && bil[0] > 0) hasil[0]?.let { return it }
         }
         throw IllegalStateException("Tiada EGLConfig sesuai")
     }
@@ -215,12 +180,51 @@ private class Prog(vs: String, fs: String) {
 
 private class Jaring(val vb: Int, val ib: Int, val kira: Int)
 
+// Tekstur yang boleh dilukis
+private class Sasaran(val w: Int, val h: Int, dalam: Boolean) {
+    private val id = IntArray(3)
+    val fbo get() = id[0]
+    val teks get() = id[1]
+    val ok: Boolean
+
+    init {
+        GLES20.glGenFramebuffers(1, id, 0)
+        GLES20.glGenTextures(1, id, 1)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, teks)
+        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
+        for (k in intArrayOf(GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_TEXTURE_MAG_FILTER)) GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, k, GLES20.GL_LINEAR)
+        for (k in intArrayOf(GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_TEXTURE_WRAP_T)) GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, k, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fbo)
+        GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, teks, 0)
+        if (dalam) {
+            GLES20.glGenRenderbuffers(1, id, 2)
+            GLES20.glBindRenderbuffer(GLES20.GL_RENDERBUFFER, id[2])
+            GLES20.glRenderbufferStorage(GLES20.GL_RENDERBUFFER, GLES20.GL_DEPTH_COMPONENT16, w, h)
+            GLES20.glFramebufferRenderbuffer(GLES20.GL_FRAMEBUFFER, GLES20.GL_DEPTH_ATTACHMENT, GLES20.GL_RENDERBUFFER, id[2])
+        }
+        ok = GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER) == GLES20.GL_FRAMEBUFFER_COMPLETE
+    }
+
+    fun ikat() {
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fbo)
+        GLES20.glViewport(0, 0, w, h)
+    }
+
+    fun buang() {
+        GLES20.glDeleteFramebuffers(1, id, 0)
+        GLES20.glDeleteTextures(1, id, 1)
+        if (id[2] != 0) GLES20.glDeleteRenderbuffers(1, id, 2)
+    }
+}
+
+private class Kotak(val x: Int, val y: Int, val w: Int, val h: Int)
+
 private class Pelukis3D(
     private val ctx: Context, private val jadual: (Int) -> Unit, private val lapor: (Int, Boolean, Float) -> Unit
 ) : GLSurfaceView.Renderer {
 
     @Volatile var masa = 0L          // masa bingkai skrin (ms)
-    @Volatile var kualiti = 0
+    @Volatile var kualiti = -1       // -1 = belum diukur
     @Volatile var laju60 = true
     @Volatile var uji = 0            // bilangan bingkai ujian GPU yang tinggal
     @Volatile var gpu = "GPU"
@@ -307,6 +311,16 @@ private class Pelukis3D(
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         dimuat = null   // konteks baru: tekstur lama hilang
         tekstur = 0
+        // nombor lama tak sah lagi dalam konteks baru, jadi jangan dipadam
+        latarKecil = null
+        kasar = null
+        gambarKereta.fill(null)
+        gambarRoda = null
+        kunci = null
+        rosak = false
+        val had = IntArray(1)
+        GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, had, 0)
+        maksimum = max(1024, had[0])
         prog.clear()
         gpu = GLES20.glGetString(GLES20.GL_RENDERER) ?: "GPU"
         // bina semua varian sekarang supaya tak tersekat semasa bertukar halaman
@@ -330,6 +344,8 @@ private class Pelukis3D(
             b.position(b.position() + ni * 2)
             Jaring(vb, ib, ni)
         }
+        quadUnit = quad(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)
+        program("tampal", "")
         quadLatar = quad(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
         quadLantai = quad(-300f, -300f, 300f, -300f, -300f, 300f, 300f, 300f)
         quadJalan = quad(-6.2f, -30f, 6.2f, -30f, -6.2f, 300f, 6.2f, 300f)
@@ -339,13 +355,13 @@ private class Pelukis3D(
 
     private fun program(nama: String, varian: String): Prog = prog.getOrPut("$nama $varian") {
         val t = varian.split(' ').filter { it.isNotEmpty() }.joinToString("") { "#define $it\n" }
-        Prog(t + kod("$nama.vert"), t + kod("umum.glsl") + kod("$nama.frag"))
+        Prog(t + kod("$nama.vert"), if (nama == "tampal") kod("tampal.frag") else t + kod("umum.glsl") + kod("$nama.frag"))
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         lebar = max(1, width)
         tinggi = max(1, height)
-        GLES20.glViewport(0, 0, lebar, tinggi)
+        kunci = null
     }
 
     private fun atribut(p: Prog, nama: String, saiz: Int, langkah: Int, mula: Int, jenis: Int = GLES20.GL_FLOAT) {
@@ -412,12 +428,12 @@ private class Pelukis3D(
         val t = jurang.copyOf(iJurang).also { it.sort() }[iJurang / 2]
         iJurang = -4
         jumlah = 0f
-        var k = kualiti
+        var k = tahap()
         var l = laju60
         if (setiap == 1) {
             if (t > 20.5f && l) l = false
-            if (t > 80f) k = 3 else if (t > 26f && k < 2 || t > 42f && k < 3) k++
-        } else if (t > 80f) k = 3 else if (t > 40f && k < 3) k++
+            if (t > 80f) k = TERENDAH else if (t > 26f && k < TERENDAH - 1 || t > 42f && k < TERENDAH) k++
+        } else if (t > 80f) k = TERENDAH else if (t > 40f && k < TERENDAH) k++
         if (k != kualiti || l != laju60 || uji > 0) {
             laju60 = l
             lapor(k, l, t)
@@ -475,9 +491,6 @@ private class Pelukis3D(
         Matrix.multiplyMM(mVP, 0, mP, 0, mV, 0)
         Matrix.invertM(mInv, 0, mVP, 0)
 
-        GLES20.glClearColor(0f, 0f, 0f, 1f)
-        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
-        GLES20.glDisable(GLES20.GL_CULL_FACE)
         muatGambar()
         val sendiri = dimuat is Bitmap
         val foto = !sendiri && tekstur != 0
@@ -485,13 +498,21 @@ private class Pelukis3D(
         val studio = kini[7] == 0f
         val v3d = if (jalan) "JALAN" else if (studio) "STUDIO" else ""
 
+        // 1. Jalan dan latar, pada resolusi yang GPU larat
+        val sk = skala()
+        val kecil = if (sk < 1f && !rosak) latarKecil((lebar * sk).toInt(), (tinggi * sk).toInt()) else null
+        if (kecil != null) kecil.ikat() else skrin()
+        lukisLebar = kecil?.w ?: lebar
+        lukisTinggi = kecil?.h ?: tinggi
+        GLES20.glDisable(GLES20.GL_CULL_FACE)
+        GLES20.glDisable(GLES20.GL_BLEND)
+        GLES20.glClearColor(0f, 0f, 0f, 1f)
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         // Paparan tetap: dari depan ke belakang tanpa lut sinar, jadi setiap piksel dikira sekali sahaja.
         // Semasa peralihan atau dengan gambar sendiri: cara biasa, latar dahulu.
-        val sekali = jalan && foto || studio
-        if (sekali) {
+        if (jalan && foto || studio) {
             GLES20.glEnable(GLES20.GL_DEPTH_TEST)
             GLES20.glDepthFunc(GLES20.GL_LEQUAL)
-            badan(v3d)
             lantai(if (jalan) "JALAN FOTO" else "STUDIO", if (jalan) quadJalan else quadLantai, foto, sendiri)
             latar(if (jalan) "JALAN FOTO" else "STUDIO", foto, sendiri, asp)
         } else {
@@ -501,22 +522,29 @@ private class Pelukis3D(
             GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ZERO, GLES20.GL_ONE)
             lantai("", if (jalan && sendiri) quadBayang else quadLantai, foto, sendiri)
             GLES20.glDisable(GLES20.GL_BLEND)
-            GLES20.glEnable(GLES20.GL_DEPTH_TEST)
-            badan(v3d)
         }
-        GLES20.glEnable(GLES20.GL_BLEND)
-        GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ZERO, GLES20.GL_ONE)
-        sediaObjek(program("objek", "$v3d KANTA"))
-        for (sisi in SISI) objek(2, sisi, 0f, 0f, 0f)
-        GLES20.glDisable(GLES20.GL_BLEND)
+        if (kecil != null) {
+            skrin()
+            GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+            tampal(kecil.teks, 0f, 0f, 1f, 1f, 0f, 0f, 1f, 1f, 1f)
+        }
+
+        // 2. Kereta, sentiasa pada resolusi skrin
+        val masak = kereta(v3d, !cepat, v)
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
         GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
 
-        if (cepat || gerak || uji > 0) {
+        if (cepat || gerak || uji > 0 || masak) {
             // sentuhan dan peralihan 60 bingkai; memandu 60 kalau GPU sempat, kalau tidak 30 yang rata
-            val setiap = if (cepat || uji > 0 || laju60) 1 else 2
-            ukur(sekarang, setiap)
-            if (uji > 0) uji--
+            val setiap = if (cepat || uji > 0 || masak || laju60) 1 else 2
+            if (masak) {            // bingkai yang menyimpan gambar kereta lebih berat: jangan diukur
+                iJurang = -4
+                jumlah = 0f
+                mulaLukis = sekarang
+            } else {
+                ukur(sekarang, setiap)
+                if (uji > 0) uji--
+            }
             jadual(setiap)
         } else {
             masaLepas = 0L
@@ -525,6 +553,239 @@ private class Pelukis3D(
             langkahLepas = 0
             // diseret: pulang ke sudut asal selepas 6 saat
             if (!dilepas) jadual(30)
+        }
+    }
+
+    // ===== Gambar kereta yang disimpan =====
+
+    private var quadUnit = 0
+    private var maksimum = 2048
+    private var rosak = false                       // GPU tak boleh melukis ke tekstur: lukis terus ke skrin
+    private var latarKecil: Sasaran? = null
+    private var kasar: Sasaran? = null              // tempat melukis 2x sebelum dikecilkan
+    private val gambarKereta = arrayOfNulls<Sasaran>(2)     // tanpa brek, dengan brek
+    private val siapKereta = BooleanArray(2)
+    private var gambarRoda: Sasaran? = null
+    private var fasaSiap = 0
+    private var kunci: FloatArray? = null
+    private var kotak: Kotak? = null
+    private var roda = emptyList<Kotak>()
+    private var lukisLebar = 1
+    private var lukisTinggi = 1
+    private val mKereta = FloatArray(16)
+    private val mPotong = FloatArray(16)
+    private val mDekat = FloatArray(16)
+    private val mSementara = FloatArray(16)
+
+    private fun tahap() = if (kualiti >= 0) kualiti else if (tinggi > 800) 1 else 0
+
+    // Bahagian resolusi skrin untuk jalan dan latar
+    fun skala(): Float = if (tinggi > 800) (if (tahap() == 0) 1f else 720f / tinggi * TINGGI[tahap()]) else RENDAH[tahap()]
+
+    private fun skrin() {
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+        GLES20.glViewport(0, 0, lebar, tinggi)
+    }
+
+    private fun sasaran(lama: Sasaran?, w: Int, h: Int, dalam: Boolean): Sasaran? {
+        if (lama != null && lama.w == w && lama.h == h) return lama
+        lama?.buang()
+        val b = Sasaran(w, h, dalam)
+        if (b.ok) return b
+        Log.e("Adegan3D", "framebuffer ${w}x$h gagal")
+        b.buang()
+        rosak = true
+        return null
+    }
+
+    private fun latarKecil(w: Int, h: Int): Sasaran? { latarKecil = sasaran(latarKecil, w, h, true); return latarKecil }
+
+    // Kotak pada skrin (piksel) yang meliputi kotak dalam dunia
+    private fun unjur(x0: Float, x1: Float, y0: Float, y1: Float, z0: Float, z1: Float): Kotak? {
+        var a = 1f; var b = 1f; var c = -1f; var d = -1f
+        for (i in 0 until 8) {
+            val x = if (i and 1 == 0) x0 else x1
+            val y = if (i and 2 == 0) y0 else y1
+            val z = if (i and 4 == 0) z0 else z1
+            val w = mVP[3] * x + mVP[7] * y + mVP[11] * z + mVP[15]
+            if (w < 0.5f) return null
+            val px = (mVP[0] * x + mVP[4] * y + mVP[8] * z + mVP[12]) / w
+            val py = (mVP[1] * x + mVP[5] * y + mVP[9] * z + mVP[13]) / w
+            a = min(a, px); b = min(b, py); c = max(c, px); d = max(d, py)
+        }
+        val kx = max(0, ((a + 1f) / 2f * lebar).toInt() - 2)
+        val ky = max(0, ((b + 1f) / 2f * tinggi).toInt() - 2)
+        val w = min(lebar, ((c + 1f) / 2f * lebar).toInt() + 3) - kx
+        val h = min(tinggi, ((d + 1f) / 2f * tinggi).toInt() + 3) - ky
+        return if (w < 2 || h < 2) null else Kotak(kx, ky, w, h)
+    }
+
+    // Tampal sebahagian tekstur (0..1) ke kotak (0..1) pada sasaran semasa
+    private fun tampal(teks: Int, x: Float, y: Float, w: Float, h: Float, u: Float, v: Float, uw: Float, vh: Float, a: Float) {
+        val p = program("tampal", "")
+        GLES20.glUseProgram(p.id)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, teks)
+        GLES20.glUniform1i(p.u("uTeks"), 0)
+        GLES20.glUniform4f(p.u("uK"), x, y, w, h)
+        GLES20.glUniform4f(p.u("uT"), u, v, uw, vh)
+        p.f("uA", a)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, quadUnit)
+        atribut(p, "aP", 2, 0, 0)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+    }
+
+    // Lukis kereta dalam kotak k ke tekstur kasar pada gandaan g. Pulangkan bahagian tekstur yang dipakai.
+    private fun lukisKasar(v3d: String, k: Kotak, g: Float, brekNyala: Boolean, sudut: Float, bahagian: List<Kotak>? = null): FloatArray? {
+        val gg = min(g, min(maksimum / k.w.toFloat(), maksimum / k.h.toFloat()))
+        val w = max(1, (k.w * gg).toInt())
+        val h = max(1, (k.h * gg).toInt())
+        val lama = kasar
+        kasar = if (lama != null && lama.w >= w && lama.h >= h) lama else sasaran(lama, max(w, lama?.w ?: 0), max(h, lama?.h ?: 0), true)
+        val t = kasar ?: return null
+        t.ikat()
+        GLES20.glViewport(0, 0, w, h)
+        GLES20.glClearColor(0f, 0f, 0f, 0f)
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+        // potong unjuran supaya kotak memenuhi tekstur; jarak dekat dan jauh dirapatkan untuk ketepatan kedalaman
+        Matrix.perspectiveM(mDekat, 0, 26f, lebar.toFloat() / tinggi, max(1f, kini[2] - 3.4f), kini[2] + 3.6f)
+        mDekat[8] = mP[8]
+        mDekat[9] = mP[9]
+        val sx = k.w.toFloat() / lebar
+        val sy = k.h.toFloat() / tinggi
+        Matrix.setIdentityM(mPotong, 0)
+        mPotong[0] = 1f / sx
+        mPotong[5] = 1f / sy
+        mPotong[12] = -((2f * k.x + k.w) / lebar - 1f) / sx
+        mPotong[13] = -((2f * k.y + k.h) / tinggi - 1f) / sy
+        Matrix.multiplyMM(mSementara, 0, mPotong, 0, mDekat, 0)
+        Matrix.multiplyMM(mKereta, 0, mSementara, 0, mV, 0)
+        if (bahagian != null) {
+            val x0 = bahagian.minOf { it.x } - k.x
+            val y0 = bahagian.minOf { it.y } - k.y
+            val x1 = bahagian.maxOf { it.x + it.w } - k.x
+            val y1 = bahagian.maxOf { it.y + it.h } - k.y
+            GLES20.glEnable(GLES20.GL_SCISSOR_TEST)
+            GLES20.glScissor((x0 * gg).toInt() - 2, (y0 * gg).toInt() - 2, ((x1 - x0) * gg).toInt() + 4, ((y1 - y0) * gg).toInt() + 4)
+        }
+        badanPenuh(v3d, brekNyala, sudut)
+        GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
+        return floatArrayOf(w.toFloat() / t.w, h.toFloat() / t.h)
+    }
+
+    private fun badanPenuh(v3d: String, brekNyala: Boolean, sudut: Float) {
+        GLES20.glDisable(GLES20.GL_BLEND)
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+        GLES20.glDepthFunc(GLES20.GL_LEQUAL)
+        badan(v3d, brekNyala, sudut)
+        GLES20.glEnable(GLES20.GL_BLEND)
+        GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        sediaObjek(program("objek", "$v3d KANTA"), brekNyala)
+        for (sisi in SISI) objek(2, sisi, 0f, 0f, 0f)
+        GLES20.glDisable(GLES20.GL_BLEND)
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+    }
+
+    // Pulangkan true selagi ada gambar yang belum siap disimpan
+    private fun kereta(v3d: String, tetap: Boolean, v: Float): Boolean {
+        if (rosak) return keretaTerus(v3d)
+        if (!tetap) {           // kamera bergerak: lukis terus setiap bingkai
+            kunci = null
+            val k = unjur(-1.1f, 1.1f, 0f, 1.66f, -1.92f, 2.05f) ?: return false
+            val b = lukisKasar(v3d, k, GERAK[tahap()], brek, putar) ?: return keretaTerus(v3d)
+            skrin()
+            campur(true)
+            letak(kasar!!.teks, k, 0f, 0f, b[0], b[1], 1f)
+            campur(false)
+            return false
+        }
+        val baru = kini + cat + aksen + floatArrayOf(suasana.ordinal.toFloat(), lebar.toFloat(), tinggi.toFloat())
+        if (kunci?.contentEquals(baru) != true) {
+            kunci = baru
+            siapKereta.fill(false)
+            fasaSiap = 0
+            kotak = unjur(-1.1f, 1.1f, 0f, 1.66f, -1.92f, 2.05f)
+            roda = SISI.flatMap { s -> floatArrayOf(1.265f, -1.265f).map { z -> unjur(s * 0.728f - 0.1f, s * 0.728f + 0.1f, 0f, 0.62f, z - 0.306f, z + 0.306f) } }.filterNotNull()
+        }
+        val k = kotak ?: return false
+        val b = if (brek) 1 else 0
+        var masak = true
+        if (!siapKereta[b]) simpanKereta(v3d, k, b)
+        else if (!siapKereta[1 - b]) simpanKereta(v3d, k, 1 - b)
+        else if (fasaSiap < FASA && roda.isNotEmpty()) simpanRoda(v3d, k)
+        else masak = false
+        if (rosak) return keretaTerus(v3d)
+
+        skrin()
+        campur(true)
+        letak(gambarKereta[b]!!.teks, k, 0f, 0f, 1f, 1f, 1f)
+        if (fasaSiap == FASA) {
+            val f = (putar / SELANG * FASA).toInt()
+            // laju: campur empat kedudukan supaya jejari kabur seperti roda sebenar, bukan berkelip
+            if (v > 1.5f) for (n in 1..4) letakRoda(f + n * 2, 1f / n) else letakRoda(f, 1f)
+        }
+        campur(false)
+        return masak
+    }
+
+    private fun keretaTerus(v3d: String): Boolean {
+        skrin()
+        GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
+        mVP.copyInto(mKereta)
+        badanPenuh(v3d, brek, putar)
+        return false
+    }
+
+    private fun campur(hidup: Boolean) {
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+        if (hidup) {
+            GLES20.glEnable(GLES20.GL_BLEND)
+            GLES20.glBlendFuncSeparate(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ZERO, GLES20.GL_ONE)
+        } else GLES20.glDisable(GLES20.GL_BLEND)
+    }
+
+    private fun letak(teks: Int, k: Kotak, u: Float, v: Float, uw: Float, vh: Float, a: Float) =
+        tampal(teks, k.x.toFloat() / lebar, k.y.toFloat() / tinggi, k.w.toFloat() / lebar, k.h.toFloat() / tinggi, u, v, uw, vh, a)
+
+    private fun simpanKereta(v3d: String, k: Kotak, b: Int) {
+        val u = lukisKasar(v3d, k, 2f, b == 1, 0f) ?: return
+        val t = sasaran(gambarKereta[b], k.w, k.h, false)
+        gambarKereta[b] = t
+        if (t == null) return
+        t.ikat()
+        tampal(kasar!!.teks, 0f, 0f, 1f, 1f, 0f, 0f, u[0], u[1], 1f)
+        siapKereta[b] = true
+    }
+
+    // Semua roda untuk satu kedudukan. Susunan dalam tekstur: dua lajur, empat baris kedudukan.
+    private fun simpanRoda(v3d: String, k: Kotak) {
+        val lw = roda.sumOf { it.w }
+        val lh = roda.maxOf { it.h }
+        if (lw * 2 > maksimum || lh * 4 > maksimum) { roda = emptyList(); return }
+        val u = lukisKasar(v3d, k, 2f, false, fasaSiap * SELANG / FASA, roda) ?: return
+        val t = sasaran(gambarRoda, lw * 2, lh * 4, false)
+        gambarRoda = t
+        if (t == null) return
+        t.ikat()
+        var x = fasaSiap % 2 * lw
+        val y = fasaSiap / 2 * lh
+        for (r in roda) {
+            tampal(kasar!!.teks, x.toFloat() / t.w, y.toFloat() / t.h, r.w.toFloat() / t.w, r.h.toFloat() / t.h,
+                (r.x - k.x) * u[0] / k.w, (r.y - k.y) * u[1] / k.h, r.w * u[0] / k.w, r.h * u[1] / k.h, 1f)
+            x += r.w
+        }
+        fasaSiap++
+    }
+
+    private fun letakRoda(fasa: Int, a: Float) {
+        val t = gambarRoda ?: return
+        val f = fasa % FASA
+        val lh = roda.maxOf { it.h }
+        var x = f % 2 * (t.w / 2)
+        val y = f / 2 * lh
+        for (r in roda) {
+            letak(t.teks, r, x.toFloat() / t.w, y.toFloat() / t.h, r.w.toFloat() / t.w, r.h.toFloat() / t.h, a)
+            x += r.w
         }
     }
 
@@ -559,30 +820,30 @@ private class Pelukis3D(
         p.f("uParkir", kini[5])
         p.f("uJalur", kini[6])
         p.f("uOff", off)
-        GLES20.glUniform2f(p.u("uSkrin"), lebar.toFloat(), tinggi.toFloat())
+        GLES20.glUniform2f(p.u("uSkrin"), lukisLebar.toFloat(), lukisTinggi.toFloat())
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, quad)
         atribut(p, "aP", 2, 0, 0)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
     }
 
-    private fun sediaObjek(p: Prog) {
+    private fun sediaObjek(p: Prog, brekNyala: Boolean) {
         pObjek = p
         umum(p)
-        p.m("uVP", mVP)
+        p.m("uVP", mKereta)
         p.v3("uCat", cat)
-        p.f("uBrek", if (brek) 1f else 0f)
+        p.f("uBrek", if (brekNyala) 1f else 0f)
     }
 
     private lateinit var pObjek: Prog
 
     // jaring: 0 badan (separuh, dicermin), 1 roda, 2 kanta lampu (separuh), 3 plat dan pengelap, 4 bahagian kecil (separuh)
-    private fun badan(varian: String) {
-        sediaObjek(program("objek", varian))
+    private fun badan(varian: String, brekNyala: Boolean, sudut: Float) {
+        sediaObjek(program("objek", varian), brekNyala)
         for (sisi in SISI) {
             objek(0, sisi, 0f, 0f, 0f)
             objek(4, sisi, 0f, 0f, 0f)
-            objek(1, sisi, sisi * 0.728f, 0.305f, 1.265f, putar)
-            objek(1, sisi, sisi * 0.728f, 0.305f, -1.265f, putar)
+            objek(1, sisi, sisi * 0.728f, 0.305f, 1.265f, sudut)
+            objek(1, sisi, sisi * 0.728f, 0.305f, -1.265f, sudut)
         }
         objek(3, 1f, 0f, 0f, 0f)
     }
@@ -613,5 +874,11 @@ private class Pelukis3D(
     private companion object {
         const val LANGKAH = 24
         val SISI = floatArrayOf(1f, -1f)
+        const val FASA = 8                                      // kedudukan roda yang disimpan
+        const val SELANG = (Math.PI / 4).toFloat()              // roda 8 jejari: berulang setiap 45 darjah
+        const val TERENDAH = 4
+        val TINGGI = floatArrayOf(1f, 1f, 0.8f, 0.65f, 0.5f)    // skrin tinggi: gandaan 720 baris
+        val RENDAH = floatArrayOf(1f, 0.85f, 0.7f, 0.6f, 0.5f)
+        val GERAK = floatArrayOf(1.5f, 1f, 0.8f, 0.65f, 0.5f)   // ketajaman kereta semasa kamera bergerak
     }
 }
