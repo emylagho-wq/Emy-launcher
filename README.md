@@ -37,4 +37,4 @@ Model Jazz dibina dalam **Blender**: `tools/jazz3d/jazz.blend`. Untuk jana semul
 
 ## Tempat
 
-`tools/tempat/tempat.py` membina `assets/tempat.dat` (kira-kira 939 ribu tempat di Malaysia, Singapura dan Brunei) daripada [Overture Maps](https://overturemaps.org) places, lesen CDLA-Permissive-2.0, sebahagian daripada Foursquare (Apache 2.0).
+`tools/tempat/tempat.py` membina `assets/tempat.dat` (kira-kira 939 ribu tempat di Malaysia, Singapura dan Brunei) daripada [Overture Maps](https://overturemaps.org) places, lesen CDLA-Permissive-2.0, sebahagian daripada Foursquare (Apache 2.0). Cawangan rasmi beberapa rangkaian datang daripada [All The Places](https://www.alltheplaces.xyz) (CC0), dan `tools/tempat/tambahan.tsv` untuk kedai yang tertinggal.
