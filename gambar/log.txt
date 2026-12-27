@@ -1,0 +1,25 @@
+3.9: Performing Streamed Install
+Success
+update: Performing Streamed Install
+Success
+kemas CallMeBot: <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <float name="cerah" value="0.8" />
+    <boolean name="k3d_60" value="false" />
+    <int name="k3d" value="3" />
+    <float name="k3d_ms" value="157.0" />
+</map>
+butang: None
+qr: http://10.0.2.16:34563/47q5skw689uvu5g8qzgf
+token palsu: ['<p class=r>Token salah. Salin semula dari BotFather.</p>']
+salah: HTTP Error 404: Not Found
+akhir: <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <float name="cerah" value="0.8" />
+    <boolean name="k3d_60" value="false" />
+    <int name="k3d" value="3" />
+    <float name="k3d_ms" value="157.0" />
+</map>
+log: --------- beginning of kernel
+--------- beginning of main
+--------- beginning of system
