@@ -114,6 +114,7 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
     private var diminta = 0
     private var dilukis = 0
     private var ukurSejak = 0L
+    private var masaGerak = 0L
 
     private val tempatan by lazy { Tempatan.buka(act) }
     private var sekitarDi: LatLng? = null
@@ -648,22 +649,26 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
     }
 
     private fun ukurLancar(kini: Long) {
+        val beza = kini - ukurSejak
+        ukurSejak = kini
+        if (beza > 500) return          // kereta baru bergerak
         diminta++
-        if (ukurSejak == 0L) { ukurSejak = kini; diminta = 0; dilukis = 0; return }
-        if (kini - ukurSejak < 6000L) return
-        // hanya kira bila kamera betul-betul bergerak hampir sepanjang masa
-        if (diminta > 90) {
-            val fps = dilukis * 1000f / (kini - ukurSejak)
-            act.simpan().edit().putInt("peta_fps", fps.roundToInt()).apply()
-            if (fps < 18 && ringan < 2) {
-                ringan++
-                act.simpan().edit().putInt("peta_ringan", ringan).apply()
-                Log.i("Peta", "fps $fps, ringan $ringan")
-                ringankan()
-                sekitarDi = null
-            }
+        masaGerak += beza
+        if (masaGerak < 6000) return
+        val fps = dilukis * 1000f / masaGerak
+        val cukup = diminta > 40
+        masaGerak = 0
+        diminta = 0
+        dilukis = 0
+        if (!cukup) return
+        act.simpan().edit().putInt("peta_fps", fps.roundToInt()).apply()
+        if (fps < 18 && ringan < 2) {
+            ringan++
+            act.simpan().edit().putInt("peta_ringan", ringan).apply()
+            Log.i("Peta", "fps $fps, ringan $ringan")
+            ringankan()
+            sekitarDi = null
         }
-        ukurSejak = 0L
     }
 
     private fun papar(h: List<Tempat>) {
@@ -891,7 +896,7 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
     private fun langkahBingkai() {
         val kini = SystemClock.uptimeMillis()
         if (!adaPos || gaya == null || kini - lukisAkhir < 26L) return      // setiap dua bingkai skrin
-        if (lukisAkhir > mula + tempoh) { ukurSejak = 0L; return }
+        if (lukisAkhir > mula + tempoh) return
         lukisAkhir = kini
         val t = ((kini - mula) / tempoh.toDouble()).coerceIn(0.0, 1.0)
         val n = navJejak

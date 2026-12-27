@@ -256,14 +256,19 @@ class Tempatan(private val baca: (Long, Int) -> ByteArray) {
 
         @Volatile private var satu: Tempatan? = null
 
+        // mesti disimpan: kalau dikutip GC, fail tertutup dan carian gagal
+        private var pemegang: android.content.res.AssetFileDescriptor? = null
+        private var aliran: FileInputStream? = null
+
         @Synchronized
         fun buka(ctx: Context): Tempatan? = satu ?: runCatching {
-            val f = ctx.assets.openFd("tempat.dat")
-            val s: FileChannel = FileInputStream(f.fileDescriptor).channel
+            pemegang = ctx.applicationContext.assets.openFd("tempat.dat")
+            val f = pemegang!!
             val asal = f.startOffset
+            val s: FileChannel = FileInputStream(f.fileDescriptor).also { aliran = it }.channel
             Tempatan { m, n ->
                 val b = ByteBuffer.allocate(n)
-                while (b.hasRemaining()) if (s.read(b, asal + m + b.position()) < 0) break
+                while (b.hasRemaining()) if (s.read(b, asal + m + b.position()) < 0) throw java.io.EOFException("tempat.dat")
                 b.array()
             }
         }.onFailure { android.util.Log.e("Peta", "tempat.dat", it) }.getOrNull()?.also { satu = it }

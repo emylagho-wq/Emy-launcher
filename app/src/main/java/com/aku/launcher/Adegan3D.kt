@@ -226,6 +226,7 @@ private class Pelukis3D(
     @Volatile var gpu = "GPU"
     private val jurang = FloatArray(24)
     private var iJurang = -4
+    private var jumlah = 0f
     private var mulaLukis = 0L
     private var langkahLepas = 0
     private var lajuLicin = 0f
@@ -402,18 +403,21 @@ private class Pelukis3D(
     private fun ukur(kini: Long, setiap: Int) {
         val ms = (kini - mulaLukis).toFloat()
         mulaLukis = kini
-        if (langkahLepas != setiap || ms > 400) { iJurang = -4; langkahLepas = setiap; return }
+        if (langkahLepas != setiap || ms > 2000) { iJurang = -4; jumlah = 0f; langkahLepas = setiap; return }
         if (iJurang < 0) { iJurang++; return }
         jurang[iJurang++] = ms
-        if (iJurang < jurang.size) return
+        jumlah += ms
+        // GPU sangat perlahan: jangan tunggu lama untuk bertindak
+        if (iJurang < jurang.size && (iJurang < 6 || jumlah < 900f)) return
+        val t = jurang.copyOf(iJurang).also { it.sort() }[iJurang / 2]
         iJurang = -4
-        val t = jurang.sortedArray()[jurang.size / 2]
+        jumlah = 0f
         var k = kualiti
         var l = laju60
         if (setiap == 1) {
             if (t > 20.5f && l) l = false
-            if (t > 26f && k < 2 || t > 42f && k < 3) k++
-        } else if (t > 40f && k < 3) k++
+            if (t > 80f) k = 3 else if (t > 26f && k < 2 || t > 42f && k < 3) k++
+        } else if (t > 80f) k = 3 else if (t > 40f && k < 3) k++
         if (k != kualiti || l != laju60 || uji > 0) {
             laju60 = l
             lapor(k, l, t)
@@ -517,6 +521,7 @@ private class Pelukis3D(
         } else {
             masaLepas = 0L
             iJurang = -4
+            jumlah = 0f
             langkahLepas = 0
             // diseret: pulang ke sudut asal selepas 6 saat
             if (!dilepas) jadual(30)
