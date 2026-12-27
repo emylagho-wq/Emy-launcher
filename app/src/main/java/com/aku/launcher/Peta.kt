@@ -44,6 +44,8 @@ import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.offline.OfflineManager
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.sources.GeoJsonSource
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -52,6 +54,7 @@ import kotlin.concurrent.thread
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 // Peta sendiri: enjin MapLibre, data OpenStreetMap, gaya dalam assets/peta.json.
 @SuppressLint("ViewConstructor")
@@ -96,6 +99,25 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
     private var lukisAkhir = 0L
     private var zumKini = 16.5
     private var tampak = false
+    private var kotor = true            // penanda perlu diletak semula
+    private var zumSkala = -1.0
+
+    // semasa navigasi, kereta bergerak sepanjang garis laluan (meter), bukan memotong selekoh
+    private var navJejak: Navigasi? = null
+    private var pD = 0.0
+    private var dariD = 0.0
+    private var keD = 0.0
+    private var lekatDulu: Jejak.Hasil? = null
+
+    // peranti perlahan: kira bingkai yang sempat dilukis semasa kereta bergerak
+    private var ringan = act.simpan().getInt("peta_ringan", 0)
+    private var diminta = 0
+    private var dilukis = 0
+    private var ukurSejak = 0L
+
+    private val tempatan by lazy { Tempatan.buka(act) }
+    private var sekitarDi: LatLng? = null
+    private var sedangSekitar = false
 
     private val kad = act.baris(true)
     private val pil = act.teks("Continue navigation", 17, Color.WHITE, true)
@@ -117,7 +139,10 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
             if (!tampak) return
             Choreographer.getInstance().postFrameCallback(this)
             langkahBingkai()
-            letakPenanda()
+            if (kotor) {
+                kotor = false
+                letakPenanda()
+            }
         }
     }
 
@@ -129,6 +154,7 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
             .camera(CameraPosition.Builder().target(penderia.terakhir().let { LatLng(it.latitude, it.longitude) }).zoom(16.0).tilt(60.0).build())
         mv = MapView(act, o)
         mv.onCreate(Bundle())
+        mv.addOnDidFinishRenderingFrameListener(MapView.OnDidFinishRenderingFrameListener { _, _, _ -> dilukis++ })
         addView(mv, fp(PENUH, PENUH))
         penanda.setImageBitmap(gambarKereta())
         penanda.cameraDistance = 8000f * resources.displayMetrics.density
@@ -145,11 +171,19 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
             m.setStyle(Style.Builder().fromJson(act.assets.open("peta.json").bufferedReader().use { it.readText() })) { s ->
                 gaya = s
                 gambar(s)
+                ringankan()
+                penderia.terakhir().let { muatSekitar(it.latitude, it.longitude) }
                 penderia.terakhir().let { if (!adaPos) letak(it.latitude, it.longitude, 0.0) }
                 lukisLaluan()
                 ikutKamera(true)
             }
-            m.addOnCameraMoveListener { skalaPeta.invalidate() }
+            m.setTileLodPitchThreshold(Math.toRadians(45.0))     // petak jauh di ufuk guna butiran rendah
+            m.addOnCameraMoveListener {
+                kotor = true
+                val z = m.cameraPosition.zoom
+                if (kotlin.math.abs(z - zumSkala) > 0.02) { zumSkala = z; skalaPeta.invalidate() }
+            }
+            m.addOnCameraIdleListener { if (!ikut) m.cameraPosition.target?.let { muatSekitar(it.latitude, it.longitude) } }
             m.addOnMapClickListener { p -> ketikPeta(p) }
             m.addOnMapLongClickListener { p ->
                 act.performHaptic()
@@ -189,6 +223,8 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         visibility = View.VISIBLE
         mv.onStart()
         mv.onResume()
+        kotor = true
+        ukurSejak = 0L
         Choreographer.getInstance().postFrameCallback(bingkai)
         ikut = keadaan != Keadaan.PRATONTON
         segarUi()
@@ -273,7 +309,7 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         }
         alat.addView(btnSuara)
         alat.addView(butang(R.drawable.ic_info) { senaraiArahan() })
-        alat.addView(butang(R.drawable.ic_parkir) { dekat("Parking", "[amenity=parking][access!~\"private|no\"]", 2000) })
+        alat.addView(butang(R.drawable.ic_parkir) { dekatNama("Parking") })
         alat.addView(butang(R.drawable.ic_titik) { bukaCari(false) })
         addView(alat, fp(MUAT, MUAT, Gravity.END or Gravity.BOTTOM, kanan = 16, bawah = 16))
 
@@ -314,7 +350,7 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
             ruang(13, 0)
             addView(act.ikon(k.ikon, 18, k.warna))
             addView(act.teks(k.nama, 14), lp(MUAT, MUAT, kiri = 7))
-            setOnClickListener { dekat(k.nama, k.tapis, k.jejari) }
+            setOnClickListener { dekat(k) }
         }, lp(MUAT, 36, kiri = 8))
         panel.addView(HorizontalScrollView(act).apply { isHorizontalScrollBarEnabled = false; addView(kat) }, lp(PENUH, 44))
         panel.addView(ScrollView(act).apply {
@@ -528,7 +564,18 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         val id = ++carian
         if (senarai.childCount == 0 || terus) mesej("Mencari…")
         val p = penderia.terakhir()
-        latar({ Servis.cari(q.trim(), p.latitude, p.longitude) }) { h ->
+        val c = q.trim()
+        // kedai dalam app dulu (serta-merta, tanpa internet), kemudian tambah hasil internet
+        latar({
+            var net: List<Tempat>? = null
+            val internet = thread { net = runCatching { Servis.cari(c, p.latitude, p.longitude) }.onFailure { Log.w("Peta", "carian", it) }.getOrNull() }
+            val sini = tempatan?.cari(c, p.latitude, p.longitude) { id != carian }.orEmpty()
+            if (id != carian) return@latar null
+            if (!terus && sini.isNotEmpty()) Tempatan.gabung(c, sini, emptyList(), p.latitude, p.longitude).let { h -> act.runOnUiThread { if (id == carian) papar(h) } }
+            internet.join()
+            val n = net
+            if (n == null && sini.isEmpty()) null else Tempatan.gabung(c, sini, n.orEmpty(), p.latitude, p.longitude)
+        }) { h ->
             if (id != carian) return@latar
             when {
                 h == null -> mesej("Carian gagal. Semak internet.")
@@ -545,24 +592,78 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         cari(q, true)
     }
 
-    fun dekatNama(n: String) = KATEGORI.firstOrNull { it.nama == n }?.let { dekat(it.nama, it.tapis, it.jejari) }
+    fun dekatNama(n: String) = KATEGORI.firstOrNull { it.nama == n }?.let { dekat(it) }
 
-    private fun dekat(nama: String, tapis: String, jejari: Int) {
+    private fun dekat(k: Kategori) {
         papanKekunci(false)
         removeCallbacks(cariLewat)
         val id = ++carian
         panel.visibility = View.VISIBLE
         segarUi()
-        mesej("Mencari $nama berdekatan…")
+        mesej("Mencari ${k.nama} berdekatan…")
         val p = penderia.terakhir()
-        latar({ Servis.berdekatan(tapis, nama, p.latitude, p.longitude, jejari) }) { h ->
+        latar({
+            val sini = tempatan?.berdekatan(k.jenis, p.latitude, p.longitude).orEmpty().map { Tempatan.tempat(it) }
+            if (sini.size >= 3) sini
+            else (sini + runCatching { Servis.berdekatan(k.tapis, k.nama, p.latitude, p.longitude, k.jejari) }.getOrElse { if (sini.isEmpty()) throw it else emptyList() })
+                .sortedBy { Geo.jarak(p.latitude, p.longitude, it.lat, it.lon) }
+        }) { h ->
             if (id != carian) return@latar
             when {
                 h == null -> mesej("Carian gagal. Semak internet.")
-                h.isEmpty() -> mesej("Tiada $nama dalam ${Geo.teks(jejari.toDouble())}.")
+                h.isEmpty() -> mesej("Tiada ${k.nama} berdekatan.")
                 else -> papar(h)
             }
         }
+    }
+
+    // Kedai dan tempat dari data dalam app, dilukis di sekitar kereta (atau di tempat peta diseret)
+    private fun muatSekitar(a: Double, o: Double) {
+        val g = gaya ?: return
+        val d = sekitarDi
+        if (sedangSekitar || d != null && Geo.jarak(d.latitude, d.longitude, a, o) < 700) return
+        sedangSekitar = true
+        latar({
+            val t = tempatan
+            if (t == null || !t.ada(a, o)) null else t.sekitar(a, o, 1.8, if (ringan > 1) 120 else 300).let { h ->
+                val f = JSONArray()
+                h.forEachIndexed { i, x ->
+                    f.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("nama", x.nama).put("i", x.jenis.ikon).put("s", i))
+                        .put("geometry", JSONObject().put("type", "Point").put("coordinates", JSONArray(listOf(x.lon, x.lat)))))
+                }
+                JSONObject().put("type", "FeatureCollection").put("features", f).toString()
+            }
+        }) { j ->
+            sedangSekitar = false
+            sekitarDi = LatLng(a, o)
+            // di luar liputan data sendiri, guna tempat dari petak peta
+            g.getLayer("poi")?.setProperties(PropertyFactory.visibility(if (j == null) Property.VISIBLE else Property.NONE))
+            sumber("tempat")?.setGeoJson(j ?: KOSONG)
+        }
+    }
+
+    // Peranti yang tak sempat melukis: 1 = tanpa bangunan 3D, 2 = kurang tempat dan pandangan lebih rendah
+    private fun ringankan() {
+        gaya?.getLayer("bangunan")?.setProperties(PropertyFactory.visibility(if (ringan > 0) Property.NONE else Property.VISIBLE))
+    }
+
+    private fun ukurLancar(kini: Long) {
+        diminta++
+        if (ukurSejak == 0L) { ukurSejak = kini; diminta = 0; dilukis = 0; return }
+        if (kini - ukurSejak < 6000L) return
+        // hanya kira bila kamera betul-betul bergerak hampir sepanjang masa
+        if (diminta > 90) {
+            val fps = dilukis * 1000f / (kini - ukurSejak)
+            act.simpan().edit().putInt("peta_fps", fps.roundToInt()).apply()
+            if (fps < 18 && ringan < 2) {
+                ringan++
+                act.simpan().edit().putInt("peta_ringan", ringan).apply()
+                Log.i("Peta", "fps $fps, ringan $ringan")
+                ringankan()
+                sekitarDi = null
+            }
+        }
+        ukurSejak = 0L
     }
 
     private fun papar(h: List<Tempat>) {
@@ -578,7 +679,7 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         val m = peta ?: return false
         val s = m.projection.toScreenLocation(p)
         val r = 22.px.toFloat()
-        val f = m.queryRenderedFeatures(RectF(s.x - r, s.y - r, s.x + r, s.y + r), "hasil", "poi").firstOrNull() ?: return false
+        val f = m.queryRenderedFeatures(RectF(s.x - r, s.y - r, s.x + r, s.y + r), "hasil", "tempat-ku", "poi").firstOrNull() ?: return false
         val nama = listOf("nama", "name:latin", "name").firstNotNullOfOrNull { k -> if (f.hasNonNullValueForProperty(k)) f.getStringProperty(k) else null } ?: return false
         val g = f.geometry() as? org.maplibre.geojson.Point
         pratonton(Tempat(nama, "", g?.latitude() ?: p.latitude, g?.longitude() ?: p.longitude))
@@ -689,17 +790,20 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
     // ===== Lokasi =====
 
     fun lokasi(l: Location) {
+        muatSekitar(l.latitude, l.longitude)
         var a = l.latitude
         var o = l.longitude
         val bergerak = l.hasSpeed() && l.speed > 1.2f
         var r = if (l.hasBearing() && bergerak) l.bearing.toDouble() else ke[2]
         val n = nav
+        var diLaluan = false
         if (n != null) {
             n.kemas(a, o, if (l.hasBearing() && l.speed > 2.5f) l.bearing else null, if (l.hasAccuracy()) l.accuracy else 20f)
             if (n.luar <= 45) {
                 a = n.lat
                 o = n.lon
                 r = n.arahJalan
+                diLaluan = true
             }
             n.sebut(l.speed * 3.6f)?.let { s -> suara.cakap(s.klip, s.ayat) }
             if (n.sampai) {
@@ -713,22 +817,71 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
                 bilaNav()
             }
         }
-        letak(a, o, r)
+        // GPS lapor kedudukan yang sudah lepas: gerakkan ke tempat kereta akan berada pada bacaan seterusnya
+        val depan = if (bergerak) l.speed * 0.9 else 0.0
+        if (diLaluan && nav === n && n != null) letak(a, o, r, n, min(n.laluan.jarak, n.di + depan))
+        else {
+            if (bergerak) {
+                val rad = Math.toRadians(r)
+                a += depan * kotlin.math.cos(rad) / Geo.METER
+                o += depan * kotlin.math.sin(rad) / (Geo.METER * kotlin.math.cos(Math.toRadians(a)))
+            }
+            val j = lekatJalan(a, o, if (bergerak) r else null, if (l.hasAccuracy()) l.accuracy.toDouble() else 15.0)
+            if (j != null) letak(j.lat, j.lon, if (bergerak) j.arah else r) else letak(a, o, r)
+        }
         // kembali ikut kereta selepas 25 saat tak disentuh, bila sedang memandu
         if (!ikut && keadaan != Keadaan.PRATONTON && bergerak && panel.visibility != View.VISIBLE && SystemClock.uptimeMillis() - tersentuh > 25_000L) sambung()
     }
 
-    private fun letak(a: Double, o: Double, r: Double) {
+    // Cari jalan yang sedang dilukis di bawah kereta
+    private fun lekatJalan(a: Double, o: Double, arah: Double?, tepat: Double): Jejak.Hasil? {
+        val m = peta ?: return null
+        if (gaya == null || !tampak || width == 0) return null
+        val dulu = lekatDulu?.takeIf { Geo.jarak(it.lat, it.lon, a, o) < 80 }
+        // berhenti: GPS hanyut, jadi kekal di tempat lekat yang terakhir
+        if (arah == null && dulu != null && Geo.jarak(dulu.lat, dulu.lon, a, o) < 30) return dulu
+        val had = (tepat * 1.5).coerceIn(18.0, 35.0)
+        val kotak = RectF()
+        for ((i, d) in listOf(-1.0 to -1.0, -1.0 to 1.0, 1.0 to -1.0, 1.0 to 1.0).withIndex()) {
+            val t = m.projection.toScreenLocation(LatLng(a + d.first * had / Geo.METER, o + d.second * had / Geo.METER))
+            if (i == 0) kotak.set(t.x, t.y, t.x, t.y) else kotak.union(t.x, t.y)
+        }
+        if (!kotak.intersect(0f, 0f, width.toFloat(), height.toFloat())) return null
+        val garis = ArrayList<DoubleArray>()
+        fun tambah(p: List<org.maplibre.geojson.Point>) = garis.add(DoubleArray(p.size * 2) { if (it % 2 == 0) p[it / 2].longitude() else p[it / 2].latitude() })
+        for (f in m.queryRenderedFeatures(kotak, "lebuhraya", "jalan-besar", "jalan-sedang", "jalan-kecil")) when (val g = f.geometry()) {
+            is org.maplibre.geojson.LineString -> tambah(g.coordinates())
+            is org.maplibre.geojson.MultiLineString -> g.coordinates().forEach { tambah(it) }
+            else -> {}
+        }
+        return Jejak.lekat(a, o, arah, garis, had, dulu).also { lekatDulu = it }
+    }
+
+    private fun letak(a: Double, o: Double, r: Double, n: Navigasi? = null, d: Double = 0.0) {
         val kini = SystemClock.uptimeMillis()
         val jauh = Geo.jarak(pA, pO, a, o)
+        // berhenti: jangan lukis semula peta untuk gerakan yang tak nampak
+        if (adaPos && n == null && navJejak == null && tampak && ikut && jauh < 0.4 && kotlin.math.abs(Geo.beza(pR, r)) < 1 && kini > mula + tempoh && kotlin.math.abs(zumSasar() - zumKini) < 0.01) {
+            fixAkhir = kini
+            return
+        }
         if (!adaPos || jauh > 400 || !tampak) {
             pA = a
             pO = o
             pR = r
+            pD = d
         }
+        if (n != null) {
+            if (navJejak !== n) pD = n.di
+            dariD = pD
+            // jangan mengundur untuk ralat GPS kecil
+            keD = if (d < pD && pD - d < 25) pD else d
+        }
+        navJejak = n
         dari[0] = pA; dari[1] = pO; dari[2] = pR
         ke[0] = a; ke[1] = o; ke[2] = r
-        tempoh = (kini - fixAkhir).coerceIn(300L, 1200L)
+        // sedikit lebih panjang dari jarak masa GPS supaya gerakan tak terhenti menunggu bacaan lewat
+        tempoh = ((kini - fixAkhir) * 1.12).toLong().coerceIn(350L, 1500L)
         fixAkhir = kini
         mula = kini
         adaPos = true
@@ -737,16 +890,32 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
 
     private fun langkahBingkai() {
         val kini = SystemClock.uptimeMillis()
-        if (!adaPos || gaya == null || kini - lukisAkhir < 32L || lukisAkhir > mula + tempoh) return
+        if (!adaPos || gaya == null || kini - lukisAkhir < 26L) return      // setiap dua bingkai skrin
+        if (lukisAkhir > mula + tempoh) { ukurSejak = 0L; return }
         lukisAkhir = kini
         val t = ((kini - mula) / tempoh.toDouble()).coerceIn(0.0, 1.0)
-        pA = dari[0] + (ke[0] - dari[0]) * t
-        pO = dari[1] + (ke[1] - dari[1]) * t
-        val tp = min(1.0, t * 1.6)
-        pR = (dari[2] + Geo.beza(dari[2], ke[2]) * tp + 360) % 360
+        val n = navJejak
+        if (n != null) {
+            pD = dariD + (keD - dariD) * t
+            val p = n.laluan.pada(pD)
+            // dari kedudukan luar laluan, masuk ke garis perlahan-lahan
+            val s = Geo.jarak(pA, pO, p[0], p[1])
+            val k = if (s > 12) 0.25 else 1.0
+            pA += (p[0] - pA) * k
+            pO += (p[1] - pO) * k
+            pR = (pR + Geo.beza(pR, p[2]) * 0.22 + 360) % 360
+        } else {
+            pA = dari[0] + (ke[0] - dari[0]) * t
+            pO = dari[1] + (ke[1] - dari[1]) * t
+            pR = (dari[2] + Geo.beza(dari[2], ke[2]) * min(1.0, t * 1.4) + 360) % 360
+        }
         val z = zumSasar()
         zumKini += (z - zumKini) * 0.06
-        if (ikut) peta?.moveCamera(CameraUpdateFactory.newCameraPosition(kamera()))
+        kotor = true
+        if (ikut) {
+            peta?.moveCamera(CameraUpdateFactory.newCameraPosition(kamera()))
+            ukurLancar(kini)
+        }
         if (kotlin.math.abs(z - zumKini) > 0.01 && t >= 1.0) lukisAkhir = min(lukisAkhir, mula + tempoh)
     }
 
@@ -794,7 +963,7 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         val w = width.toDouble()
         val h = height.toDouble()
         return CameraPosition.Builder().target(LatLng(pA, pO)).zoom(zumKini)
-            .tilt(if (mod == Mod.TIGA_D) 60.0 else 0.0)
+            .tilt(if (mod == Mod.TIGA_D) (if (ringan > 1) 50.0 else 60.0) else 0.0)
             .bearing(if (mod == Mod.UTARA) 0.0 else pR)
             .padding(0.0, h * (if (mod == Mod.UTARA) 0.0 else 0.36), if (keadaan == Keadaan.NAVIGASI) w * 0.18 else 0.0, 0.0)
             .build()
@@ -985,17 +1154,21 @@ class Peta(private val act: Activity, private val penderia: Penderia, private va
         }
     }
 
-    private class Kategori(val nama: String, val ikon: Int, val warna: Int, val tapis: String, val jejari: Int)
+    private class Kategori(val nama: String, val ikon: Int, val warna: Int, val tapis: String, val jejari: Int, vararg jenis: Jenis) {
+        val jenis = jenis.toSet()
+    }
 
     private companion object {
         const val KOSONG = """{"type":"FeatureCollection","features":[]}"""
         val KATEGORI = listOf(
-            Kategori("Petrol", R.drawable.ic_minyak, 0xFF4FA8E8.toInt(), "[amenity=fuel]", 8000),
-            Kategori("Masjid", R.drawable.ic_masjid, 0xFF2CC79A.toInt(), "[amenity=place_of_worship][religion=muslim]", 5000),
-            Kategori("Food", R.drawable.ic_makan, 0xFFF08A4B.toInt(), "[amenity~\"^(restaurant|fast_food|cafe|food_court)$\"]", 2500),
-            Kategori("Parking", R.drawable.ic_parkir, 0xFF5B9BF5.toInt(), "[amenity=parking][access!~\"private|no\"]", 2500),
-            Kategori("EV", R.drawable.ic_ev, 0xFF35C98B.toInt(), "[amenity=charging_station]", 10000),
-            Kategori("Hospital", R.drawable.ic_hospital, 0xFFEE6A67.toInt(), "[amenity~\"^(hospital|clinic)$\"]", 10000)
+            Kategori("Petrol", R.drawable.ic_minyak, 0xFF4FA8E8.toInt(), "[amenity=fuel]", 8000, Jenis.MINYAK),
+            Kategori("Shops", R.drawable.ic_kedai, 0xFFB58BF0.toInt(), "[shop]", 3000, Jenis.RUNCIT, Jenis.KEDAI),
+            Kategori("Food", R.drawable.ic_makan, 0xFFF08A4B.toInt(), "[amenity~\"^(restaurant|fast_food|cafe|food_court)$\"]", 2500, Jenis.MAKAN, Jenis.KOPI),
+            Kategori("Masjid", R.drawable.ic_masjid, 0xFF2CC79A.toInt(), "[amenity=place_of_worship][religion=muslim]", 5000, Jenis.MASJID),
+            Kategori("Bank", R.drawable.ic_bank, 0xFF63C2D8.toInt(), "[amenity~\"^(bank|atm)$\"]", 5000, Jenis.BANK),
+            Kategori("Clinic", R.drawable.ic_hospital, 0xFFEE6A67.toInt(), "[amenity~\"^(hospital|clinic|pharmacy)$\"]", 10000, Jenis.KLINIK, Jenis.FARMASI),
+            Kategori("Parking", R.drawable.ic_parkir, 0xFF5B9BF5.toInt(), "[amenity=parking][access!~\"private|no\"]", 2500, Jenis.PARKIR),
+            Kategori("EV", R.drawable.ic_ev, 0xFF35C98B.toInt(), "[amenity=charging_station]", 10000, Jenis.EV)
         )
     }
 }

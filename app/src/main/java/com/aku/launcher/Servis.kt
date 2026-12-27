@@ -50,7 +50,7 @@ object Servis {
     fun cari(q: String, lat: Double, lon: Double): List<Tempat> = runCatching { photon(q, lat, lon) }.getOrElse { nominatim(q, lat, lon) }
 
     private fun photon(q: String, lat: Double, lon: Double): List<Tempat> {
-        val a = JSONObject(minta("https://photon.komoot.io/api?limit=12&zoom=12&location_bias_scale=0.4&lat=${n(lat, 3)}&lon=${n(lon, 3)}&q=${kod(q)}")).getJSONArray("features")
+        val a = JSONObject(minta("https://photon.komoot.io/api?limit=12&zoom=14&location_bias_scale=0.1&lat=${n(lat, 3)}&lon=${n(lon, 3)}&q=${kod(q)}")).getJSONArray("features")
         return (0 until a.length()).mapNotNull { i ->
             val f = a.getJSONObject(i)
             val p = f.getJSONObject("properties")

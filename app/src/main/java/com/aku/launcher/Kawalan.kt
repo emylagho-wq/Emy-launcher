@@ -311,7 +311,8 @@ class Kawalan(private val act: MainActivity) : FrameLayout(act) {
         pergi("Display", null) { act.tetapanAndroid(Settings.ACTION_DISPLAY_SETTINGS) }
         pergi("Location", null) { act.tetapanAndroid(Settings.ACTION_LOCATION_SOURCE_SETTINGS) }
         pergi("Android Settings", null) { act.startActivity(Intent(Settings.ACTION_SETTINGS)) }
-        nota("Zulhel Launcher ${act.packageManager.getPackageInfo(act.packageName, 0).versionName}  ·  Data peta © OpenStreetMap contributors")
+        nota("Zulhel Launcher ${act.packageManager.getPackageInfo(act.packageName, 0).versionName}  ·  Data peta © OpenStreetMap contributors, tempat © Overture Maps Foundation, Foursquare")
+        nota("Graphics: ${act.prestasi()}")
     }
 
     private fun trip() {

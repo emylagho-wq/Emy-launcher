@@ -87,4 +87,14 @@ class NavigasiTest {
         val folder = java.io.File("src/main/assets/suara")
         assertEquals(emptyList<String>(), perlu.filter { !java.io.File(folder, "$it.ogg").isFile })
     }
+
+    @Test fun kedudukanSepanjangGaris() {
+        val l = nav().laluan
+        assertEquals(a + u / 2, l.pada(500.0)[0], 1e-6)
+        assertEquals(0.0, l.pada(500.0)[2], 0.5)
+        assertEquals(a + u, l.pada(1250.0)[0], 1e-6)
+        assertEquals(90.0, l.pada(1250.0)[2], 0.5)
+        assertEquals(o + t, l.pada(9999.0)[1], 1e-6)
+        assertTrue(l.pada(998.0)[2] in 20.0..80.0)      // selekoh dilicinkan
+    }
 }

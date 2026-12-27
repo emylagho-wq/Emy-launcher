@@ -38,6 +38,22 @@ class Laluan(val lat: DoubleArray, val lon: DoubleArray, val langkah: List<Langk
     val kum: DoubleArray = DoubleArray(lat.size)
     val jarak: Double get() = kum[kum.size - 1]
 
+    // [lat, lon, arah] pada 'd' meter dari mula. Arah dilicinkan supaya kereta tak tersentak di setiap bucu.
+    fun pada(d: Double): DoubleArray {
+        val a = titik(d)
+        val b = titik(d - 5)
+        val c = titik(d + 9)
+        return doubleArrayOf(a[0], a[1], if (Geo.jarak(b[0], b[1], c[0], c[1]) < 0.5) 0.0 else Geo.arah(b[0], b[1], c[0], c[1]))
+    }
+
+    private fun titik(d0: Double): DoubleArray {
+        val d = d0.coerceIn(0.0, jarak)
+        var i = kum.binarySearch(d).let { if (it < 0) -it - 2 else it }.coerceIn(0, kum.size - 2)
+        while (i > 0 && kum[i + 1] <= kum[i]) i--
+        val t = if (kum[i + 1] > kum[i]) (d - kum[i]) / (kum[i + 1] - kum[i]) else 0.0
+        return doubleArrayOf(lat[i] + (lat[i + 1] - lat[i]) * t, lon[i] + (lon[i + 1] - lon[i]) * t)
+    }
+
     init {
         for (i in 1 until kum.size) kum[i] = kum[i - 1] + Geo.jarak(lat[i - 1], lon[i - 1], lat[i], lon[i])
     }

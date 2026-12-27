@@ -281,6 +281,8 @@ class MainActivity : Activity() {
 
     fun pandang(p: Pandangan) = adegan.pandang(p)
 
+    fun prestasi() = adegan.maklumat() + "  ·  Maps " + simpan().getInt("peta_fps", 0).let { if (it > 0) "$it fps" else "- fps" } + simpan().getInt("peta_ringan", 0).let { if (it > 0) " (light $it)" else "" }
+
     // ===== Rupa =====
 
     fun segarRupa() {

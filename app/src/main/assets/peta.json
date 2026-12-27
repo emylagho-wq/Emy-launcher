@@ -33,6 +33,13 @@
     "type": "FeatureCollection",
     "features": []
    }
+  },
+  "tempat": {
+   "type": "geojson",
+   "data": {
+    "type": "FeatureCollection",
+    "features": []
+   }
   }
  },
  "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
@@ -1170,10 +1177,10 @@
       0
      ]
     ],
-    "fill-extrusion-opacity": 0.92,
+    "fill-extrusion-opacity": 1,
     "fill-extrusion-vertical-gradient": true
    },
-   "minzoom": 14.2
+   "minzoom": 14.6
   },
   {
    "id": "poi",
@@ -1330,6 +1337,44 @@
     "text-halo-width": 1.3
    },
    "minzoom": 14.6
+  },
+  {
+   "id": "tempat-ku",
+   "type": "symbol",
+   "source": "tempat",
+   "layout": {
+    "icon-image": [
+     "get",
+     "i"
+    ],
+    "icon-size": 0.85,
+    "text-field": [
+     "get",
+     "nama"
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 11,
+    "text-anchor": "top",
+    "text-offset": [
+     0,
+     1.1
+    ],
+    "text-max-width": 8,
+    "text-optional": true,
+    "icon-padding": 6,
+    "symbol-sort-key": [
+     "get",
+     "s"
+    ]
+   },
+   "paint": {
+    "text-color": "#c9cbe0",
+    "text-halo-color": "#171822",
+    "text-halo-width": 1.3
+   },
+   "minzoom": 15
   },
   {
    "id": "tempat-kecil",

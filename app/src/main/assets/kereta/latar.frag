@@ -1,4 +1,4 @@
-varying vec2 vP; uniform mat4 uInv; uniform vec3 uAtas; uniform vec3 uBawah;
+varying vec2 vP; varying vec3 vD; uniform vec3 uAtas; uniform vec3 uBawah;
 uniform float uMalam; uniform float uGambar; uniform sampler2D uTeks; uniform vec2 uPotong; uniform float uFoto; uniform float uOff;
 float h1(float n){ return fract(sin(n*127.1)*43758.5453); }
 // Foto bandar (tools/latar) dilihat dari lebuh raya bertingkat; garis mata pada 57.5% dari atas foto
@@ -19,8 +19,17 @@ vec3 bandar(vec3 d){
   }
   return c;
 }
+#ifdef STUDIO
+void main(){ gl_FragColor = vec4(mix(uBawah, uAtas, vP.y*0.5+0.5), 1.0); }
+#else
+#ifdef FOTO
+void main(){ gl_FragColor = vec4(bandar(vD) * mix(1.0, 0.62, smoothstep(0.62, 1.0, vP.y)), 1.0); }
+#else
+#ifdef GAMBAR
+void main(){ gl_FragColor = vec4(texture2D(uTeks, vec2(0.5) + vec2(vP.x,-vP.y)*0.5*uPotong).rgb * mix(1.0, 0.62, smoothstep(0.62, 1.0, vP.y)), 1.0); }
+#else
 void main(){
-  vec4 a = uInv * vec4(vP, 1.0, 1.0); vec3 d = normalize(a.xyz/a.w - uEye);
+  vec3 d = normalize(vD);
   vec3 c = langit(vec3(d.x, max(d.y,0.0), d.z));
   float az = atan(d.x, d.z);
   float aw = sin(az*5.0+d.y*30.0)*0.5 + sin(az*11.0-d.y*52.0+1.3)*0.3 + sin(az*23.0+d.y*75.0)*0.2;
@@ -47,3 +56,6 @@ void main(){
   h *= mix(1.0, 0.62, smoothstep(0.62, 1.0, vP.y));      // gelapkan tepi atas supaya bar status jelas
   gl_FragColor = vec4(mix(s, h, uSenja), 1.0);
 }
+#endif
+#endif
+#endif

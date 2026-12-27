@@ -82,4 +82,5 @@ def malam():
 
 
 for n, g in (('fajar', fajar), ('siang', siang), ('senja', senja), ('malam', malam)):
-    cv2.imwrite(str(luar / f'{n}.jpg'), (np.clip(g(), 0, 1) * 255 + .5).astype(np.uint8)[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 84])
+    cv2.imwrite(str(luar / f'{n}.jpg'), cv2.resize((np.clip(g(), 0, 1) * 255 + .5).astype(np.uint8)[..., ::-1], (2048, 1024), interpolation=cv2.INTER_AREA),   # kuasa dua: GLES2 perlu untuk mipmap
+                [cv2.IMWRITE_JPEG_QUALITY, 84])

@@ -9,12 +9,14 @@ import android.opengl.GLUtils
 import android.opengl.Matrix
 import android.os.SystemClock
 import android.util.Log
+import android.view.Choreographer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.microedition.khronos.egl.EGL10
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.egl.EGLDisplay
 import javax.microedition.khronos.opengles.GL10
+import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
@@ -39,17 +41,77 @@ class Pandangan(
 }
 
 // Honda Jazz 3D (OpenGL ES 2.0). Model, tekstur dan shader dalam assets/kereta (dijana oleh tools/jazz).
-// Lukis hanya bila ada perubahan supaya unit tak panas.
-class Adegan3D(ctx: Context) : GLSurfaceView(ctx) {
+// Lukis hanya bila ada perubahan supaya unit tak panas. Kualiti dilaraskan sendiri ikut kekuatan GPU player.
+class Adegan3D(ctx: Context) : GLSurfaceView(ctx), Choreographer.FrameCallback {
 
-    private val pelukis = Pelukis3D(ctx) { requestRender() }
+    private val simpan = ctx.simpan()
+    private val pelukis = Pelukis3D(ctx, { n -> post { jadual(n) } }) { k, laju60, ms -> post { ukuran(k, laju60, ms) } }
+    private var kira = 0
+    private var berjalan = false
 
     init {
         setEGLContextClientVersion(2)
-        setEGLConfigChooser(PemilihConfig())
+        pelukis.kualiti = simpan.getInt("k3d", 0)
+        pelukis.laju60 = simpan.getBoolean("k3d_60", true)
+        setEGLConfigChooser(PemilihConfig(pelukis.kualiti < SKALA.size - 1))
         preserveEGLContextOnPause = true
         setRenderer(pelukis)
         renderMode = RENDERMODE_WHEN_DIRTY
+        // kali pertama: ukur GPU selepas app siap dimuat, supaya dah lancar sebelum mula memandu
+        if (!simpan.contains("k3d")) postDelayed({ pelukis.uji = 90; requestRender() }, 5000)
+    }
+
+    // Lukis ikut denyut skrin (bukan sleep) supaya gerakan rata
+    private fun jadual(n: Int) {
+        kira = n
+        if (!berjalan) {
+            berjalan = true
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
+    override fun doFrame(t: Long) {
+        if (--kira > 0) {
+            Choreographer.getInstance().postFrameCallback(this)
+            return
+        }
+        berjalan = false
+        pelukis.masa = t / 1_000_000L
+        if (isShown) requestRender()
+    }
+
+    private var lebarAsal = 0
+    private var tinggiAsal = 0
+
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+        super.onSizeChanged(w, h, ow, oh)
+        lebarAsal = w
+        tinggiAsal = h
+        saiz()
+    }
+
+    // Lukis pada resolusi lebih rendah, skrin yang besarkan (percuma, dibuat oleh pemapar)
+    private fun saiz() {
+        if (lebarAsal < 8 || tinggiAsal < 8) return
+        val s = min(1f, 720f / tinggiAsal) * SKALA[pelukis.kualiti]
+        if (s >= 0.999f) holder.setSizeFromLayout()
+        else holder.setFixedSize((lebarAsal * s).toInt() / 2 * 2, (tinggiAsal * s).toInt() / 2 * 2)
+    }
+
+    private fun ukuran(k: Int, laju60: Boolean, ms: Float) {
+        val tukar = k != pelukis.kualiti
+        pelukis.kualiti = k
+        simpan.edit().putInt("k3d", k).putBoolean("k3d_60", laju60).putFloat("k3d_ms", ms).apply()
+        Log.i("Adegan3D", "kualiti $k, 60=$laju60, $ms ms, ${pelukis.gpu}")
+        if (tukar) saiz()
+    }
+
+    // Untuk halaman System: apa GPU player dan berapa lancar
+    fun maklumat() = "${pelukis.gpu}  ·  ${lebarAsal}x$tinggiAsal  ·  ${(SKALA[pelukis.kualiti] * 100).toInt()}%  ·  " +
+        simpan.getFloat("k3d_ms", 0f).let { if (it > 0) "${(1000 / it).toInt()} fps" else "- fps" }
+
+    private companion object {
+        val SKALA = floatArrayOf(1f, 0.8f, 0.65f, 0.5f)
     }
 
     fun kemaskini(laju: Float, brek: Boolean, lampu: Boolean) {
@@ -90,7 +152,7 @@ class Adegan3D(ctx: Context) : GLSurfaceView(ctx) {
 }
 
 // Cuba MSAA 4x dulu supaya tepi kereta licin. Kalau tak ada, guna biasa.
-private class PemilihConfig : GLSurfaceView.EGLConfigChooser {
+private class PemilihConfig(private val halus: Boolean) : GLSurfaceView.EGLConfigChooser {
     override fun chooseConfig(egl: EGL10, display: EGLDisplay): EGLConfig {
         val cubaan = arrayOf(
             intArrayOf(
@@ -109,7 +171,7 @@ private class PemilihConfig : GLSurfaceView.EGLConfigChooser {
             ),
             intArrayOf(EGL10.EGL_DEPTH_SIZE, 16, EGL10.EGL_RENDERABLE_TYPE, 4, EGL10.EGL_NONE)
         )
-        for (a in cubaan) {
+        for (a in if (halus) cubaan.toList() else cubaan.drop(2)) {
             val bil = IntArray(1)
             val hasil = arrayOfNulls<EGLConfig>(1)
             if (egl.eglChooseConfig(display, a, hasil, 1, bil) && bil[0] > 0) {
@@ -153,7 +215,20 @@ private class Prog(vs: String, fs: String) {
 
 private class Jaring(val vb: Int, val ib: Int, val kira: Int)
 
-private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> Unit) : GLSurfaceView.Renderer {
+private class Pelukis3D(
+    private val ctx: Context, private val jadual: (Int) -> Unit, private val lapor: (Int, Boolean, Float) -> Unit
+) : GLSurfaceView.Renderer {
+
+    @Volatile var masa = 0L          // masa bingkai skrin (ms)
+    @Volatile var kualiti = 0
+    @Volatile var laju60 = true
+    @Volatile var uji = 0            // bilangan bingkai ujian GPU yang tinggal
+    @Volatile var gpu = "GPU"
+    private val jurang = FloatArray(24)
+    private var iJurang = -4
+    private var mulaLukis = 0L
+    private var langkahLepas = 0
+    private var lajuLicin = 0f
 
     @Volatile var laju = 0f
     @Volatile var brek = false
@@ -177,12 +252,12 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
     private var lebar = 1
     private var tinggi = 1
 
-    private lateinit var pObjek: Prog
-    private lateinit var pLantai: Prog
-    private lateinit var pLatar: Prog
+    private val prog = HashMap<String, Prog>()
     private var jaring = emptyList<Jaring>()
     private var quadLatar = 0
     private var quadLantai = 0
+    private var quadJalan = 0
+    private var quadBayang = 0
 
     private val mP = FloatArray(16)
     private val mV = FloatArray(16)
@@ -231,10 +306,15 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         dimuat = null   // konteks baru: tekstur lama hilang
         tekstur = 0
-        val umum = kod("umum.glsl")
-        pObjek = Prog(kod("objek.vert"), umum + kod("objek.frag"))
-        pLantai = Prog(kod("lantai.vert"), umum + kod("lantai.frag"))
-        pLatar = Prog(kod("latar.vert"), umum + kod("latar.frag"))
+        prog.clear()
+        gpu = GLES20.glGetString(GLES20.GL_RENDERER) ?: "GPU"
+        // bina semua varian sekarang supaya tak tersekat semasa bertukar halaman
+        for (v in listOf("JALAN", "STUDIO", "")) {
+            program("objek", v)
+            program("objek", "$v KANTA")
+        }
+        for (v in listOf("JALAN FOTO", "STUDIO", "")) program("lantai", v)
+        for (v in listOf("JALAN FOTO", "JALAN GAMBAR", "STUDIO", "")) program("latar", v)
 
         val d = aset("jazz.bin")
         val b = ByteBuffer.allocateDirect(d.size).order(ByteOrder.LITTLE_ENDIAN)
@@ -251,7 +331,14 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
         }
         quadLatar = quad(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
         quadLantai = quad(-300f, -300f, 300f, -300f, -300f, 300f, 300f, 300f)
-        masaLepas = SystemClock.uptimeMillis()
+        quadJalan = quad(-6.2f, -30f, 6.2f, -30f, -6.2f, 300f, 6.2f, 300f)
+        quadBayang = quad(-4.6f, -7.6f, 4.6f, -7.6f, -4.6f, 7.6f, 4.6f, 7.6f)
+        masaLepas = 0L
+    }
+
+    private fun program(nama: String, varian: String): Prog = prog.getOrPut("$nama $varian") {
+        val t = varian.split(' ').filter { it.isNotEmpty() }.joinToString("") { "#define $it\n" }
+        Prog(t + kod("$nama.vert"), t + kod("umum.glsl") + kod("$nama.frag"))
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -267,22 +354,70 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
         GLES20.glVertexAttribPointer(l, saiz, jenis, jenis != GLES20.GL_FLOAT, langkah, mula)
     }
 
+    @Volatile private var siapDibaca: Pair<Any, Bitmap?>? = null
+    private var sedangDibaca: Any? = null
+
+    private fun baca(p: Any): Bitmap? = p as? Bitmap ?: aset("${(p as Suasana).name.lowercase()}.jpg").let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+
     private fun muatGambar() {
         val pilih: Any = gambar ?: suasana
         if (pilih === dimuat) return
+        if (dimuat == null || pilih is Bitmap) return muat(pilih, baca(pilih))
+        // tukar suasana: baca foto di utas lain, gambar lama kekal sampai siap
+        val s = siapDibaca
+        if (s != null && s.first === pilih) {
+            siapDibaca = null
+            sedangDibaca = null
+            muat(pilih, s.second)
+        } else if (sedangDibaca !== pilih) {
+            sedangDibaca = pilih
+            thread {
+                siapDibaca = pilih to baca(pilih)
+                jadual(1)
+            }
+        }
+    }
+
+    private fun muat(pilih: Any, g: Bitmap?) {
         if (tekstur != 0) GLES20.glDeleteTextures(1, intArrayOf(tekstur), 0)
         tekstur = 0
         dimuat = pilih
-        val g = pilih as? Bitmap ?: aset("${suasana.name.lowercase()}.jpg").let { BitmapFactory.decodeByteArray(it, 0, it.size) } ?: return
+        if (g == null) return
         nisbahGambar = g.width.toFloat() / g.height
+        // GLES2: mipmap hanya untuk saiz kuasa dua. Jauh lebih ringan bila foto dikecilkan pada skrin.
+        val mip = g.width and (g.width - 1) == 0 && g.height and (g.height - 1) == 0
         val id = IntArray(1)
         GLES20.glGenTextures(1, id, 0)
         tekstur = id[0]
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tekstur)
-        for (k in intArrayOf(GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_TEXTURE_MAG_FILTER)) GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, k, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, if (mip) GLES20.GL_LINEAR_MIPMAP_NEAREST else GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
         for (k in intArrayOf(GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_TEXTURE_WRAP_T)) GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, k, GLES20.GL_CLAMP_TO_EDGE)
         GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, g, 0)
+        if (mip) GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
         if (g !== pilih) g.recycle()
+    }
+
+    // Jarak sebenar antara bingkai semasa bergerak. Kalau GPU tak sempat, turunkan kadar atau resolusi.
+    private fun ukur(kini: Long, setiap: Int) {
+        val ms = (kini - mulaLukis).toFloat()
+        mulaLukis = kini
+        if (langkahLepas != setiap || ms > 400) { iJurang = -4; langkahLepas = setiap; return }
+        if (iJurang < 0) { iJurang++; return }
+        jurang[iJurang++] = ms
+        if (iJurang < jurang.size) return
+        iJurang = -4
+        val t = jurang.sortedArray()[jurang.size / 2]
+        var k = kualiti
+        var l = laju60
+        if (setiap == 1) {
+            if (t > 20.5f && l) l = false
+            if (t > 26f && k < 2 || t > 42f && k < 3) k++
+        } else if (t > 40f && k < 3) k++
+        if (k != kualiti || l != laju60 || uji > 0) {
+            laju60 = l
+            lapor(k, l, t)
+        }
     }
 
     private fun umum(p: Prog) {
@@ -297,26 +432,28 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
     }
 
     override fun onDrawFrame(gl: GL10?) {
-        // had 30 bingkai sesaat supaya unit tak panas
-        val tunggu = 33L - (SystemClock.uptimeMillis() - masaLepas)
-        if (tunggu in 1L..33L) SystemClock.sleep(tunggu)
         val sekarang = SystemClock.uptimeMillis()
-        val dt = min(0.1f, (sekarang - masaLepas) / 1000f)
-        masaLepas = sekarang
+        val denyut = max(masa, masaLepas)
+        val dt = if (masaLepas == 0L) 0.016f else (min(100L, denyut - masaLepas)) / 1000f
+        masaLepas = denyut
 
-        val v = laju / 3.6f
+        // GPS beri laju sekali-sekala: licinkan supaya jalan tak tersentak
+        lajuLicin += (laju - lajuLicin) * (1f - exp(-dt * 2.5f))
+        if (laju == 0f && lajuLicin < 1f) lajuLicin = 0f
+        val v = lajuLicin / 3.6f
         off = (off + v * dt) % 720f
         putar = (putar + v / 0.305f * dt) % (2f * Math.PI.toFloat())
         val dilepas = sekarang - masaSeret > 6000L
         if (dilepas) sasar[0] = yawAsal
         sasar[8] = if (lampu) 1f else 0f
-        var gerak = v > 0.3f || !dilepas
+        var gerak = v > 0.3f || laju > 1f
+        var cepat = !dilepas && sekarang - masaSeret < 700L
         val k = 1f - exp(-dt * 5f)
         for (i in kini.indices) {
             val b = sasar[i] - kini[i]
             if (abs(b) > 0.002f) {
                 kini[i] += b * k
-                gerak = true
+                cepat = true
             } else kini[i] = sasar[i]
         }
 
@@ -337,51 +474,105 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
         GLES20.glClearColor(0f, 0f, 0f, 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         GLES20.glDisable(GLES20.GL_CULL_FACE)
-        GLES20.glDisable(GLES20.GL_DEPTH_TEST)
-
         muatGambar()
         val sendiri = dimuat is Bitmap
-        val foto = if (!sendiri && tekstur != 0) 1f else 0f
-        umum(pLatar)
-        pLatar.f("uFoto", foto)
-        pLatar.f("uOff", off)
-        pLatar.f("uMalam", if (suasana.malam) 1f else 0f)
-        pLatar.f("uGambar", if (sendiri) 1f else 0f)
+        val foto = !sendiri && tekstur != 0
+        val jalan = kini[7] == 1f
+        val studio = kini[7] == 0f
+        val v3d = if (jalan) "JALAN" else if (studio) "STUDIO" else ""
+
+        // Paparan tetap: dari depan ke belakang tanpa lut sinar, jadi setiap piksel dikira sekali sahaja.
+        // Semasa peralihan atau dengan gambar sendiri: cara biasa, latar dahulu.
+        val sekali = jalan && foto || studio
+        if (sekali) {
+            GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+            GLES20.glDepthFunc(GLES20.GL_LEQUAL)
+            badan(v3d)
+            lantai(if (jalan) "JALAN FOTO" else "STUDIO", if (jalan) quadJalan else quadLantai, foto, sendiri)
+            latar(if (jalan) "JALAN FOTO" else "STUDIO", foto, sendiri, asp)
+        } else {
+            GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+            latar(if (jalan && sendiri) "JALAN GAMBAR" else "", foto, sendiri, asp)
+            GLES20.glEnable(GLES20.GL_BLEND)
+            GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ZERO, GLES20.GL_ONE)
+            lantai("", if (jalan && sendiri) quadBayang else quadLantai, foto, sendiri)
+            GLES20.glDisable(GLES20.GL_BLEND)
+            GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+            badan(v3d)
+        }
+        GLES20.glEnable(GLES20.GL_BLEND)
+        GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ZERO, GLES20.GL_ONE)
+        sediaObjek(program("objek", "$v3d KANTA"))
+        for (sisi in SISI) objek(2, sisi, 0f, 0f, 0f)
+        GLES20.glDisable(GLES20.GL_BLEND)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
+
+        if (cepat || gerak || uji > 0) {
+            // sentuhan dan peralihan 60 bingkai; memandu 60 kalau GPU sempat, kalau tidak 30 yang rata
+            val setiap = if (cepat || uji > 0 || laju60) 1 else 2
+            ukur(sekarang, setiap)
+            if (uji > 0) uji--
+            jadual(setiap)
+        } else {
+            masaLepas = 0L
+            iJurang = -4
+            langkahLepas = 0
+            // diseret: pulang ke sudut asal selepas 6 saat
+            if (!dilepas) jadual(30)
+        }
+    }
+
+    private fun latar(varian: String, foto: Boolean, sendiri: Boolean, asp: Float) {
+        val p = program("latar", varian)
+        umum(p)
+        p.f("uFoto", if (foto) 1f else 0f)
+        p.f("uOff", off)
+        p.f("uMalam", if (suasana.malam) 1f else 0f)
+        p.f("uGambar", if (sendiri) 1f else 0f)
         if (tekstur != 0) {
             // penuhkan skrin tanpa meregang gambar
             val a = nisbahGambar
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tekstur)
-            GLES20.glUniform1i(pLatar.u("uTeks"), 0)
-            GLES20.glUniform2f(pLatar.u("uPotong"), min(1f, asp / a), min(1f, a / asp))
+            GLES20.glUniform1i(p.u("uTeks"), 0)
+            GLES20.glUniform2f(p.u("uPotong"), min(1f, asp / a), min(1f, a / asp))
         }
-        pLatar.m("uInv", mInv)
+        p.m("uInv", mInv)
+        p.v3("uMata", mata)     // nama lain dari uEye: GPU lama tak benarkan ketepatan berbeza untuk nama sama
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, quadLatar)
-        atribut(pLatar, "aP", 2, 0, 0)
+        atribut(p, "aP", 2, 0, 0)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+    }
 
-        GLES20.glEnable(GLES20.GL_BLEND)
-        GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ZERO, GLES20.GL_ONE)
-        umum(pLantai)
-        pLantai.f("uGambar", if (sendiri) 1f else 0f)
-        pLantai.f("uFoto", foto)
-        pLantai.m("uVP", mVP)
-        pLantai.f("uParkir", kini[5])
-        pLantai.f("uJalur", kini[6])
-        pLantai.f("uOff", off)
-        GLES20.glUniform2f(pLantai.u("uSkrin"), lebar.toFloat(), tinggi.toFloat())
-        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, quadLantai)
-        atribut(pLantai, "aP", 2, 0, 0)
+    private fun lantai(varian: String, quad: Int, foto: Boolean, sendiri: Boolean) {
+        val p = program("lantai", varian)
+        umum(p)
+        p.f("uGambar", if (sendiri) 1f else 0f)
+        p.f("uFoto", if (foto) 1f else 0f)
+        p.m("uVP", mVP)
+        p.f("uParkir", kini[5])
+        p.f("uJalur", kini[6])
+        p.f("uOff", off)
+        GLES20.glUniform2f(p.u("uSkrin"), lebar.toFloat(), tinggi.toFloat())
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, quad)
+        atribut(p, "aP", 2, 0, 0)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+    }
 
-        GLES20.glDisable(GLES20.GL_BLEND)
-        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
-        umum(pObjek)
-        pObjek.m("uVP", mVP)
-        pObjek.v3("uCat", cat)
-        pObjek.f("uBrek", if (brek) 1f else 0f)
-        pObjek.f("uKanta", 0f)
-        // jaring: 0 badan (separuh, dicermin), 1 roda, 2 kanta lampu (separuh), 3 plat dan pengelap, 4 bahagian kecil (separuh)
+    private fun sediaObjek(p: Prog) {
+        pObjek = p
+        umum(p)
+        p.m("uVP", mVP)
+        p.v3("uCat", cat)
+        p.f("uBrek", if (brek) 1f else 0f)
+    }
+
+    private lateinit var pObjek: Prog
+
+    // jaring: 0 badan (separuh, dicermin), 1 roda, 2 kanta lampu (separuh), 3 plat dan pengelap, 4 bahagian kecil (separuh)
+    private fun badan(varian: String) {
+        sediaObjek(program("objek", varian))
         for (sisi in SISI) {
             objek(0, sisi, 0f, 0f, 0f)
             objek(4, sisi, 0f, 0f, 0f)
@@ -389,14 +580,6 @@ private class Pelukis3D(private val ctx: Context, private val mintaLukis: () -> 
             objek(1, sisi, sisi * 0.728f, 0.305f, -1.265f, putar)
         }
         objek(3, 1f, 0f, 0f, 0f)
-        GLES20.glEnable(GLES20.GL_BLEND)
-        GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ZERO, GLES20.GL_ONE)
-        pObjek.f("uKanta", 1f)
-        for (sisi in SISI) objek(2, sisi, 0f, 0f, 0f)
-        GLES20.glDisable(GLES20.GL_BLEND)
-        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
-        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
-        if (gerak) mintaLukis()
     }
 
     private fun objek(i: Int, sisi: Float, x: Float, y: Float, z: Float, pusing: Float = 0f) {
