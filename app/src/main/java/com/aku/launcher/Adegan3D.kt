@@ -22,6 +22,7 @@ import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 // Kedudukan kamera dan suasana untuk setiap halaman
@@ -40,10 +41,26 @@ class Pandangan(
     }
 }
 
+// Putaran roda. Perlahan: tepat ikut kelajuan. Laju: masih makin laju, tetapi tak melepasi had yang mata (dan skrin)
+// boleh ikut, kerana roda 8 jejari yang berpusing lebih 1/2 selang setiap bingkai nampak berundur.
+object Roda {
+    const val SELANG = (Math.PI / 4).toFloat()      // 8 jejari: berulang setiap 45 darjah
+
+    // radian untuk satu bingkai; v dalam m/s, dt dalam saat
+    fun putaran(v: Float, dt: Float): Float {
+        val w = v / 0.3f * dt
+        val had = SELANG * 0.40f
+        return had * (1f - exp(-w / had))
+    }
+
+    // 1 = jejari jelas, menurun bila laju: jelas sampai 20 km/j, paling kabur mulai 70 km/j
+    fun jelas(v: Float) = 1f - 0.80f * ((v * 3.6f - 20f) / 50f).coerceIn(0f, 1f)
+}
+
 // Honda Jazz 3D (OpenGL ES 2.0). Model, tekstur dan shader dalam assets/kereta (dijana oleh tools/jazz).
 // Lukis hanya bila ada perubahan supaya unit tak panas.
 // Kereta dilukis sekali pada ketajaman 2x, disimpan sebagai gambar dan diguna semula selagi sudut dan cahaya tak berubah;
-// roda dari 8 kedudukan yang disimpan. Yang dilukis setiap bingkai hanya jalan dan latar, dan hanya itu yang diringankan
+// roda dari 16 kedudukan yang disimpan, dan satu yang kabur untuk laju. Yang dilukis setiap bingkai hanya jalan dan latar, dan hanya itu yang diringankan
 // (resolusi lebih rendah) kalau GPU player tak kuat. Kereta sentiasa tajam.
 class Adegan3D(ctx: Context) : GLSurfaceView(ctx), Choreographer.FrameCallback {
 
@@ -462,7 +479,7 @@ private class Pelukis3D(
         if (laju == 0f && lajuLicin < 1f) lajuLicin = 0f
         val v = lajuLicin / 3.6f
         off = (off + v * dt) % 720f
-        putar = (putar + v / 0.305f * dt) % (2f * Math.PI.toFloat())
+        putar = (putar + Roda.putaran(v, dt)) % (2f * Math.PI.toFloat())
         val dilepas = sekarang - masaSeret > 6000L
         if (dilepas) sasar[0] = yawAsal
         sasar[8] = if (lampu) 1f else 0f
@@ -720,9 +737,11 @@ private class Pelukis3D(
         campur(true)
         letak(gambarKereta[b]!!.teks, k, 0f, 0f, 1f, 1f, 1f)
         if (fasaSiap == FASA) {
-            val f = (putar / SELANG * FASA).toInt()
-            // laju: campur empat kedudukan supaya jejari kabur seperti roda sebenar, bukan berkelip
-            if (v > 1.5f) for (n in 1..4) letakRoda(f + n * 2, 1f / n) else letakRoda(f, 1f)
+            val f = (putar / SELANG * FASA).roundToInt()
+            // makin laju makin kabur; sedikit jejari kekal supaya nampak berputar
+            val jelas = Roda.jelas(v)
+            if (jelas < 1f) letakRoda(FASA, 1f)
+            letakRoda(f % FASA, jelas)
         }
         campur(false)
         return masak
@@ -757,32 +776,41 @@ private class Pelukis3D(
         siapKereta[b] = true
     }
 
-    // Semua roda untuk satu kedudukan. Susunan dalam tekstur: dua lajur, empat baris kedudukan.
+    // Semua roda untuk satu kedudukan: ke petaknya sendiri, dan diratakan ke petak kabur
     private fun simpanRoda(v3d: String, k: Kotak) {
         val lw = roda.sumOf { it.w }
         val lh = roda.maxOf { it.h }
-        if (lw * 2 > maksimum || lh * 4 > maksimum) { roda = emptyList(); return }
-        val u = lukisKasar(v3d, k, 2f, false, fasaSiap * SELANG / FASA, roda) ?: return
-        val t = sasaran(gambarRoda, lw * 2, lh * 4, false)
+        if (lw * LAJUR > maksimum || lh * BARIS > maksimum) { roda = emptyList(); return }
+        // turutan berselang (bit terbalik) supaya purata 8-bit kekal rata
+        val petak = Integer.reverse(fasaSiap) ushr 28
+        val u = lukisKasar(v3d, k, 2f, false, petak * SELANG / FASA, roda) ?: return
+        val t = sasaran(gambarRoda, lw * LAJUR, lh * BARIS, false)
         gambarRoda = t
         if (t == null) return
         t.ikat()
-        var x = fasaSiap % 2 * lw
-        val y = fasaSiap / 2 * lh
-        for (r in roda) {
-            tampal(kasar!!.teks, x.toFloat() / t.w, y.toFloat() / t.h, r.w.toFloat() / t.w, r.h.toFloat() / t.h,
-                (r.x - k.x) * u[0] / k.w, (r.y - k.y) * u[1] / k.h, r.w * u[0] / k.w, r.h * u[1] / k.h, 1f)
-            x += r.w
+        for (p in intArrayOf(petak, FASA)) {
+            if (p == FASA && fasaSiap > 0) {
+                GLES20.glEnable(GLES20.GL_BLEND)
+                GLES20.glBlendColor(0f, 0f, 0f, 1f / (fasaSiap + 1))
+                GLES20.glBlendFunc(GLES20.GL_CONSTANT_ALPHA, GLES20.GL_ONE_MINUS_CONSTANT_ALPHA)
+            }
+            var x = p % LAJUR * lw
+            val y = p / LAJUR * lh
+            for (r in roda) {
+                tampal(kasar!!.teks, x.toFloat() / t.w, y.toFloat() / t.h, r.w.toFloat() / t.w, r.h.toFloat() / t.h,
+                    (r.x - k.x) * u[0] / k.w, (r.y - k.y) * u[1] / k.h, r.w * u[0] / k.w, r.h * u[1] / k.h, 1f)
+                x += r.w
+            }
         }
+        GLES20.glDisable(GLES20.GL_BLEND)
         fasaSiap++
     }
 
-    private fun letakRoda(fasa: Int, a: Float) {
+    private fun letakRoda(f: Int, a: Float) {
         val t = gambarRoda ?: return
-        val f = fasa % FASA
         val lh = roda.maxOf { it.h }
-        var x = f % 2 * (t.w / 2)
-        val y = f / 2 * lh
+        var x = f % LAJUR * (t.w / LAJUR)
+        val y = f / LAJUR * lh
         for (r in roda) {
             letak(t.teks, r, x.toFloat() / t.w, y.toFloat() / t.h, r.w.toFloat() / t.w, r.h.toFloat() / t.h, a)
             x += r.w
@@ -842,8 +870,8 @@ private class Pelukis3D(
         for (sisi in SISI) {
             objek(0, sisi, 0f, 0f, 0f)
             objek(4, sisi, 0f, 0f, 0f)
-            objek(1, sisi, sisi * 0.728f, 0.305f, 1.265f, sudut)
-            objek(1, sisi, sisi * 0.728f, 0.305f, -1.265f, sudut)
+            objek(1, sisi, sisi * 0.728f, TENGAH, 1.265f, sudut)
+            objek(1, sisi, sisi * 0.728f, TENGAH, -1.265f, sudut)
         }
         objek(3, 1f, 0f, 0f, 0f)
     }
@@ -862,6 +890,7 @@ private class Pelukis3D(
             mM[10] = cos(pusing)
         }
         pObjek.m("uM", mM)
+        pObjek.f("uRoda", if (i == 1) 1f else 0f)
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, j.vb)
         GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, j.ib)
         atribut(pObjek, "aP", 3, LANGKAH, 0)
@@ -874,8 +903,11 @@ private class Pelukis3D(
     private companion object {
         const val LANGKAH = 24
         val SISI = floatArrayOf(1f, -1f)
-        const val FASA = 8                                      // kedudukan roda yang disimpan
-        const val SELANG = (Math.PI / 4).toFloat()              // roda 8 jejari: berulang setiap 45 darjah
+        const val TENGAH = 0.299f                               // tinggi hab: tayar 0.3055 m, leper sedikit di jalan
+        const val FASA = 16                                     // kedudukan roda yang disimpan
+        const val SELANG = Roda.SELANG
+        const val LAJUR = 5                                     // petak dalam tekstur roda: 5 x 4, petak FASA = kabur
+        const val BARIS = 4
         const val TERENDAH = 4
         val TINGGI = floatArrayOf(1f, 1f, 0.85f, 0.72f, 0.6f)    // skrin tinggi: gandaan 720 baris
         val RENDAH = floatArrayOf(1f, 0.85f, 0.75f, 0.67f, 0.6f)

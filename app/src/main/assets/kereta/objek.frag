@@ -24,7 +24,7 @@ void main(){
   c += pantul * mix(vec3(fr * k2), dasar * (0.25 + 0.75*k2), logam);
   c += pantul * cat * 0.115 * mix(0.4, 1.0, ao);          // lapisan jernih atas cat
   c += lc * pow(max(dot(r,l),0.0), 240.0) * 2.2 * k2 * ao;
-  c += uAksen * 0.030 * smoothstep(0.45,0.0,vW.y) * (0.3 + abs(n.x)) * ao;
+  c += uAksen * 0.030 * (1.0 - uSenja) * mix(0.25, 1.0, cat) * smoothstep(0.45,0.0,vW.y) * (0.3 + abs(n.x)) * ao;
   float depan = step(0.0, vZ);
   c += vC.rgb * pancar * mix(1.1 + uBrek*4.0 + uLampu, 0.55 + uLampu*5.0, depan);
   gl_FragColor = vec4(nada(c), 1.0);
