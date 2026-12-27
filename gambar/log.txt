@@ -1,0 +1,8 @@
+4.1: Performing Streamed Install
+Success
+update: Performing Streamed Install
+Success
+log: --------- beginning of kernel
+--------- beginning of main
+--------- beginning of system
+12-27 12:00:15.100  3182  3182 I Adegan3D: kualiti 4, 60=false, 309.0 ms, Android Emulator OpenGL ES Translator (ANGLE (Google, Vulkan 1.2.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0))
