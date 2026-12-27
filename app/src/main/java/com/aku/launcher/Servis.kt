@@ -124,9 +124,17 @@ object Servis {
     // ===== WhatsApp melalui CallMeBot (percuma, hanya ke nombor yang sudah memberi izin kepada bot) =====
 
     // null = berjaya, selain itu sebab gagal
-    fun whatsapp(nombor: String, kunci: String, teks: String): String? {
-        val j = minta("https://api.callmebot.com/whatsapp.php?phone=$nombor&text=${kod(teks)}&apikey=${kod(kunci)}").replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").trim()
-        return if (Regex("invalid|error|not (?:found|registered|allowed|valid)|paused|disabled", RegexOption.IGNORE_CASE).containsMatchIn(j)) j.take(140) else null
+    fun whatsapp(nombor: String, kunci: String, teks: String): String? =
+        ralatWhatsApp(minta("https://api.callmebot.com/whatsapp.php?phone=$nombor&text=${kod(teks)}&apikey=${kod(kunci)}"))
+
+    // Jawapan mengulang mesej kita dahulu (berakhir dengan pautan peta), kemudian barulah keputusannya
+    fun ralatWhatsApp(jawapan: String): String? {
+        val j = jawapan.replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").trim().split(Regex("maps\\.google\\S*")).last().trim()
+        return when {
+            Regex("api ?key", RegexOption.IGNORE_CASE).containsMatchIn(j) && Regex("invalid|not valid|wrong|incorrect", RegexOption.IGNORE_CASE).containsMatchIn(j) -> "API key atau nombor salah"
+            Regex("invalid|error|not (?:found|registered|allowed|valid)|paused|disabled", RegexOption.IGNORE_CASE).containsMatchIn(j) -> j.take(100)
+            else -> null
+        }
     }
 
     fun solat(laluan: String) = minta("https://api.waktusolat.app/$laluan")

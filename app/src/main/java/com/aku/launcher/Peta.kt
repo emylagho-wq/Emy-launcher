@@ -338,7 +338,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun afterTextChanged(s: Editable?) {
                     removeCallbacks(cariLewat)
-                    if (s.isNullOrBlank()) pintasan() else if (s.length >= 3) postDelayed(cariLewat, 500)
+                    if (s.isNullOrBlank()) pintasan() else if (s.trim().length >= 2) postDelayed(cariLewat, 500)
                 }
             })
         }
