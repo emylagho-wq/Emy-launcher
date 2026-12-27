@@ -1,6 +1,5 @@
 package com.aku.launcher
 
-import com.sun.net.httpserver.HttpServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -9,10 +8,12 @@ import org.junit.Assert.fail
 import org.junit.Test
 import java.net.HttpURLConnection
 import java.net.InetAddress
-import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
 import java.net.URL
 import java.net.URLDecoder
 import java.net.URLEncoder
+import kotlin.concurrent.thread
 
 class TelegramTest {
     private val token = "1234567890:AAabcdefghijklmnopqrstuvwxyz_-12345"
@@ -20,26 +21,32 @@ class TelegramTest {
     private var kemas = "[]"
 
     // Telegram olok-olok
-    private val pura = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
-        createContext("/") { x ->
-            val badan = URLDecoder.decode(String(x.requestBody.readBytes()), "UTF-8")
-            val laluan = x.requestURI.path
-            diterima.add(laluan.substringAfterLast('/') to badan)
-            val (kod, j) = when {
-                !laluan.startsWith("/bot$token/") -> 401 to """{"ok":false,"error_code":401,"description":"Unauthorized"}"""
-                laluan.endsWith("getMe") -> 200 to """{"ok":true,"result":{"id":1,"username":"jazzku_bot"}}"""
-                laluan.endsWith("getUpdates") -> 200 to """{"ok":true,"result":$kemas}"""
-                badan.contains("chat_id=9") -> 403 to """{"ok":false,"error_code":403,"description":"Forbidden: bot was blocked by the user"}"""
-                else -> 200 to """{"ok":true,"result":{}}"""
-            }
-            x.sendResponseHeaders(kod, j.length.toLong())
-            x.responseBody.use { it.write(j.toByteArray()) }
-        }
-        start()
-    }
-    private val asas = "http://127.0.0.1:${pura.address.port}"
+    private val pura = ServerSocket(0, 8, InetAddress.getLoopbackAddress())
+    private val asas = "http://127.0.0.1:${pura.localPort}"
 
-    @After fun tutup() = pura.stop(0)
+    init {
+        thread(isDaemon = true) { while (!pura.isClosed) runCatching { pura.accept().use { balas(it) } } }
+    }
+
+    private fun balas(s: Socket) {
+        val i = s.getInputStream().buffered()
+        fun baris(): String { val b = StringBuilder(); while (true) { val c = i.read(); if (c < 0 || c == 10) return b.toString().trim(); b.append(c.toChar()) } }
+        val laluan = baris().split(' ')[1]
+        var n = 0
+        while (true) { val b = baris(); if (b.isEmpty()) break; if (b.startsWith("content-length:", true)) n = b.substringAfter(':').trim().toInt() }
+        val badan = URLDecoder.decode(String(ByteArray(n) { i.read().toByte() }), "UTF-8")
+        diterima.add(laluan.substringAfterLast('/') to badan)
+        val (kod, j) = when {
+            !laluan.startsWith("/bot$token/") -> 401 to """{"ok":false,"error_code":401,"description":"Unauthorized"}"""
+            laluan.endsWith("getMe") -> 200 to """{"ok":true,"result":{"id":1,"username":"jazzku_bot"}}"""
+            laluan.endsWith("getUpdates") -> 200 to """{"ok":true,"result":$kemas}"""
+            badan.contains("chat_id=9") -> 403 to """{"ok":false,"error_code":403,"description":"Forbidden: bot was blocked by the user"}"""
+            else -> 200 to """{"ok":true,"result":{}}"""
+        }
+        s.getOutputStream().apply { write("HTTP/1.1 $kod X\r\nContent-Length: ${j.length}\r\nConnection: close\r\n\r\n$j".toByteArray()); flush() }
+    }
+
+    @After fun tutup() = pura.close()
 
     private fun ralat(f: () -> Unit): String = try { f(); fail(); "" } catch (e: Telegram.Ralat) { e.message!! }
 
