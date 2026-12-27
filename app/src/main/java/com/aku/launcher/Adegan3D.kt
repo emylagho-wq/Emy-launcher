@@ -877,8 +877,8 @@ private class Pelukis3D(
         const val FASA = 8                                      // kedudukan roda yang disimpan
         const val SELANG = (Math.PI / 4).toFloat()              // roda 8 jejari: berulang setiap 45 darjah
         const val TERENDAH = 4
-        val TINGGI = floatArrayOf(1f, 1f, 0.8f, 0.65f, 0.5f)    // skrin tinggi: gandaan 720 baris
-        val RENDAH = floatArrayOf(1f, 0.85f, 0.7f, 0.6f, 0.5f)
-        val GERAK = floatArrayOf(1.5f, 1f, 0.8f, 0.65f, 0.5f)   // ketajaman kereta semasa kamera bergerak
+        val TINGGI = floatArrayOf(1f, 1f, 0.85f, 0.72f, 0.6f)    // skrin tinggi: gandaan 720 baris
+        val RENDAH = floatArrayOf(1f, 0.85f, 0.75f, 0.67f, 0.6f)
+        val GERAK = floatArrayOf(1.5f, 1.25f, 1f, 1f, 0.8f)   // ketajaman kereta semasa kamera bergerak
     }
 }
