@@ -219,44 +219,75 @@ class Kawalan(private val act: MainActivity) : FrameLayout(act) {
         val r = act.parkirAkhir()
         pergi("Show Last Parking", r?.let { act.waktu(it.masa) + if (it.dekat.isBlank()) "" else "  ·  dekat ${it.dekat}" } ?: "Belum ada rekod") { act.bukaParkir() }
         pergi("Park Here Now", "Simpan dan hantar lokasi sekarang, tanpa tunggu kunci dimatikan") { act.parkirSini() }
-        suis("Send To WhatsApp", "Hantar lokasi ke phone kau secara automatik", "parkir_wa", false) { hidup -> if (hidup && s.getString("wa_kunci", "").isNullOrBlank()) panduanWhatsApp() }
-        pergi("How To Get API Key", "Buat sekali sahaja, guna phone") { panduanWhatsApp() }
-        pergi("WhatsApp Number", s.getString("wa_nombor", null)?.ifBlank { null } ?: "Contoh: 0123456789") { isiTeks("WhatsApp Number", "wa_nombor", true) }
-        pergi("API Key", if (s.getString("wa_kunci", "").isNullOrBlank()) "Nombor yang bot beri" else "Sudah diisi") { isiTeks("API Key", "wa_kunci", false) }
-        pergi("Send Test", s.getString("wa_status", null) ?: "Hantar lokasi sekarang untuk cuba") { ujiWhatsApp() }
-        nota("Mesej dihantar melalui CallMeBot (servis percuma pihak ketiga), jadi lokasi parking dan nombor kau melalui server mereka. Player perlu ada internet semasa kunci dimatikan.")
-    }
-
-    private fun isiTeks(tajuk: String, kunci: String, nombor: Boolean) {
-        val m = android.widget.EditText(act).apply {
-            setText(s.getString(kunci, ""))
-            inputType = if (nombor) android.text.InputType.TYPE_CLASS_PHONE else android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI or android.view.inputmethod.EditorInfo.IME_ACTION_DONE
-            isSingleLine = true
+        val sambung = s.getLong("tg_chat", 0L) != 0L
+        suis("Send To Telegram", "Hantar lokasi ke phone kau secara automatik", "parkir_tg", false) { hidup -> if (hidup && s.getLong("tg_chat", 0L) == 0L) sediaTelegram() }
+        pergi(if (sambung) "Reconnect Telegram" else "Connect Telegram", if (sambung) "Bersambung ke @${s.getString("tg_bot", "")}" else "Sekali sahaja: scan QR dengan phone") { sediaTelegram() }
+        if (sambung) {
+            pergi("Send Test", s.getString("tg_status", null) ?: "Hantar lokasi sekarang untuk cuba") { ujiTelegram() }
+            pergi("Disconnect Telegram", "Padam bot dari player ini") {
+                s.edit().remove("tg_token").remove("tg_chat").remove("tg_bot").remove("tg_status").putBoolean("parkir_tg", false).apply()
+                ulang()
+            }
         }
-        android.app.AlertDialog.Builder(act).setTitle(tajuk).setView(m).setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
-            val t = m.text.toString().trim()
-            if (nombor && t.isNotEmpty() && RekodParkir.nombor(t) == null) Toast.makeText(act, "Nombor tak lengkap", Toast.LENGTH_LONG).show()
-            else s.edit().putString(kunci, t).apply()
-            ulang()
-        }.show()
+        nota("Lokasi dihantar terus dari player ke bot Telegram kau sendiri. Player perlu ada internet semasa kunci dimatikan.")
     }
 
-    private fun panduanWhatsApp() {
+    private fun qr(t: String): android.graphics.Bitmap {
+        val m = com.google.zxing.qrcode.QRCodeWriter().encode(t, com.google.zxing.BarcodeFormat.QR_CODE, 0, 0)
+        val w = m.width
+        val b = android.graphics.Bitmap.createBitmap(IntArray(w * m.height) { if (m[it % w, it / w]) Color.BLACK else Color.WHITE }, w, m.height, android.graphics.Bitmap.Config.ARGB_8888)
+        return android.graphics.Bitmap.createScaledBitmap(b, w * 8, m.height * 8, false)
+    }
+
+    // Phone membuka laman kecil dalam player, menampal token, kemudian menekan Start pada bot
+    private fun sediaTelegram() {
+        val alamat = Telegram.alamat() ?: return Toast.makeText(act, "Sambung player ke hotspot phone kau dulu", Toast.LENGTH_LONG).show()
+        val kod = Telegram.kodRawak()
+        val status = act.teks("Menunggu phone…", 17, 0xFF1E5FC0.toInt(), true, 3)
+        var buka = true
+        var token: String? = null
+        var bot = ""
+        val laman = LamanTelegram(kod) { t ->
+            bot = Telegram(t).namaBot()
+            token = t
+            act.runOnUiThread { status.text = "Token betul. Sekarang tekan START dalam bot @$bot." }
+            bot
+        }
         val b = act.baris()
         b.ruang(24, 14)
-        b.addView(android.widget.ImageView(act).apply { setImageResource(R.drawable.qr_callmebot) }, lp(230, 230))
-        b.addView(act.teks("1. Scan QR ni dengan phone. Laman CallMeBot akan terbuka.\n\n2. Ikut langkah di situ: simpan nombor bot, dan hantar WhatsApp:\nI allow callmebot to send me messages\n\n3. Bot akan balas dengan API key.\n\n4. Isi nombor phone dan API key di sini, kemudian tekan Send Test.", 17, 0xFF30343C.toInt(), baris = 16), lp(0, MUAT, 1f, kiri = 22))
-        android.app.AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert).setView(b).setPositiveButton("OK", null).show()
+        b.addView(android.widget.ImageView(act).apply { setImageBitmap(qr("http://$alamat:${laman.port}/$kod")) }, lp(250, 250))
+        val k = act.baris(true)
+        k.addView(act.teks("1. Player mesti guna hotspot phone kau, atau wifi yang sama.\n\n2. Scan QR ni dengan kamera phone, dan ikut langkah di situ.\n\n3. Jangan tutup tetingkap ni sampai siap.", 17, 0xFF30343C.toInt(), baris = 12), lp(PENUH, MUAT))
+        k.addView(status, lp(PENUH, MUAT, atas = 18))
+        b.addView(k, lp(0, MUAT, 1f, kiri = 22))
+        val d = android.app.AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert).setView(b).setNegativeButton("Close", null).setCancelable(false).create()
+        d.setOnDismissListener { buka = false; laman.tutup() }
+        d.show()
+        kotlin.concurrent.thread(isDaemon = true) {
+            while (buka) {
+                Thread.sleep(2500)
+                val t = token ?: continue
+                val chat = runCatching { Telegram(t).cariPenerima(kod) }.getOrNull() ?: continue
+                if (!buka) break
+                s.edit().putString("tg_token", t).putLong("tg_chat", chat).putString("tg_bot", bot).remove("tg_status").putBoolean("parkir_tg", true).commit()
+                runCatching { Telegram(t).teks(chat, "Zulhel Launcher dah bersambung. Bila kau parking, lokasi kereta akan sampai di sini.") }
+                act.runOnUiThread {
+                    if (d.isShowing) d.dismiss()
+                    Toast.makeText(act, "Telegram dah bersambung", Toast.LENGTH_LONG).show()
+                    if (menu == Menu.MEMANDU) ulang()
+                }
+                break
+            }
+        }
     }
 
-    private fun ujiWhatsApp() {
+    private fun ujiTelegram() {
         val l = act.penderia.terakhir()
         Toast.makeText(act, "Menghantar…", Toast.LENGTH_SHORT).show()
         kotlin.concurrent.thread {
             val e = act.hantarParkir(act.parkirAkhir() ?: RekodParkir(l.latitude, l.longitude, "", System.currentTimeMillis()), 1)
             act.runOnUiThread {
-                Toast.makeText(act, e ?: "Dihantar. Semak WhatsApp kau.", Toast.LENGTH_LONG).show()
+                Toast.makeText(act, e ?: "Dihantar. Semak Telegram kau.", Toast.LENGTH_LONG).show()
                 if (menu == Menu.MEMANDU) ulang()
             }
         }

@@ -713,7 +713,7 @@ class MainActivity : Activity() {
                     peta?.parkir()
                     Toast.makeText(this, "Tempat parking disimpan", Toast.LENGTH_SHORT).show()
                 }
-                if (tetapan("parkir_wa", false)) hantarParkir(r, 4)
+                if (tetapan("parkir_tg", false)) hantarParkir(r, 4)
             } finally {
                 runCatching { kunci.release() }
             }
@@ -722,17 +722,15 @@ class MainActivity : Activity() {
 
     // Utas latar sahaja. Pulangkan null kalau berjaya.
     fun hantarParkir(r: RekodParkir, cuba: Int): String? {
-        val n = RekodParkir.nombor(simpan().getString("wa_nombor", "")!!) ?: return "Nombor WhatsApp belum betul"
-        val k = simpan().getString("wa_kunci", "")!!.trim().ifEmpty { return "Belum ada API key" }
-        var ralat: String? = "Tiada internet"
+        val token = simpan().getString("tg_token", null) ?: return "Belum sambung ke Telegram"
+        val chat = simpan().getLong("tg_chat", 0L).takeIf { it != 0L } ?: return "Belum sambung ke Telegram"
+        var ralat: String? = null
         for (i in 0 until cuba) {
-            val h = runCatching { Servis.whatsapp(n, k, r.mesej(waktu(r.masa))) }
-            // jangan simpan pautan dalam log: ada nombor dan kunci
-            ralat = if (h.isSuccess) h.getOrNull() else "Tak dapat hubungi CallMeBot"
-            if (h.isSuccess) break
+            ralat = runCatching { Telegram(token).parkir(chat, r, waktu(r.masa)) }.exceptionOrNull()?.let { (it as? Telegram.Ralat)?.message ?: "Tak dapat dihantar" }
+            if (ralat == null) break
             if (i < cuba - 1) Thread.sleep(6000L * (i + 1))
         }
-        simpan().edit().putString("wa_status", if (ralat == null) "Dihantar ${waktu(System.currentTimeMillis())}" else "Gagal: $ralat").commit()
+        simpan().edit().putString("tg_status", if (ralat == null) "Dihantar ${waktu(System.currentTimeMillis())}" else "Gagal: $ralat").commit()
         return ralat
     }
 
@@ -752,6 +750,8 @@ class MainActivity : Activity() {
         pemasa.post(detik)
         paparKereta()
         aturServis()
+        // tetapan CallMeBot dari versi 3.9 tak digunakan lagi
+        if (simpan().contains("wa_nombor") || simpan().contains("wa_kunci")) simpan().edit().remove("wa_nombor").remove("wa_kunci").remove("wa_status").remove("parkir_wa").apply()
         bukaGeo()
     }
 

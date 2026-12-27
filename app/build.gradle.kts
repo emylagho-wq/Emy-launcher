@@ -12,7 +12,7 @@ android {
         applicationId = "com.emy.jazz"
         minSdk = 23
         targetSdk = 29
-        versionCode = 12
+        versionCode = 13
         versionName = "3.9"
         // x86_64 untuk player Intel dan emulator
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64") }
@@ -38,6 +38,8 @@ kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarg
 dependencies {
     // Enjin lukisan peta (sumber terbuka). Versi OpenGL supaya serasi dengan player lama.
     implementation("org.maplibre.gl:android-sdk-opengl:13.8.1")
+    // Kod QR untuk menyambung phone
+    implementation("com.google.zxing:core:3.5.3")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

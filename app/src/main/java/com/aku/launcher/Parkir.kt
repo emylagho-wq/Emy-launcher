@@ -47,16 +47,8 @@ class RekodParkir(val lat: Double, val lon: Double, val dekat: String, val masa:
     fun json() = JSONObject().put("y", lat).put("x", lon).put("d", dekat).put("t", masa).toString()
 
     fun pautan() = String.format(java.util.Locale.US, "https://maps.google.com/?q=%.6f,%.6f", lat, lon)
-    fun mesej(waktu: String) = "Kereta parking di sini${if (dekat.isBlank()) "" else " (dekat $dekat)"}, $waktu\n${pautan()}"
 
     companion object {
         fun dari(s: String?): RekodParkir? = runCatching { JSONObject(s!!).let { RekodParkir(it.getDouble("y"), it.getDouble("x"), it.optString("d"), it.getLong("t")) } }.getOrNull()
-
-        // 012-345 6789 -> 60123456789
-        fun nombor(s: String): String? {
-            val d = s.filter { it.isDigit() }
-            val n = if (d.startsWith("00")) d.drop(2) else if (d.startsWith("0")) "6$d" else d
-            return n.takeIf { it.length in 10..15 }
-        }
     }
 }
