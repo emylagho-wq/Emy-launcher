@@ -1,0 +1,109 @@
+3.7: Performing Streamed Install
+Success
+update: Performing Streamed Install
+Success
+jalan: (183, 4021.1)
+lepas_pandu: <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <float name="cerah" value="0.8" />
+    <boolean name="k3d_60" value="false" />
+    <int name="k3d" value="1" />
+    <float name="k3d_ms" value="303.0" />
+</map>
+akhir: <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <float name="cerah" value="0.8" />
+    <boolean name="k3d_60" value="false" />
+    <int name="k3d" value="1" />
+    <float name="k3d_ms" value="303.0" />
+</map>
+ingatan: Applications Memory Usage (in Kilobytes):
+Uptime: 206707 Realtime: 206707
+
+** MEMINFO in pid 3715 [com.emy.jazz] **
+                   Pss  Private  Private     Swap      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap    96907    96848        0        0    99428   112440    84768    23209
+  Dalvik Heap     8072     7960        0        0    12060     8078     4039     4039
+ Dalvik Other     3533     2064        0        0     5492                           
+        Stack     1524     1524        0        0     1536                           
+       Ashmem        2        0        0        0       12                           
+    Other dev      152        0      152        0      368                           
+     .so mmap    12832      492     9496        0    53364                           
+    .jar mmap     2189        0       76        0    30616                           
+    .apk mmap      729        0        0        0    24196                           
+    .ttf mmap      147        0       56        0      496                           
+    .dex mmap     8600     8588        0        0     8708                           
+    .oat mmap       71        0        0        0     2396                           
+    .art mmap     8057     7708        0        0    19976                           
+   Other mmap     5777       36     5180        0     7960                           
+      Unknown      462      452        0        0      932                           
+        TOTAL   149054   125672    14960        0   149054   120518    88807    27248
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    15668                          32036
+         Native Heap:    96848                          99428
+                Code:    18728                         122788
+               Stack:     1524                           1536
+            Graphics:        0                              0
+       Private Other:     7864
+              System:     8422
+             Unknown:                                   11752
+ 
+           TOTAL PSS:   149054            TOTAL RSS:   267540      TOTAL SWAP (KB):        0
+ 
+ Objects
+               Views:      275         ViewRootImpl:        1
+         AppContexts:        5           Activities:        1
+              Assets:       12        AssetManagers:        0
+       Local Binders:       19        Proxy Binders:       35
+       Parcel memory:       16         Parcel count:       82
+    Death Recipients:        1      OpenSSL Sockets:        3
+log: --------- beginning of kernel
+--------- beginning of main
+--------- beginning of system
+12-27 04:47:51.185   710   710 E libEGL  : validate_display:89 error 3001 (EGL_NOT_INITIALIZED)
+12-27 12:01:03.088  3715  3715 I Adegan3D: kualiti 1, 60=false, 303.0 ms, Android Emulator OpenGL ES Translator (ANGLE (Google, Vulkan 1.2.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0))
+12-27 12:01:55.035  3715  6746 W Peta    : servis
+12-27 12:01:55.035  3715  6746 W Peta    : java.io.IOException: Bad file descriptor
+12-27 12:01:55.035  3715  6746 W Peta    : 	at sun.nio.ch.FileDispatcherImpl.pread0(Native Method)
+12-27 12:01:55.035  3715  6746 W Peta    : 	at sun.nio.ch.FileDispatcherImpl.pread(FileDispatcherImpl.java:61)
+12-27 12:01:55.035  3715  6746 W Peta    : 	at sun.nio.ch.IOUtil.readIntoNativeBuffer(IOUtil.java:220)
+12-27 12:01:55.035  3715  6746 W Peta    : 	at sun.nio.ch.IOUtil.read(IOUtil.java:197)
+12-27 12:01:55.035  3715  6746 W Peta    : 	at sun.nio.ch.FileChannelImpl.readInternal(FileChannelImpl.java:792)
+12-27 12:01:55.035  3715  6746 W Peta    : 	at sun.nio.ch.FileChannelImpl.read(FileChannelImpl.java:778)
+12-27 12:01:55.035  3715  6746 W Peta    : 	at com.aku.launcher.Tempatan$Companion.buka$lambda$0$0(Tempatan.kt:266)
+12-27 12:01:55.035  3715  6746 W Peta    : 	at com.aku.launcher.Tempatan$Companion.$r8$lambda$HCuMXKfnxVmbs6oeNFY8gEDhg0g(Unknown Source:0)
+12-27 12:01:55.035  3715  6746 W Peta    : 	at com.aku.launcher.Tempatan$Companion$$ExternalSyntheticLambda0.invoke(D8$$SyntheticClass:0)
+12-27 12:01:55.035  3715  6746 W Peta    : 	at com.aku.launcher.Tempatan.petak(Tempatan.kt:80)
+12-27 12:01:55.035  3715  6746 W Peta    : 	at com.aku.launcher.Tempatan.cari(Tempatan.kt:166)
+12-27 12:01:55.035  3715  6746 W Peta    : 	at com.aku.launcher.Peta.cari$lambda$0(Peta.kt:572)
+12-27 12:01:55.035  3715  6746 W Peta    : 	at com.aku.launcher.Peta.$r8$lambda$INe-vw_68GRiXKbWwWhkP5deGPA(Unknown Source:0)
+12-27 12:01:55.035  3715  6746 W Peta    : 	at com.aku.launcher.Peta$$ExternalSyntheticLambda34.invoke(D8$$SyntheticClass:0)
+12-27 12:01:55.035  3715  6746 W Peta    : 	at com.aku.launcher.Peta.latar$lambda$0(Peta.kt:556)
+12-27 12:01:55.035  3715  6746 W Peta    : 	at com.aku.launcher.Peta.$r8$lambda$r2gxikz0T0AqL0Ptj9soW4aaapU(Unknown Source:0)
+12-27 12:01:55.035  3715  6746 W Peta    : 	at com.aku.launcher.Peta$$ExternalSyntheticLambda15.invoke(D8$$SyntheticClass:0)
+12-27 12:01:55.035  3715  6746 W Peta    : 	at kotlin.concurrent.ThreadsKt$thread$thread$1.run(Thread.kt:30)
+12-27 12:01:55.993  3715  6750 W Peta    : servis
+12-27 12:01:55.993  3715  6750 W Peta    : java.io.IOException: Bad file descriptor
+12-27 12:01:55.993  3715  6750 W Peta    : 	at sun.nio.ch.FileDispatcherImpl.pread0(Native Method)
+12-27 12:01:55.993  3715  6750 W Peta    : 	at sun.nio.ch.FileDispatcherImpl.pread(FileDispatcherImpl.java:61)
+12-27 12:01:55.993  3715  6750 W Peta    : 	at sun.nio.ch.IOUtil.readIntoNativeBuffer(IOUtil.java:220)
+12-27 12:01:55.993  3715  6750 W Peta    : 	at sun.nio.ch.IOUtil.read(IOUtil.java:197)
+12-27 12:01:55.993  3715  6750 W Peta    : 	at sun.nio.ch.FileChannelImpl.readInternal(FileChannelImpl.java:792)
+12-27 12:01:55.993  3715  6750 W Peta    : 	at sun.nio.ch.FileChannelImpl.read(FileChannelImpl.java:778)
+12-27 12:01:55.993  3715  6750 W Peta    : 	at com.aku.launcher.Tempatan$Companion.buka$lambda$0$0(Tempatan.kt:266)
+12-27 12:01:55.993  3715  6750 W Peta    : 	at com.aku.launcher.Tempatan$Companion.$r8$lambda$HCuMXKfnxVmbs6oeNFY8gEDhg0g(Unknown Source:0)
+12-27 12:01:55.993  3715  6750 W Peta    : 	at com.aku.launcher.Tempatan$Companion$$ExternalSyntheticLambda0.invoke(D8$$SyntheticClass:0)
+12-27 12:01:55.993  3715  6750 W Peta    : 	at com.aku.launcher.Tempatan.petak(Tempatan.kt:80)
+12-27 12:01:55.993  3715  6750 W Peta    : 	at com.aku.launcher.Tempatan.cari(Tempatan.kt:166)
+12-27 12:01:55.993  3715  6750 W Peta    : 	at com.aku.launcher.Peta.cari$lambda$0(Peta.kt:572)
+12-27 12:01:55.993  3715  6750 W Peta    : 	at com.aku.launcher.Peta.$r8$lambda$INe-vw_68GRiXKbWwWhkP5deGPA(Unknown Source:0)
+12-27 12:01:55.993  3715  6750 W Peta    : 	at com.aku.launcher.Peta$$ExternalSyntheticLambda34.invoke(D8$$SyntheticClass:0)
+12-27 12:01:55.993  3715  6750 W Peta    : 	at com.aku.launcher.Peta.latar$lambda$0(Peta.kt:556)
+12-27 12:01:55.993  3715  6750 W Peta    : 	at com.aku.launcher.Peta.$r8$lambda$r2gxikz0T0AqL0Ptj9soW4aaapU(Unknown Source:0)
+12-27 12:01:55.993  3715  6750 W Peta    : 	at com.aku.launcher.Peta$$ExternalSyntheticLambda15.invoke(D8$$SyntheticClass:0)
+12-27 12:01:55.993  3715  6750 W Peta    : 	at kotlin.concurrent.ThreadsKt$thread$thread$1.run(Thread.kt:30)
