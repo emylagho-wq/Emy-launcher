@@ -72,7 +72,9 @@ def muat(fail):
 
 def rasmi(folder):
     import json
-    for s, n in ATP.items():
+    for l in (pathlib.Path(__file__).parent / 'tambahan.tsv').read_text().splitlines():
+        if l and l[0] != '#': n, y, x, kw = l.split('\t'); yield n, n, float(x), float(y), kw, PETA_NAMA['KEDAI']
+    for s, n in ATP.items() if folder else ():
         p = pathlib.Path(folder) / (s + '.geojson')
         if not p.exists(): print('tiada', s); continue
         for f in json.loads(p.read_text())['features']:
@@ -110,7 +112,7 @@ def bina(fail, keluar, folder=None):
         elif jn: j = jn[1]; dekat[(round(x, 2), round(y, 2))].append((n.lower(), x, y))
         ix, iy = int((x - BB[0]) / P), int((y - BB[1]) / P)
         petak[iy * 4096 + ix].append((n, int(((y - BB[1]) / P - iy) * 65535), int(((x - BB[0]) / P - ix) * 65535), j, int(c * 100) | (128 if jn else 0), re.sub(r'\s+', ' ', a.get('locality') or '').strip()[:32])); kira[(ne, j)] += 1
-    for n, b, x, y, kw, j in rasmi(folder) if folder else ():
+    for n, b, x, y, kw, j in rasmi(folder):
         # sudah ada cawangan jenama sama dalam ~250 m?
         kunci = re.sub('[^a-z]', '', b.lower())[:7]
         if any(kunci in re.sub('[^a-z]', '', m) and abs(x - u) < .0023 and abs(y - v) < .0023 for a in (-.01, 0, .01) for o in (-.01, 0, .01) for m, u, v in dekat.get((round(x + a, 2), round(y + o, 2)), ())): continue

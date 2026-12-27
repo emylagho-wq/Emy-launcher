@@ -35,12 +35,11 @@ class TempatanTest {
 
     @Test fun kedaiRangkaian() {
         for ((q, nama, had) in listOf(Triple("kk mart", "kk", 2.0), Triple("99 speedmart", "99", 3.0), Triple("7 eleven", "7", 2.0), Triple("tealive", "tealive", 2.0),
-            Triple("zus coffee", "zus", 20.0), Triple("zus", "zus", 20.0), Triple("baker cottage", "baker", 30.0), Triple("bakers cottage", "baker", 30.0), Triple("mr diy", "mr", 2.0))) {
+            Triple("zus coffee", "zus", 1.0), Triple("zus", "zus", 1.0), Triple("kenangan coffee", "kenangan", 2.0), Triple("richiamo", "richiamo", 5.0), Triple("baker cottage", "baker", 1.0), Triple("bakers cottage", "baker", 1.0), Triple("mr diy", "mr", 2.0))) {
             val x = cari(q)[0]
             println("$q -> ${x.nama} ${km(x)}")
             assertTrue("$q: ${x.nama} ${km(x)}", x.nama.lowercase().startsWith(nama) && km(x) < had && x.jenama)
         }
-        println("kenangan coffee -> " + cari("kenangan coffee").take(3).map { it.nama to km(it) })
         // jenama mesti dilukis dahulu di peta
         assertTrue(t.sekitar(la, lo, 2.2, 150).any { it.nama.startsWith("KK Mart", true) })
     }
