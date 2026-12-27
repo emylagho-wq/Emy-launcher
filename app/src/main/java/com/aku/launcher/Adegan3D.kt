@@ -53,7 +53,7 @@ class Adegan3D(ctx: Context) : GLSurfaceView(ctx), Choreographer.FrameCallback {
         setEGLContextClientVersion(2)
         pelukis.kualiti = simpan.getInt("k3d", 0)
         pelukis.laju60 = simpan.getBoolean("k3d_60", true)
-        setEGLConfigChooser(PemilihConfig(pelukis.kualiti < SKALA.size - 1))
+        setEGLConfigChooser(PemilihConfig())
         preserveEGLContextOnPause = true
         setRenderer(pelukis)
         renderMode = RENDERMODE_WHEN_DIRTY
@@ -152,7 +152,7 @@ class Adegan3D(ctx: Context) : GLSurfaceView(ctx), Choreographer.FrameCallback {
 }
 
 // Cuba MSAA 4x dulu supaya tepi kereta licin. Kalau tak ada, guna biasa.
-private class PemilihConfig(private val halus: Boolean) : GLSurfaceView.EGLConfigChooser {
+private class PemilihConfig : GLSurfaceView.EGLConfigChooser {
     override fun chooseConfig(egl: EGL10, display: EGLDisplay): EGLConfig {
         val cubaan = arrayOf(
             intArrayOf(
@@ -171,7 +171,7 @@ private class PemilihConfig(private val halus: Boolean) : GLSurfaceView.EGLConfi
             ),
             intArrayOf(EGL10.EGL_DEPTH_SIZE, 16, EGL10.EGL_RENDERABLE_TYPE, 4, EGL10.EGL_NONE)
         )
-        for (a in if (halus) cubaan.toList() else cubaan.drop(2)) {
+        for (a in cubaan) {
             val bil = IntArray(1)
             val hasil = arrayOfNulls<EGLConfig>(1)
             if (egl.eglChooseConfig(display, a, hasil, 1, bil) && bil[0] > 0) {

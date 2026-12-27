@@ -244,6 +244,7 @@ class Tempatan(private val baca: (Long, Int) -> ByteArray) {
             net.forEachIndexed { i, t ->
                 if (h.any { Geo.jarak(it.first.lat, it.first.lon, t.lat, t.lon) < 200 && ringkas(it.first.nama) == ringkas(t.nama) }) return@forEachIndexed
                 val km = Geo.jarak(la, lo, t.lat, t.lon) / 1000
+                if (km > 2200) return@forEachIndexed        // tak boleh dipandu ke sana: selalunya salah ejaan
                 val n = s.nilai(t.nama) ?: 1.6
                 // tempat terkenal yang memang dicari namanya (KLCC, Johor Bahru) tak ditolak ke bawah walaupun jauh
                 val k = if (i == 0 && !s.umum && n < 1.0) minOf(ln(1 + km) + n, 0.6 + n) else ln(1 + km) + n + 0.2 + i * 0.05

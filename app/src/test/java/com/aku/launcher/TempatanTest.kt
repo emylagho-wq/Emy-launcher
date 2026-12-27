@@ -36,6 +36,7 @@ class TempatanTest {
     @Test fun tempatTerkenalJauhKekalDiAtas() {
         val net = listOf(Tempat("KLCC", "Kuala Lumpur", 3.1579, 101.7123))
         assertEquals("KLCC", Tempatan.gabung("KLCC", t.cari("KLCC", la, lo), net, la, lo)[0].nama)
+        assertTrue(Tempatan.gabung("kedao", emptyList(), listOf(Tempat("Kedao", "China", 39.6, 118.2)), la, lo).isEmpty())
         // carian umum: hasil internet yang jauh tak boleh mendahului kedai dekat
         val h = Tempatan.gabung("kedai", t.cari("kedai", la, lo), listOf(Tempat("Kedai", "Sabah", 5.98, 116.07)), la, lo)
         assertTrue(Geo.jarak(la, lo, h[0].lat, h[0].lon) < 1000)

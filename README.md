@@ -34,3 +34,7 @@ Model Jazz dibina dalam **Blender**: `tools/jazz3d/jazz.blend`. Untuk jana semul
 
 - `tools/latar/latar.py` menghasilkan empat suasana daripada satu foto bandar.
 - `tools/suara/suara.py` menjana klip arahan English dengan model [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0).
+
+## Tempat
+
+`tools/tempat/tempat.py` membina `assets/tempat.dat` (kira-kira 939 ribu tempat di Malaysia, Singapura dan Brunei) daripada [Overture Maps](https://overturemaps.org) places, lesen CDLA-Permissive-2.0, sebahagian daripada Foursquare (Apache 2.0).
