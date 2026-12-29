@@ -34,7 +34,7 @@ if [ -n "$LEBAR" ]; then
   tekan 1895 760; gambar lebar-2-pusat
   kereta 0 848
   sentuh "BMW Electronics" 7; gambar lebar-3-elektronik
-  sentuh "Teach A Signal"; sentuh But; sentuh Next; kereta 8 848; sentuh Next; kereta 0 848; sentuh Next 4
+  sentuh "Teach A Signal"; adb shell input swipe 1200 500 1200 150 400; sleep 2; sentuh But; sentuh Next; kereta 8 848; sentuh Next; kereta 0 848; sentuh Next 4
   sentuh "Teach A Signal"; sentuh "Engine Speed"; adb shell input text 850; sentuh Next; sentuh OK
   kereta 64 2067
   sentuh "Teach A Signal"; sentuh "Engine Speed"; adb shell input text 2070; sentuh Next 4
