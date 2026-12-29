@@ -672,7 +672,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         ruang(12, 0)
         val k = act.baris(true)
         k.addView(act.teks("${Geo.masa(l.masa)}  ·  ${Geo.teks(l.jarak)}", 18, 0xFF38E0B8.toInt(), true))
-        k.addView(act.teks("Arrive ${tibaPada(l.masa)}" + ringkasan(l) + if (l.melalui.isBlank()) "" else "  ·  via ${l.melalui}", 15, Rupa.PUDAR), lp(MUAT, MUAT, atas = 3))
+        k.addView(act.teks("Arrive ${tibaPada(l.masa)}" + ringkasan(l) + if (l.melalui.isBlank()) "" else "  ·  via ${l.melalui}", 15, 0xFFD3DBEC.toInt(), baris = 2), lp(MUAT, MUAT, atas = 3))
         addView(k, lp(0, MUAT, 1f))
         addView(act.teks(if (l.tersekat || l.jem.any { it.tutup }) "Closed" else if (l.lambat >= 60) "+${Geo.masa(l.lambat)}" else "Clear", 15, warnaLambat(if (l.jem.any { it.tutup }) 999.0 else l.lambat), true))
         setOnClickListener {

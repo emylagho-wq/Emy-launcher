@@ -43,7 +43,7 @@ gambar 6-tol; ada '[0-9] ?toll'; ada 'RM ?[0-9]'; sentuh Start; sleep 7; gambar 
 # plaza tol 3D: 140 m dan betul-betul sebelum palang
 set -- $(grep ^TOL skrin/palsu.log | tail -1); echo "$*"; for _ in 1 2 3; do adb emu geo fix "$2" "$3"; sleep 2; done; sleep 4; gambar 8-tol3d
 for i in 1 2 3 4 5 6; do adb emu geo fix $(awk -v a="$2" -v b="$3" -v c="$5" -v d="$4" -v k=$i 'BEGIN{k=k*0.14; printf "%.6f %.6f", a+(c-a)*k, b+(d-b)*k}'); sleep 1; done; sleep 2; gambar 9-palang
-# peta cerah siang, gelap malam: bertukar sendiri dalam seminit
+# peta cerah siang, gelap malam: bertukar sendiri dalam masa seminit
 terang() { convert "skrin/$1.png" -alpha off -gravity West -crop 30%x40%+150+0 -colorspace Gray -format '%[fx:int(mean*100)]' info:; }
 adb shell setprop debug.waktu malam; sleep 65; gambar 10-malam; A=$(terang 9-palang); B=$(terang 10-malam)
 [ "$A" -gt 60 ] && [ "$B" -lt 50 ] && echo "ok: siang $A malam $B" || { echo "GAGAL: siang $A malam $B"; S=1; }
