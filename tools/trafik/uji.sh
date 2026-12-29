@@ -15,7 +15,7 @@ adb shell run-as "$APP" sh -c "'mkdir -p shared_prefs && cp /data/local/tmp/p.xm
 gambar() { adb exec-out screencap -p > "skrin/$1.png"; convert "skrin/$1.png" -resize 1300x -quality 75 /tmp/g.jpg; echo "GAMBAR $1 $(base64 -w0 /tmp/g.jpg)"; }
 # Peta sentiasa bergerak, jadi uiautomator tak dapat baca; teks dibaca daripada gambar. Baris: "x y perkataan"
 BESAR=$([ "${5%x*}" -gt 800 ] && echo 100 || echo 200)
-baca() { adb exec-out screencap -p > /tmp/b.png; convert /tmp/b.png -resize $BESAR% -colorspace Gray -negate /tmp/c.png; tesseract /tmp/c.png - --psm 11 tsv 2>/dev/null | awk -F'\t' -v z=$BESAR 'NR>1&&$12!=""&&$11>20{print int(($7+$9/2)*100/z), int(($8+$10/2)*100/z), $12}'; }
+baca() { adb exec-out screencap -p > /tmp/b.png; convert /tmp/b.png -resize $BESAR% -alpha off -colorspace Gray -negate /tmp/c.png; tesseract /tmp/c.png - --psm 11 tsv 2>/dev/null | awk -F'\t' -v z=$BESAR 'NR>1&&$12!=""&&$11>20{print int(($7+$9/2)*100/z), int(($8+$10/2)*100/z), $12}'; }
 sentuh() { local b; for _ in 1 2 3 4; do b=$(baca | grep -E " $1$" | tail -1); [ -n "$b" ] && break; sleep 1; done
   [ -z "$b" ] && { echo "TIADA: $1"; gambar gagal; baca | tr '\n' '|'; tamat 1; }; set -- $b; adb shell input tap "$1" "$2"; }
 tamat() { adb logcat -d > skrin/log.txt; tail -30 skrin/palsu.log | cut -c1-250; kill $P; grep -A30 "FATAL EXCEPTION" skrin/log.txt && exit 1; exit "$1"; }

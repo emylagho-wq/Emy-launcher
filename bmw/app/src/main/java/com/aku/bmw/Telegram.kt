@@ -172,7 +172,7 @@ class LamanTrafik(kod: String, alamat: InetAddress? = null, private val terima: 
     override fun borang(ralat: String) = """${if (ralat.isEmpty()) "" else "<p class=r>$ralat</p>"}
 <h2>1. Buat akaun percuma</h2><p>Daftar di laman TomTom Developer. Tak perlu kad kredit.</p>
 <a class=b href="https://developer.tomtom.com/" target=_blank>Buka TomTom</a>
-<h2>2. Salin kunci</h2><p>Lepas log masuk, buka bahagian <b>API Keys</b> dan salin kunci panjang di situ. Kalau belum ada, tekan butang untuk buat yang baru.</p>
+<h2>2. Salin kunci</h2><p>Lepas log masuk, buka <b>API &amp; SDK Keys</b>. Tekan kunci bernama <b>My first API key</b> untuk menyalinnya.</p>
 <h2>3. Tampal di sini</h2>
 <form method=post><textarea name=t rows=3 autocomplete=off autocapitalize=off spellcheck=false></textarea><button class=b>Hantar ke player</button></form>
 <p class=k>Jangan bagi kunci ni pada orang lain.</p>"""
