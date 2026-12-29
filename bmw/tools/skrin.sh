@@ -42,7 +42,7 @@ if [ -n "$LEBAR" ]; then
   # kamera undur: ajar gear R, kemudian dari launcher dan dari app lain
   adb shell appops set com.emy.bmw SYSTEM_ALERT_WINDOW allow
   depan() { adb shell dumpsys activity activities | grep -m1 mResumedActivity | grep -oE "com\.[a-z.]+/" ; }
-  adb shell input swipe 1700 250 1700 500 400; sleep 2; gambar lebar-9-kamera
+  adb shell input swipe 1700 200 1700 580 900; sleep 2; gambar lebar-9-kamera
   sentuh "Reverse Gear Signal"; sentuh Next; kereta 0 848 1; sentuh Next; kereta 0 848; sentuh Next 4
   kereta 0 848 1; c="$(depan)"; kereta 0 848; sleep 4; c="$c $(depan)"
   adb shell am start -a android.settings.SETTINGS >/dev/null; sleep 4; c="$c $(depan)"; kereta 0 848 1; c="$c $(depan)"; kereta 0 848; sleep 4; c="$c $(depan)"; echo "KAMERA: $c"
