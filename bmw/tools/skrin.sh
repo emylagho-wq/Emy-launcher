@@ -3,6 +3,8 @@
 # Gagal kalau app terhenti atau isyarat yang diajar tak dibaca.
 mkdir -p skrin
 adb shell wm size 720x1280; adb shell wm density 160
+# LEBAR=1: skrin BMW 2400x896 (MS-900S), tangkapan ringkas sahaja
+[ -n "$LEBAR" ] && { adb shell wm size 896x2400; adb shell wm density 240; }
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put global window_animation_scale 0
 adb install -r bmw/app/build/outputs/apk/debug/app-debug.apk
@@ -24,6 +26,16 @@ sentuh() {
   set -- $b "${2:-2}"; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep "$5"
 }
 isyarat() { adb shell am broadcast -a com.microntek.canbusdisplay --ei but "$1" --ei suhu "$2" --ei lain "$2" --eia data 1,2,9 >/dev/null; sleep 1; }
+if [ -n "$LEBAR" ]; then
+  gambar lebar-1-utama
+  tekan 1888 845; gambar lebar-2-pusat
+  sentuh "BMW Electronics" 7; gambar lebar-3-elektronik
+  sentuh Appearance 7; gambar lebar-4-rupa
+  tekan 1200 845; gambar lebar-5-trip
+  tekan 312 845 15; gambar lebar-6-peta
+  adb logcat -d > skrin/log.txt
+  ! grep -A30 "FATAL EXCEPTION" skrin/log.txt; exit
+fi
 gambar 1-utama
 tekan 1007 602; gambar 2-pusat
 isyarat 0 140; isyarat 0 132
