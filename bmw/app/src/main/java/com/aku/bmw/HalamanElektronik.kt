@@ -180,7 +180,7 @@ class HalamanElektronik(private val act: MainActivity, private val k: Kawalan) {
         val s = act.simpan()
         val token = s.getString("tg_token", null)
         val chat = s.getLong("tg_chat", 0L)
-        val v = act.teks(t, 14, 0xFF30343C.toInt(), baris = 400).apply { ruang(24, 14) }
+        val v = act.teks(t, 18, 0xFF20242C.toInt(), baris = 600).apply { ruang(24, 14) }
         val d = AlertDialog.Builder(act, TEMA).setTitle("Report").setView(android.widget.ScrollView(act).apply { addView(v) }).setNegativeButton("Close", null)
             .setNeutralButton("Share") { _, _ ->
                 if (runCatching { act.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), "Hantar laporan")) }.isFailure) pesan("Tiada app untuk berkongsi")
