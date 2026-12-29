@@ -851,6 +851,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         s.addSource(VectorSource("trafik", t))
         val v = Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "debug.v") as String   // SEMENTARA
         val sebelah = { n: Double -> """["case",["==",["get","traffic_road_coverage"],"one_side"],$n,0]""" }
+        if (v == "4") { s.removeLayer("jem"); s.removeLayer("lain") }
         if (v == "2") { s.addLayerBelow(LineLayer("trafik", "trafik").withSourceLayer("Traffic flow").withProperties(PropertyFactory.lineColor("#e23b36"), PropertyFactory.lineWidth(4f)), "lain"); return }
         s.addLayerBelow(
             LineLayer("trafik", "trafik").withSourceLayer("Traffic flow")

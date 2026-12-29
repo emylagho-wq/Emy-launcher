@@ -11,10 +11,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { app: bmw0, folder: bmw, args: "com.emy.bmw com.aku.bmw.MainActivity bmw/app/build/outputs/apk/debug/app-debug.apk bmw 806x2400 240 0" }
-          - { app: bmw1, folder: bmw, args: "com.emy.bmw com.aku.bmw.MainActivity bmw/app/build/outputs/apk/debug/app-debug.apk bmw 806x2400 240 1" }
-          - { app: bmw2, folder: bmw, args: "com.emy.bmw com.aku.bmw.MainActivity bmw/app/build/outputs/apk/debug/app-debug.apk bmw 806x2400 240 2" }
-          - { app: bmw3, folder: bmw, args: "com.emy.bmw com.aku.bmw.MainActivity bmw/app/build/outputs/apk/debug/app-debug.apk bmw 806x2400 240 3" }
+          - { app: bmw-lama, folder: bmw, mem: 2048, args: "com.emy.bmw com.aku.bmw.MainActivity bmw/app/build/outputs/apk/debug/app-debug.apk bmw 806x2400 240 lama" }
+          - { app: bmw-tanpa, folder: bmw, mem: 2048, args: "com.emy.bmw com.aku.bmw.MainActivity bmw/app/build/outputs/apk/debug/app-debug.apk bmw 806x2400 240 tanpa" }
+          - { app: bmw-ram, folder: bmw, mem: 6144, args: "com.emy.bmw com.aku.bmw.MainActivity bmw/app/build/outputs/apk/debug/app-debug.apk bmw 806x2400 240 3" }
+          - { app: bmw-tanpajem, folder: bmw, mem: 2048, args: "com.emy.bmw com.aku.bmw.MainActivity bmw/app/build/outputs/apk/debug/app-debug.apk bmw 806x2400 240 4" }
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
@@ -31,11 +31,13 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - run: sudo apt-get install -y -q imagemagick >/dev/null
       - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          GH_TOKEN: ${{ github.token }}
         with:
           api-level: 29
           arch: x86_64
           profile: pixel_xl
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -memory ${{ matrix.mem }}
           script: bash tools/trafik/uji.sh ${{ matrix.args }}
       - uses: actions/upload-artifact@v6
         if: always()
