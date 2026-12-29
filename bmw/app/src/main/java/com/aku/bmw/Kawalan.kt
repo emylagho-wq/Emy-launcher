@@ -227,6 +227,7 @@ class Kawalan(private val act: MainActivity) : FrameLayout(act) {
             ulang()
         }
         bahagian("Navigation")
+        suis("Light Map By Day", "Peta cerah waktu siang, gelap waktu malam", "peta_siang", true) { act.peta?.warnaPeta() }
         suis("Big Junction View", "Tunjuk simpang besar bila dah dekat nak belok", "simpang_besar", true)
         suis("Toll, R&R And Camera Alerts", "Suara bagitahu tol, R&R dan kamera AES di depan", "amaran_jalan", true)
         bahagian("Last Parking")

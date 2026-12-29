@@ -1,0 +1,157 @@
+{
+ "latar": {
+  "background-color": "#eceff0"
+ },
+ "guna-tanah": {
+  "fill-color": "#e6eaed"
+ },
+ "komersial": {
+  "fill-color": "#ebe7de"
+ },
+ "kampus": {
+  "fill-color": "#e9e6f0"
+ },
+ "taman": {
+  "fill-color": "#bfe3bd"
+ },
+ "padang": {
+  "fill-color": "#b3dcb2"
+ },
+ "sungai": {
+  "line-color": "#93c9ec"
+ },
+ "air": {
+  "fill-color": "#93c9ec"
+ },
+ "landasan": {
+  "line-color": "#c9ced8"
+ },
+ "laluan-kaki": {
+  "line-color": "#c4c9d2"
+ },
+ "jalan-kecil-tepi": {
+  "line-color": "#c9d0da"
+ },
+ "jalan-sedang-tepi": {
+  "line-color": "#aeb8c6"
+ },
+ "jalan-besar-tepi": {
+  "line-color": "#94a1b4"
+ },
+ "lebuhraya-tepi": {
+  "line-color": "#6d80a0"
+ },
+ "jalan-kecil": {
+  "line-color": "#ffffff"
+ },
+ "jalan-sedang": {
+  "line-color": "#d3dae4"
+ },
+ "jalan-besar": {
+  "line-color": "#b3bfcf"
+ },
+ "lebuhraya": {
+  "line-color": "#8fa3c0"
+ },
+ "rel": {
+  "line-color": "#a2a8b6"
+ },
+ "sempadan": {
+  "line-color": "#9298aa"
+ },
+ "lain": {
+  "line-color": "#6c93dc"
+ },
+ "laluan-tepi": {
+  "line-color": "#04664f"
+ },
+ "laluan": {
+  "line-color": "#0cbd8c"
+ },
+ "lepas": {
+  "line-color": "#a4acb8"
+ },
+ "hijau": {
+  "fill-color": [
+   "match",
+   [
+    "get",
+    "class"
+   ],
+   "wood",
+   "#bfe0bf",
+   [
+    "farmland",
+    "wetland"
+   ],
+   "#dbe9cf",
+   "#cbe6c6"
+  ]
+ },
+ "bangunan": {
+  "fill-extrusion-color": [
+   "interpolate",
+   [
+    "linear"
+   ],
+   [
+    "coalesce",
+    [
+     "get",
+     "render_height"
+    ],
+    4
+   ],
+   0,
+   "#dcdfe5",
+   40,
+   "#cdd3dd",
+   150,
+   "#bcc5d3"
+  ]
+ },
+ "nama-kecil": {
+  "text-color": "#5a6172",
+  "text-halo-color": "#ffffff"
+ },
+ "nama-besar": {
+  "text-color": "#3a4256",
+  "text-halo-color": "#ffffff"
+ },
+ "poi": {
+  "text-color": "#3f4658",
+  "text-halo-color": "#ffffff"
+ },
+ "tempat-ku": {
+  "text-color": "#3f4658",
+  "text-halo-color": "#ffffff"
+ },
+ "jenama": {
+  "text-color": "#20242e",
+  "text-halo-color": "#ffffff"
+ },
+ "jalan": {
+  "text-color": "#20242e",
+  "text-halo-color": "#ffffff"
+ },
+ "tempat-kecil": {
+  "text-color": "#5b6274",
+  "text-halo-color": "#ffffff"
+ },
+ "tempat": {
+  "text-color": "#262b38",
+  "text-halo-color": "#ffffff"
+ },
+ "negeri": {
+  "text-color": "#747b90",
+  "text-halo-color": "#ffffff"
+ },
+ "parkir": {
+  "text-color": "#20242e",
+  "text-halo-color": "#ffffff"
+ },
+ "hasil": {
+  "text-color": "#20242e",
+  "text-halo-color": "#ffffff"
+ }
+}

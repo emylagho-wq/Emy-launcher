@@ -34,6 +34,7 @@ import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
+import org.maplibre.android.style.layers.PaintPropertyValue
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -149,6 +150,8 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
     private var sedangSekitar = false
 
     private val kad = act.baris(true)
+    private var siang = false
+    private lateinit var hakcipta: android.widget.TextView
     private val namaJalan = act.teks("", 16, 0xFF1A2130.toInt(), true)
     private val pil = act.teks("Continue navigation", 17, Color.WHITE, true)
     private val kiri = act.baris(true, Gravity.CENTER_HORIZONTAL)
@@ -180,7 +183,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         MapLibre.getInstance(act.applicationContext)
         val o = MapLibreMapOptions.createFromAttributes(act)
             .logoEnabled(false).attributionEnabled(false).compassEnabled(false)
-            .foregroundLoadColor(0xFF1D1E2A.toInt())
+            .foregroundLoadColor(if (waktuSiang()) 0xFFECEFF0.toInt() else 0xFF1D1E2A.toInt())
             .camera(CameraPosition.Builder().target(penderia.terakhir().let { LatLng(it.latitude, it.longitude) }).zoom(16.0).tilt(60.0).build())
         mv = MapView(act, o)
         mv.onCreate(Bundle())
@@ -198,7 +201,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
             m.setMaxZoomPreference(19.5)
             m.setStyle(Style.Builder().fromJson(act.assets.open("peta.json").bufferedReader().use { it.readText() })) { s ->
                 gaya = s
-                gambar(s)
+                warnaPeta(true)
                 ringankan()
                 parkir()
                 trafikPeta()
@@ -289,6 +292,39 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
 
     private fun butang(res: Int, bila: (View) -> Unit) = act.ikon(res, 24, Rupa.PUTIH, 11, bila)
 
+    // Siang cerah, malam gelap: ikut syuruk dan maghrib (atau 7 pagi - 7 malam kalau zon solat belum dipilih)
+    private fun waktuSiang(): Boolean {
+        if (!act.tetapan("peta_siang", true)) return false
+        return when (Trafik.sifat("debug.waktu")) { "siang" -> true; "malam" -> false; else -> act.solat.siang }
+    }
+
+    fun warnaPeta(paksa: Boolean = false) {
+        val baru = waktuSiang()
+        if (baru == siang && !paksa) return
+        siang = baru
+        namaJalan.background = bentuk(if (siang) 0xF01E3358.toInt() else 0xE6E9ECF3.toInt(), 16)
+        namaJalan.setTextColor(if (siang) Color.WHITE else 0xFF1A2130.toInt())
+        hakcipta.setTextColor(if (siang) 0xFF5A6172.toInt() else 0xFF80839A.toInt())
+        skalaPeta.invalidate()
+        simpang.siang = siang
+        val s = gaya ?: return
+        gambar(s)
+        runCatching {
+            val cerah = JSONObject(aset("peta-siang.json"))
+            val asal = JSONObject(aset("peta.json")).getJSONArray("layers")
+            for (i in 0 until asal.length()) {
+                val l = asal.getJSONObject(i)
+                val w = cerah.optJSONObject(l.getString("id")) ?: continue
+                val lapis = s.getLayer(l.getString("id")) ?: continue
+                val dari = if (siang) w else l.getJSONObject("paint")
+                lapis.setProperties(*w.keys().asSequence().map { k ->
+                    val v = dari.get(k)
+                    PaintPropertyValue(k, if (v is org.json.JSONArray) Expression.raw(v.toString()) else v)
+                }.toList().toTypedArray())
+            }
+        }.onFailure { android.util.Log.w("Peta", "warna", it) }
+    }
+
     private fun binaUi() {
         // gelap di atas supaya bar status jelas
         addView(View(act).apply {
@@ -313,7 +349,8 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         kiri.addView(butang(R.drawable.ic_gps) { zumLaras = 0.0; sambung() })
         addView(kiri, fp(MUAT, MUAT, Gravity.START or Gravity.CENTER_VERTICAL, kiri = 16, atas = 56))
         addView(skalaPeta, fp(150, 26, Gravity.START or Gravity.BOTTOM, kiri = 80, bawah = 28))
-        addView(act.teks("© OpenStreetMap · OpenMapTiles · OpenFreeMap" + if (Trafik.kunci(act) != null) " · Traffic © TomTom" else "", 10, 0xFF80839A.toInt()), fp(MUAT, MUAT, Gravity.START or Gravity.BOTTOM, kiri = 18, bawah = 8))
+        hakcipta = act.teks("© OpenStreetMap · OpenMapTiles · OpenFreeMap" + if (Trafik.kunci(act) != null) " · Traffic © TomTom" else "", 10, 0xFF80839A.toInt())
+        addView(hakcipta, fp(MUAT, MUAT, Gravity.START or Gravity.BOTTOM, kiri = 18, bawah = 8))
 
         // kotak carian
         kotakCari.background = tekanan(bentuk(Rupa.KAD, 10))
@@ -1494,7 +1531,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
 
     private fun gambar(s: Style) {
         fun poi(n: String, res: Int, warna: Int) = s.addImage(n, lukis(26, 26) { c, p, k ->
-            p.color = 0xFF14161F.toInt()
+            p.color = if (siang) Color.WHITE else 0xFF14161F.toInt()
             c.drawCircle(13 * k, 13 * k, 13 * k, p)
             p.color = warna
             c.drawCircle(13 * k, 13 * k, 11.5f * k, p)
@@ -1601,7 +1638,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
             val n = listOf(5.0, 2.0, 1.0).map { it * asas }.first { it <= maks }
             val w = (n / mpp).toFloat()
             val y = height - 3.px.toFloat()
-            p.color = 0xFFB9BCD0.toInt()
+            p.color = if (siang) 0xFF4A5263.toInt() else 0xFFB9BCD0.toInt()
             p.strokeWidth = 1.5f.px.coerceAtLeast(1).toFloat()
             c.drawLine(1f, y, w, y, p)
             c.drawLine(1f, y, 1f, y - 5.px, p)

@@ -83,10 +83,9 @@ class Trafik(private val kunci: String, private val asas: String = ASAS) {
         const val ASAS = "https://api.tomtom.com"
 
         // Emulator ujian sahaja: pelayan olok-olok. Pada skrin sebenar sentiasa TomTom.
-        val ujian: String? by lazy {
-            if (Build.HARDWARE !in listOf("ranchu", "goldfish")) null
-            else runCatching { Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "debug.trafik") as String }.getOrNull()?.ifBlank { null }
-        }
+        fun sifat(n: String): String? = if (Build.HARDWARE !in listOf("ranchu", "goldfish")) null
+            else runCatching { Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, n) as String }.getOrNull()?.ifBlank { null }
+        val ujian: String? by lazy { sifat("debug.trafik") }
 
         fun kunci(ctx: Context): String? = ctx.simpan().getString("tt_kunci", null)
         fun buka(ctx: Context): Trafik? = kunci(ctx)?.let { Trafik(it, ujian ?: ASAS) }

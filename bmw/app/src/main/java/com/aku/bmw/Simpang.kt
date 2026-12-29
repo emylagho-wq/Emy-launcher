@@ -20,7 +20,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-// Simpang besar: gambar malam jalan sebenar di simpang seterusnya, dengan lorong yang patut diambil.
+// Simpang besar: gambar (siang atau malam) jalan sebenar di simpang seterusnya, dengan lorong yang patut diambil.
 @SuppressLint("ViewConstructor")
 class Simpang(private val act: Activity) : LinearLayout(act) {
     // Jalan sekitar: [lon, lat, lon, lat, ...] dan lebar dalam meter
@@ -31,6 +31,8 @@ class Simpang(private val act: Activity) : LinearLayout(act) {
     private val nama = act.teks("", 18, Color.WHITE, true, 2)
     private val gambar = Gambar()
     private val pandu = act.teks("", 17, 0xFF8FB4FF.toInt(), true)
+    var siang = false
+        set(v) { if (field != v) { field = v; gambar.semula() } }
     var langkah: Langkah? = null
         private set
 
@@ -85,7 +87,7 @@ class Simpang(private val act: Activity) : LinearLayout(act) {
         }
     }
 
-    // Pemandangan malam dari atas belakang kereta: jalan sebenar, lorong hijau yang patut diambil, papan tanda.
+    // Pemandangan dari atas belakang kereta: jalan sebenar, lorong hijau yang patut diambil, papan tanda.
     // Tanah dalam meter: x ke kanan, z ke hadapan, simpang di (0, 0).
     private inner class Gambar : View(act) {
         private var laluan: Laluan? = null
@@ -121,6 +123,9 @@ class Simpang(private val act: Activity) : LinearLayout(act) {
             latar = null
             invalidate()
         }
+
+        fun semula() { latar = null; invalidate() }
+        private fun w(cerah: Long, malam: Long) = (if (siang) cerah else malam).toInt()
 
         private fun susur(x: Langkah) = x.jenis == "off ramp" || x.jenis == "fork" || x.jenis == "merge" || x.arah.startsWith("slight")
 
@@ -238,27 +243,27 @@ class Simpang(private val act: Activity) : LinearLayout(act) {
         private fun lukisLatar(): Bitmap {
             val b = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             val c = Canvas(b)
-            val w = width.toFloat()
+            val lebar = width.toFloat()
             val t = height.toFloat()
             val m = g!!
             hy = t * 0.36f
-            f = w * 0.62f
+            f = lebar * 0.62f
             // langit dan tanah
             p.style = Paint.Style.FILL
-            p.shader = LinearGradient(0f, 0f, 0f, hy, 0xFF0C1022.toInt(), 0xFF2B2E46.toInt(), Shader.TileMode.CLAMP)
-            c.drawRect(0f, 0f, w, hy, p)
-            p.shader = LinearGradient(0f, hy, 0f, t, 0xFF1A2622.toInt(), 0xFF25352A.toInt(), Shader.TileMode.CLAMP)
-            c.drawRect(0f, hy, w, t, p)
+            p.shader = LinearGradient(0f, 0f, 0f, hy, w(0xFF5FA8E6, 0xFF0C1022), w(0xFFDCEBF6, 0xFF2B2E46), Shader.TileMode.CLAMP)
+            c.drawRect(0f, 0f, lebar, hy, p)
+            p.shader = LinearGradient(0f, hy, 0f, t, w(0xFFA9CF9A, 0xFF1A2622), w(0xFF8FC07F, 0xFF25352A), Shader.TileMode.CLAMP)
+            c.drawRect(0f, hy, lebar, t, p)
             p.shader = null
             val rawak = java.util.Random((m.mula * 7).toLong())
             // bangunan di ufuk
             var bx = -10f
-            while (bx < w) {
+            while (bx < lebar) {
                 val lb = (18 + rawak.nextInt(34)).px.toFloat()
                 val tb = (6 + rawak.nextInt(26)).px.toFloat()
-                p.color = 0xFF1C2033.toInt()
+                p.color = w(0xFFB9C6D6, 0xFF1C2033)
                 c.drawRect(bx, hy - tb, bx + lb, hy + 1, p)
-                p.color = 0xFFFFD98A.toInt()
+                p.color = w(0xFF93A5BC, 0xFFFFD98A)
                 for (q in 0 until 3) if (rawak.nextInt(3) > 0) {
                     val x = bx + rawak.nextFloat() * lb * 0.8f
                     val y = hy - rawak.nextFloat() * tb * 0.9f
@@ -283,7 +288,7 @@ class Simpang(private val act: Activity) : LinearLayout(act) {
             val keluar = bawah(pusat + 18)
             val lm = masuk?.second ?: 10f
             val lk = keluar?.second ?: 8f
-            for ((warna, tambah) in listOf(0xFF39424A.toInt() to 3.2f, 0xFFE9ECF2.toInt() to 0.55f, 0xFF2C2F38.toInt() to 0f)) {
+            for ((warna, tambah) in listOf(w(0xFFC3C2B8, 0xFF39424A) to 3.2f, 0xFFF4F6FA.toInt() to 0.55f, w(0xFF6B7280, 0xFF2C2F38) to 0f)) {
                 p.color = warna
                 for ((j, l, _) in jalan) c.drawPath(jalur(j, l + tambah), p)
                 val had = alih(la) { 0f }
@@ -353,10 +358,10 @@ class Simpang(private val act: Activity) : LinearLayout(act) {
             c.drawPath(anakPanah(m, ax, az), p)
             pokokDanLampu(c, jalan, la, max(lm, lk), rawak)
             // kabus di ufuk
-            p.shader = LinearGradient(0f, hy, 0f, hy + t * 0.10f, 0xAA2B2E46.toInt(), 0x002B2E46, Shader.TileMode.CLAMP)
-            c.drawRect(0f, hy, w, hy + t * 0.10f, p)
+            p.shader = LinearGradient(0f, hy, 0f, hy + t * 0.10f, w(0xAADCEBF6, 0xAA2B2E46), w(0x00DCEBF6, 0x002B2E46), Shader.TileMode.CLAMP)
+            c.drawRect(0f, hy, lebar, hy + t * 0.10f, p)
             p.shader = null
-            papan(c, m, w)
+            papan(c, m, lebar)
             return b
         }
 
@@ -399,6 +404,7 @@ class Simpang(private val act: Activity) : LinearLayout(act) {
                     c.drawRect(x - k * 0.07f, atas, x + k * 0.07f, y, p)
                     val hx = x - o[3] * k * 1.3f
                     c.drawRect(min(x, hx), atas, max(x, hx), atas + max(1f, k * 0.12f), p)
+                    if (siang) continue
                     p.shader = RadialGradient(hx, atas, max(2f, k * 2.2f), 0xCCFFE2A0.toInt(), 0x00FFE2A0, Shader.TileMode.CLAMP)
                     c.drawCircle(hx, atas, max(2f, k * 2.2f), p)
                     p.shader = null
@@ -406,10 +412,10 @@ class Simpang(private val act: Activity) : LinearLayout(act) {
                     c.drawCircle(hx, atas, max(1f, k * 0.28f), p)
                 } else {
                     val h = o[3]
-                    p.color = 0xFF2A2320.toInt()
+                    p.color = w(0xFF7A5C43, 0xFF2A2320)
                     c.drawRect(x - k * 0.15f, sy(z, h * 0.6f), x + k * 0.15f, y, p)
                     for ((n, q) in listOf(0f to 0.55f, -0.24f to 0.68f, 0.26f to 0.7f, 0.02f to 0.86f).withIndex()) {
-                        p.color = if (n == 3) 0xFF27402F.toInt() else if (n == 0) 0xFF16261C.toInt() else 0xFF1D3224.toInt()
+                        p.color = if (n == 3) w(0xFF6DB565, 0xFF27402F) else if (n == 0) w(0xFF3F8445, 0xFF16261C) else w(0xFF529C52, 0xFF1D3224)
                         c.drawCircle(x + q.first * h * k, sy(z, h * q.second), h * k * 0.27f, p)
                     }
                 }
@@ -436,11 +442,11 @@ class Simpang(private val act: Activity) : LinearLayout(act) {
             for (q in listOf(x - 14.px, x + lb * senarai.size + jarak + 11.px)) c.drawRect(q, y + 4.px, q + 3.px, sy(-undur + 26f), p)
             for ((nama, arah, terang) in senarai) {
                 val besar = Regex("lebuhraya|expressway|highway|\\bE\\d", RegexOption.IGNORE_CASE).containsMatchIn(nama)
-                p.color = if (besar) (if (terang) 0xFF0B7A43.toInt() else 0xFF1B4C36.toInt()) else if (terang) 0xFF1B4FB0.toInt() else 0xFF263F73.toInt()
+                p.color = if (besar) (if (terang) 0xFF0B7A43.toInt() else w(0xFF3E8A66, 0xFF1B4C36)) else if (terang) 0xFF1B4FB0.toInt() else w(0xFF5574AE, 0xFF263F73)
                 c.drawRoundRect(x, y, x + lb, y + t, 5.px.toFloat(), 5.px.toFloat(), p)
                 p.style = Paint.Style.STROKE
                 p.strokeWidth = 1.6f.px.toFloat().coerceAtLeast(1f)
-                p.color = if (terang) Color.WHITE else 0xFFAEB9D0.toInt()
+                p.color = if (terang) Color.WHITE else w(0xFFE6ECF8, 0xFFAEB9D0)
                 c.drawRoundRect(x + 2.5f.px, y + 2.5f.px, x + lb - 2.5f.px, y + t - 2.5f.px, 4.px.toFloat(), 4.px.toFloat(), p)
                 p.style = Paint.Style.FILL
                 // nama pada satu atau dua baris
@@ -469,11 +475,12 @@ class Simpang(private val act: Activity) : LinearLayout(act) {
             val m = g
             if (sedang === m) return
             sedang = m
+            val s = siang
             kotlin.concurrent.thread {
                 val b = runCatching { lukisLatar() }.onFailure { android.util.Log.w("Simpang", "lukis", it) }.getOrNull() ?: Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
                 post {
                     if (sedang === m) sedang = null
-                    if (g === m) latar = b
+                    if (g === m && s == siang) latar = b
                     invalidate()
                 }
             }

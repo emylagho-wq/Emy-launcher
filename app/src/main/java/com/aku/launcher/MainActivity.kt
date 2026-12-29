@@ -124,7 +124,7 @@ class MainActivity : Activity() {
             if (siap) paparKereta()
         }
         media = Media(this) { if (siap) utama.kemas() }
-        solat = Solat(this) { if (siap) { segarLampu(); utama.kemas(); if (kini == Halaman.SOLAT || kawalan.menu == Kawalan.Menu.SOLAT) kawalan.ulang() } }
+        solat = Solat(this) { if (siap) { segarLampu(); utama.kemas(); peta?.warnaPeta(); if (kini == Halaman.SOLAT || kawalan.menu == Kawalan.Menu.SOLAT) kawalan.ulang() } }
         suara = Suara(this)
         akar = FrameLayout(this)
         akar.setBackgroundColor(0xFF0E131A.toInt())

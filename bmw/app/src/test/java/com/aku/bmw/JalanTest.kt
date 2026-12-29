@@ -96,6 +96,14 @@ class JalanTest {
         JSONObject(Tol.mataPanah(3.0, 101.0, 45.0, 9.0))
     }
 
+    // Setiap warna siang mesti ada pasangan malam, supaya peta boleh bertukar dua hala
+    @Test fun warnaSiang() {
+        val s = JSONObject(File("src/main/assets/peta-siang.json").readText())
+        val a = JSONObject(File("src/main/assets/peta.json").readText()).getJSONArray("layers")
+        val m = (0 until a.length()).map { a.getJSONObject(it) }.associateBy { it.getString("id") }
+        for (k in s.keys()) for (q in s.getJSONObject(k).keys()) assertTrue("$k $q", m[k]!!.getJSONObject("paint").has(q))
+    }
+
     @Test fun panduLorong() {
         fun l(jenis: String, arah: String, keluar: Int = 0, vararg x: Boolean) = Arahan.lorong(Langkah(0.0, 0.0, jenis, arah, "", keluar, x.map { Lorong("straight", it) }))
         assertEquals("Use the left 2 lanes", l("fork", "slight left", 0, true, true, false)!!.teks)
