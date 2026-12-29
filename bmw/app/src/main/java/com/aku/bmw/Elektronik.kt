@@ -149,7 +149,9 @@ data class Ajar(val kunci: String, val gandaan: Double, val tambah: Double, val 
         // lama = calon daripada cubaan sebelum ini dengan nilai lain: hanya yang masih sepadan dikekalkan.
         fun calon(kini: Map<String, Double>, sebenar: Double, had: Double, lama: List<Ajar>? = null): List<Ajar> {
             if (lama != null) return lama.filter { a -> kini[a.kunci]?.let { abs(a.nilai(it) - sebenar) <= had } == true }
-            return kini.filter { it.value != 0.0 }.flatMap { (k, m) -> BIASA.filter { (g, t) -> abs(m * g + t - sebenar) <= had }.map { (g, t) -> Ajar(k, g, t, m) } }
+            // ofset hanya untuk suhu: bagi RPM ia tak dapat dibezakan daripada nilai sebenar
+            val skala = if (had >= 20) BIASA.filter { it.second == 0.0 } else BIASA
+            return kini.filter { it.value != 0.0 }.flatMap { (k, m) -> skala.filter { (g, t) -> abs(m * g + t - sebenar) <= had }.map { (g, t) -> Ajar(k, g, t, m) } }
         }
 
         // tutup, buka, tutup semula: isyarat pintu ialah yang berubah dan kemudian pulang ke nilai asal
