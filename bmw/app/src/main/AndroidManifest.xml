@@ -18,6 +18,7 @@
         android:icon="@mipmap/ikon"
         android:label="BMW Launcher"
         android:largeHeap="true"
+        android:networkSecurityConfig="@xml/rangkaian"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity
             android:name=".MainActivity"

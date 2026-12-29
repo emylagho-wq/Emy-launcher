@@ -24,6 +24,10 @@ AYAT |= {
     'bulatan': 'Enter the roundabout.', 'pusing': 'Make a U-turn.', 'terus': 'Continue straight.', 'tiba': 'You will arrive at your destination.',
     'mula': 'Starting route guidance.', 'semula': 'Recalculating route.', 'sampai': 'You have arrived at your destination.',
 }
+PULUH = {2: 'twenty', 3: 'thirty', 4: 'forty', 5: 'fifty'}
+AYAT |= {'jem': 'heavy traffic ahead.', 'tutup': 'the road is closed.', 'laju': 'A faster route is available.', 'tukar': 'Switching to the faster route.', 'anggar': 'You should arrive around', 'am': 'A M.', 'pm': 'P M.'}
+AYAT |= {f'j{n}': s for n, s in enumerate([*SATU[1:], 'eleven', 'twelve'], 1)}
+AYAT |= {f't{n:02}': 'oh five' if n == 5 else 'ten' if n == 10 else 'fifteen' if n == 15 else PULUH[n // 10] + (' five' if n % 10 else '') for n in range(5, 60, 5)}
 for k, s in (('kiri', 'left'), ('kanan', 'right')):
     AYAT |= {f'belok_{k}': f'Turn {s}.', f'ikut_{k}': f'Keep {s}.', f'susur_{k}': f'Take the exit on the {s}.'}
 
@@ -68,7 +72,8 @@ def main():
         return nama, ayat, f, hilang, len(a) / SR
 
     with ThreadPoolExecutor(4) as ex:
-        for nama, ayat, f, hilang, t in ex.map(jana, AYAT.items()): print(f'{nama:10} {t:.2f}s {ayat} | {f}', '| TIADA:' + ''.join(hilang) if hilang else '')
+        hanya = set(sys.argv[4].split(',')) if len(sys.argv) > 4 else AYAT.keys()        # pilihan: jana klip tertentu sahaja
+        for nama, ayat, f, hilang, t in ex.map(jana, [(k, v) for k, v in AYAT.items() if k in hanya]): print(f'{nama:10} {t:.2f}s {ayat} | {f}', '| TIADA:' + ''.join(hilang) if hilang else '')
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i',
                     'aevalsrc=0.22*sin(2*PI*880*t)*exp(-9*t)+0.22*gte(t\\,0.12)*sin(2*PI*1318.5*t)*exp(-9*(t-0.12)):s=24000:d=0.42',
                     '-af', 'afade=in:d=0.008,afade=out:st=0.34:d=0.08', '-c:a', 'libvorbis', '-q:a', '5', str(keluar / 'ting.ogg')], check=True)

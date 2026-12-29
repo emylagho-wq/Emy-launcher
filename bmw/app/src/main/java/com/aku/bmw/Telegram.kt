@@ -84,7 +84,7 @@ class Telegram(private val token: String, private val asas: String = "https://ap
 
 // Laman kecil dalam player supaya token boleh ditampal dari phone. Hidup hanya semasa tetingkap persediaan dibuka,
 // dan hanya untuk orang yang mengimbas QR (laluan rahsia).
-class LamanTelegram(private val kod: String, alamat: InetAddress? = null, private val terima: (String) -> String) {
+open class LamanTelegram(private val kod: String, alamat: InetAddress? = null, private val terima: (String) -> String) {
     private val pintu = ServerSocket(0, 8, alamat)
     val port get() = pintu.localPort
 
@@ -124,17 +124,21 @@ class LamanTelegram(private val kod: String, alamat: InetAddress? = null, privat
         val d = ByteArray(panjang.coerceIn(0, 8000))
         var n = 0
         while (n < d.size) { val r = i.read(d, n, d.size - n); if (r < 0) break; n += r }
-        val t = Telegram.token(URLDecoder.decode(String(d, 0, n).substringAfter("t=", ""), "UTF-8"))
-        val h = if (t == null) borang("Token tak jumpa. Salin mesej BotFather yang ada nombor panjang.") else try {
+        jawab(s, "200 OK", tampal(URLDecoder.decode(String(d, 0, n).substringAfter("t=", ""), "UTF-8")))
+    }
+
+    // Teks yang ditampal dari phone -> laman balasan
+    protected open fun tampal(teks: String): String {
+        val t = Telegram.token(teks)
+        return if (t == null) borang("Token tak jumpa. Salin mesej BotFather yang ada nombor panjang.") else try {
             val nama = terima(t)
             "<h2>Token betul</h2><p>Satu langkah lagi: tekan butang ni, lepas tu tekan <b>START</b> dalam Telegram.</p><a class=b href=\"https://t.me/$nama?start=$kod\">Buka bot aku</a>"
         } catch (e: Telegram.Ralat) {
             borang(e.message!!)
         }
-        jawab(s, "200 OK", h)
     }
 
-    private fun borang(ralat: String) = """${if (ralat.isEmpty()) "" else "<p class=r>$ralat</p>"}
+    protected open fun borang(ralat: String) = """${if (ralat.isEmpty()) "" else "<p class=r>$ralat</p>"}
 <h2>1. Buat bot</h2><p>Buka BotFather, tekan Start, dan hantar <b>/newbot</b>. Bagi apa-apa nama. Nama kedua mesti habis dengan <b>bot</b>, contohnya <b>bmwku123_bot</b>.</p>
 <a class=b href="https://t.me/BotFather">Buka BotFather</a>
 <h2>2. Tampal di sini</h2><p>BotFather akan balas mesej yang ada token. Salin seluruh mesej tu dan tampal.</p>
@@ -151,4 +155,25 @@ class LamanTelegram(private val kod: String, alamat: InetAddress? = null, privat
         o.write(b)
         o.flush()
     }
+}
+
+// Laman yang sama untuk kunci trafik TomTom
+class LamanTrafik(kod: String, alamat: InetAddress? = null, private val terima: (String) -> Unit) : LamanTelegram(kod, alamat, { "" }) {
+    override fun tampal(teks: String): String {
+        val k = Trafik.cariKunci(teks) ?: return borang("Kunci tak jumpa. Salin kunci panjang dari laman TomTom.")
+        return try {
+            terima(k)
+            "<h2>Siap!</h2><p>Trafik dah hidup pada skrin kereta. Boleh tutup laman ni.</p>"
+        } catch (e: Trafik.Ralat) {
+            borang(e.message!!)
+        }
+    }
+
+    override fun borang(ralat: String) = """${if (ralat.isEmpty()) "" else "<p class=r>$ralat</p>"}
+<h2>1. Buat akaun percuma</h2><p>Daftar di laman TomTom Developer. Tak perlu kad kredit.</p>
+<a class=b href="https://developer.tomtom.com/" target=_blank>Buka TomTom</a>
+<h2>2. Salin kunci</h2><p>Lepas log masuk, buka bahagian <b>API Keys</b> dan salin kunci panjang di situ. Kalau belum ada, tekan butang untuk buat yang baru.</p>
+<h2>3. Tampal di sini</h2>
+<form method=post><textarea name=t rows=3 autocomplete=off autocapitalize=off spellcheck=false></textarea><button class=b>Hantar ke player</button></form>
+<p class=k>Jangan bagi kunci ni pada orang lain.</p>"""
 }

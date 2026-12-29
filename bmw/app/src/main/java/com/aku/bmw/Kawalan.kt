@@ -214,6 +214,18 @@ class Kawalan(private val act: MainActivity) : FrameLayout(act) {
         bahagian("Driving Assistance")
         suis("Speed Alert", "Bunyi bila melebihi ${act.hadLaju} km/h", "amaran_laju", true)
         pergi("Trip Computer", "Jarak, masa, laju dan data enjin") { buka(Menu.TRIP) }
+        bahagian("Traffic")
+        val tt = Trafik.kunci(act) != null
+        if (tt) {
+            suis("Show Traffic On Map", "Jalan jem diwarnakan kuning, oren dan merah", "trafik_peta", true) { act.peta?.trafikPeta() }
+            suis("Auto Switch To Faster Route", "Tukar jalan sendiri tanpa tanya bila ada jalan lebih laju", "trafik_auto", false)
+        }
+        pergi(if (tt) "Change TomTom Key" else "Connect Traffic", if (tt) "Trafik hidup. Laluan disemak setiap 3 minit" else "Sekali sahaja, percuma: scan QR dengan phone") { sediaTrafik() }
+        if (tt) pergi("Disconnect Traffic", "Padam kunci dari player ini") {
+            s.edit().remove("tt_kunci").apply()
+            act.peta?.trafikPeta()
+            ulang()
+        }
         bahagian("Last Parking")
         suis("Save Last Parking", "Simpan bila kunci dimatikan, atau selepas berhenti 4 minit", "parkir", true) { act.aturServis(); ulang() }
         val r = act.parkirAkhir()
@@ -237,6 +249,29 @@ class Kawalan(private val act: MainActivity) : FrameLayout(act) {
         val w = m.width
         val b = android.graphics.Bitmap.createBitmap(IntArray(w * m.height) { if (m[it % w, it / w]) Color.BLACK else Color.WHITE }, w, m.height, android.graphics.Bitmap.Config.ARGB_8888)
         return android.graphics.Bitmap.createScaledBitmap(b, w * 8, m.height * 8, false)
+    }
+
+    fun sediaTrafik() {
+        val alamat = Telegram.alamat() ?: return Toast.makeText(act, "Sambung player ke hotspot phone kau dulu", Toast.LENGTH_LONG).show()
+        val kod = Telegram.kodRawak()
+        var d: android.app.AlertDialog? = null
+        val laman = LamanTrafik(kod) { k ->
+            Trafik(k, Trafik.ujian ?: Trafik.ASAS).uji()
+            s.edit().putString("tt_kunci", k).commit()
+            act.runOnUiThread {
+                d?.dismiss()
+                act.peta?.trafikPeta()
+                Toast.makeText(act, "Trafik dah hidup", Toast.LENGTH_LONG).show()
+                if (menu == Menu.MEMANDU) ulang()
+            }
+        }
+        val b = act.baris()
+        b.ruang(24, 14)
+        b.addView(android.widget.ImageView(act).apply { setImageBitmap(qr("http://$alamat:${laman.port}/$kod")) }, lp(250, 250))
+        b.addView(act.teks("1. Player mesti guna hotspot phone kau, atau wifi yang sama.\n\n2. Scan QR ni dengan kamera phone, dan ikut langkah di situ.\n\n3. Jangan tutup tetingkap ni sampai siap.", 17, 0xFF30343C.toInt(), baris = 12), lp(0, MUAT, 1f, kiri = 22))
+        d = android.app.AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert).setView(b).setNegativeButton("Close", null).setCancelable(false).create()
+        d.setOnDismissListener { laman.tutup() }
+        d.show()
     }
 
     // Phone membuka laman kecil dalam player, menampal token, kemudian menekan Start pada bot

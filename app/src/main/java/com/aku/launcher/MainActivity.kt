@@ -688,6 +688,7 @@ class MainActivity : Activity() {
         }
     }
 
+    fun sediaTrafik() = kawalan.sediaTrafik()
     fun aturServis() = PanduServis.atur(this, peta?.nav, tetapan("parkir", true) && checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
 
     private fun jagaParkir(l: Location) {

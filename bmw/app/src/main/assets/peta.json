@@ -47,6 +47,20 @@
     "type": "FeatureCollection",
     "features": []
    }
+  },
+  "lain": {
+   "type": "geojson",
+   "data": {
+    "type": "FeatureCollection",
+    "features": []
+   }
+  },
+  "jem": {
+   "type": "geojson",
+   "data": {
+    "type": "FeatureCollection",
+    "features": []
+   }
   }
  },
  "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
@@ -790,6 +804,39 @@
    }
   },
   {
+   "id": "lain",
+   "type": "line",
+   "source": "lain",
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#6f8fce",
+    "line-opacity": 0.85,
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     6,
+     3,
+     12,
+     5,
+     15,
+     8,
+     17,
+     14.5,
+     19,
+     28
+    ]
+   }
+  },
+  {
    "id": "laluan-tepi",
    "type": "line",
    "source": "laluan",
@@ -831,6 +878,51 @@
    },
    "paint": {
     "line-color": "#1fd6ae",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     6,
+     3,
+     12,
+     5,
+     15,
+     8,
+     17,
+     14.5,
+     19,
+     28
+    ]
+   }
+  },
+  {
+   "id": "jem",
+   "type": "line",
+   "source": "jem",
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": [
+     "match",
+     [
+      "get",
+      "tahap"
+     ],
+     1,
+     "#f2b632",
+     2,
+     "#f07a2a",
+     3,
+     "#e23b36",
+     "#8c1822"
+    ],
     "line-width": [
      "interpolate",
      [

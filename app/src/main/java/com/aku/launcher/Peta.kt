@@ -44,9 +44,13 @@ import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.offline.OfflineManager
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.android.style.sources.TileSet
+import org.maplibre.android.style.sources.VectorSource
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -75,6 +79,17 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
     private var ikut = true
     private var zumLaras = 0.0
     private var pilihan: Laluan? = null
+    private var semuaPilihan = emptyList<Laluan>()
+
+    // trafik semasa navigasi: disemak setiap 3 minit
+    private var semakAkhir = 0L
+    private var sedangSemak = false
+    private var cadangan: Laluan? = null
+    private var cadanganJimat = 0.0
+    private var cadanganHingga = 0.0            // meter pada laluan semasa: selepas ini dah terlepas simpang
+    private var cadanganTamat = 0L
+    private var tolakPada = -TOLAK
+    private var tolakJimat = 0.0
     private var sedangLaluan = false
     private var cubaLagi = 0L
     private var tersentuh = 0L
@@ -174,6 +189,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
                 gambar(s)
                 ringankan()
                 parkir()
+                trafikPeta()
                 penderia.terakhir().let { muatSekitar(it.latitude, it.longitude) }
                 penderia.terakhir().let { if (!adaPos) letak(it.latitude, it.longitude, 0.0) }
                 lukisLaluan()
@@ -284,7 +300,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         kiri.addView(butang(R.drawable.ic_gps) { zumLaras = 0.0; sambung() })
         addView(kiri, fp(MUAT, MUAT, Gravity.START or Gravity.CENTER_VERTICAL, kiri = 16, atas = 56))
         addView(skalaPeta, fp(150, 26, Gravity.START or Gravity.BOTTOM, kiri = 80, bawah = 28))
-        addView(act.teks("© OpenStreetMap · OpenMapTiles · OpenFreeMap", 10, 0xFF80839A.toInt()), fp(MUAT, MUAT, Gravity.START or Gravity.BOTTOM, kiri = 18, bawah = 8))
+        addView(act.teks("© OpenStreetMap · OpenMapTiles · OpenFreeMap" + if (Trafik.kunci(act) != null) " · Traffic © TomTom" else "", 10, 0xFF80839A.toInt()), fp(MUAT, MUAT, Gravity.START or Gravity.BOTTOM, kiri = 18, bawah = 8))
 
         // kotak carian
         kotakCari.background = tekanan(bentuk(Rupa.KAD, 10))
@@ -392,6 +408,10 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         val lalu = act.teks("", 16, Color.WHITE, true)
         val laluIkon = act.ikon(R.drawable.ic_m_terus, 20)
         val barisLalu = act.baris(graviti = Gravity.CENTER)
+        val jem = act.teks("", 16, Color.WHITE, true, 2)
+        val cad = act.baris(true)
+        val cadTajuk = act.teks("Faster route", 19, Color.WHITE, true)
+        val cadIsi = act.teks("", 15, 0xFFD5E6FF.toInt(), baris = 2)
         val tiba = act.teks("", 18, Color.WHITE, true)
         val masa = act.teks("", 18, Color.WHITE, true)
         val baki = act.teks("", 18, Color.WHITE, true)
@@ -413,11 +433,27 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
             barisLalu.addView(lalu)
             barisLalu.addView(laluIkon, lp(20, 20, kiri = 8))
             luar.addView(barisLalu, lp(PENUH, 36))
+            jem.gravity = Gravity.CENTER
+            jem.ruang(12, 7)
+            luar.addView(jem, lp(PENUH, MUAT))
             val b = act.baris()
             for ((v, k) in listOf(tiba to "arrival", masa to "", baki to "")) b.addView(v.apply { gravity = Gravity.CENTER; contentDescription = k }, lp(0, 48, 1f))
             b.addView(butang(R.drawable.ic_tutup) { tamat() })
             luar.addView(b, lp(PENUH, 48))
             kad.addView(luar, lp(PENUH, MUAT))
+            cad.background = bentuk(0xFF164A9C.toInt(), 8)
+            cad.ruang(16, 12)
+            cad.addView(cadTajuk)
+            cad.addView(cadIsi, lp(PENUH, MUAT, atas = 4))
+            val c = act.baris()
+            for ((n, w, f) in listOf(Triple("Switch", 0xFF1E8E5A.toInt()) { tukarLaluan() }, Triple("Keep", 0xFF34435C.toInt()) { tolakCadangan() }))
+                c.addView(act.teks(n, 17, Color.WHITE, true).apply {
+                    gravity = Gravity.CENTER
+                    background = tekanan(bentuk(w, 8))
+                    setOnClickListener { f() }
+                }, lp(0, 46, 1f, kiri = if (n == "Keep") 10 else 0))
+            cad.addView(c, lp(PENUH, MUAT, atas = 10))
+            kad.addView(cad, lp(PENUH, MUAT, atas = 8))
         }
     }
 
@@ -433,11 +469,44 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
             k.lalu.text = "Then ${Geo.teks(s.mula - l.mula)}"
             k.laluIkon.setImageResource(Arahan.ikon(s))
         }
-        k.tiba.text = SimpleDateFormat("HH:mm", Locale.US).format(Date(System.currentTimeMillis() + (n.bakiMasa * 1000).toLong()))
+        k.tiba.text = tibaPada(n.bakiMasa)
         k.masa.text = Geo.masa(n.bakiMasa)
+        k.masa.setTextColor(if (!n.laluan.trafik) Color.WHITE else warnaLambat(n.bakiLambat))
+        val j = n.jemDepan()
+        k.jem.visibility = if (j == null) View.GONE else View.VISIBLE
+        if (j != null) {
+            k.jem.setBackgroundColor(if (j.tutup || j.tahap == 3) 0xFFB3261E.toInt() else 0xFFB65A12.toInt())
+            k.jem.text = (if (j.tutup) "Road closed" else "Traffic jam") + (if (j.dari - n.di > 150) " in ${Geo.teks(j.dari - n.di)}" else " here") +
+                if (!j.tutup && j.lambat >= 60) "  ·  +${Geo.masa(j.lambat)}" else ""
+        }
+        val c = cadangan
+        k.cad.visibility = if (c == null) View.GONE else View.VISIBLE
+        if (c != null) {
+            k.cadTajuk.text = if (c.tersekat) "Road blocked ahead" else "Faster route  ·  save ${Geo.masa(cadanganJimat)}"
+            k.cadIsi.text = "Arrive ${tibaPada(c.masa)}" + if (c.melalui.isBlank()) "" else "  ·  via ${c.melalui}"
+        }
         k.baki.text = Geo.teks(n.bakiJarak)
         kemajuan.t = (n.di / max(1.0, n.laluan.jarak)).toFloat()
         kemajuan.invalidate()
+    }
+
+    private fun tibaPada(saat: Double) = SimpleDateFormat("HH:mm", Locale.US).format(Date(System.currentTimeMillis() + (saat * 1000).toLong()))
+    private fun warnaLambat(s: Double) = if (s < 60) 0xFF5BE39A.toInt() else if (s < 600) 0xFFFFB648.toInt() else 0xFFFF7A6E.toInt()
+
+    // Satu pilihan laluan: masa, jarak, waktu sampai dan jem
+    private fun barisPilihan(t: Tempat, l: Laluan) = act.baris().apply {
+        background = tekanan(bentuk(if (l === pilihan) 0xFF1B4038.toInt() else Rupa.JUBIN, 8))
+        ruang(12, 0)
+        val k = act.baris(true)
+        k.addView(act.teks("${Geo.masa(l.masa)}  ·  ${Geo.teks(l.jarak)}", 18, 0xFF38E0B8.toInt(), true))
+        k.addView(act.teks("Arrive ${tibaPada(l.masa)}" + if (l.melalui.isBlank()) "" else "  ·  via ${l.melalui}", 13, Rupa.PUDAR), lp(MUAT, MUAT, atas = 3))
+        addView(k, lp(0, MUAT, 1f))
+        addView(act.teks(if (l.tersekat || l.jem.any { it.tutup }) "Closed" else if (l.lambat >= 60) "+${Geo.masa(l.lambat)}" else "Clear", 15, warnaLambat(if (l.jem.any { it.tutup }) 999.0 else l.lambat), true))
+        setOnClickListener {
+            pilihan = l
+            kadPratonton(t, l)
+            lukisLaluan()
+        }
     }
 
     private fun kadPratonton(t: Tempat, l: Laluan?, ralat: Boolean = false) {
@@ -451,15 +520,19 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         a.addView(butang(R.drawable.ic_tutup) { batalPratonton() })
         b.addView(a, lp(PENUH, MUAT))
         if (t.alamat.isNotBlank()) b.addView(act.teks(t.alamat, 14, Rupa.PUDAR, baris = 2), lp(PENUH, MUAT, atas = 4))
-        b.addView(
+        if (l != null && l.trafik) for (x in semuaPilihan) b.addView(barisPilihan(t, x), lp(PENUH, 54, atas = 8))
+        else b.addView(
             act.teks(
                 when {
-                    l != null -> "${Geo.masa(l.masa)}  ·  ${Geo.teks(l.jarak)}"
+                    l != null -> "${Geo.masa(l.masa)}  ·  ${Geo.teks(l.jarak)}  ·  ${tibaPada(l.masa)}"
                     ralat -> "Laluan tak dapat dikira. Semak internet."
                     else -> "Mengira laluan…"
                 }, if (ralat) 15 else 22, if (ralat) 0xFFFFB4A8.toInt() else 0xFF38E0B8.toInt(), true, 2
             ), lp(PENUH, MUAT, atas = 14)
         )
+        if (l != null && !l.trafik) b.addView(act.teks(if (Trafik.kunci(act) == null) "Traffic belum dihidupkan. Tekan untuk set." else "Tanpa trafik: ${ralatTrafik ?: "TomTom tak menjawab"}", 14, 0xFFFFB648.toInt(), baris = 2).apply {
+            if (Trafik.kunci(act) == null) setOnClickListener { act.sediaTrafik() }
+        }, lp(PENUH, MUAT, atas = 8))
         b.addView(act.teks(if (ralat) "Try again" else "Start", 19, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
             alpha = if (l != null || ralat) 1f else 0.4f
@@ -755,11 +828,112 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
 
     // ===== Laluan =====
 
+    private var ralatTrafik: String? = null
+
+    // Utas latar. Ikut trafik kalau kunci TomTom ada; kalau gagal, laluan biasa tanpa trafik.
+    private fun kiraLaluan(lat: Double, lon: Double, arah: Float?, t: Tempat, lain: Int = 0): List<Laluan> {
+        Trafik.buka(act)?.let { k ->
+            runCatching { k.laluan(lat, lon, arah, t, lain) }.onSuccess { ralatTrafik = null; return it }.onFailure { ralatTrafik = (it as? Trafik.Ralat)?.message }
+        }
+        return listOf(Servis.laluan(lat, lon, arah, t))
+    }
+
+    // Warna jem pada semua jalan
+    fun trafikPeta() {
+        val s = gaya ?: return
+        s.removeLayer("trafik")
+        s.removeSource("trafik")
+        val k = Trafik.kunci(act)
+        if (k == null || !act.tetapan("trafik_peta", true)) return
+        val t = TileSet("2.1.0", Trafik.petak(k))
+        t.minZoom = 6f
+        t.maxZoom = 16f
+        s.addSource(VectorSource("trafik", t))
+        val sebelah = { n: Double -> """["case",["==",["get","traffic_road_coverage"],"one_side"],$n,0]""" }
+        s.addLayerBelow(
+            LineLayer("trafik", "trafik").withSourceLayer("Traffic flow")
+                .withFilter(Expression.raw("""["any",["==",["get","road_closure"],true],["<",["to-number",["get","traffic_level"],1],0.75]]"""))
+                .withProperties(
+                    PropertyFactory.lineColor(Expression.raw("""["case",["==",["get","road_closure"],true],"#7a1420",["step",["to-number",["get","traffic_level"],1],"#a3161b",0.15,"#e23b36",0.4,"#f07a2a",0.6,"#f2b632"]]""")),
+                    PropertyFactory.lineWidth(Expression.raw("""["interpolate",["exponential",1.5],["zoom"],6,1,12,2.5,15,4.5,17,9,19,20]""")),
+                    // pandu sebelah kiri: setiap arah di sebelah kiri garis tengah
+                    PropertyFactory.lineOffset(Expression.raw("""["interpolate",["exponential",1.5],["zoom"],11,${sebelah(-1.0)},15,${sebelah(-2.5)},17,${sebelah(-5.5)},19,${sebelah(-12.0)}]""")),
+                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND)
+                ), "lain"
+        )
+    }
+
+    private fun semakTrafik(n: Navigasi) {
+        val kini = SystemClock.uptimeMillis()
+        if (cadangan != null && (kini > cadanganTamat || n.di > cadanganHingga)) tolakCadangan(false)
+        if (sedangSemak || sedangLaluan || cadangan != null || n.luar > 45 || n.bakiJarak < 1500 || kini - semakAkhir < if (Trafik.ujian == null) 180_000L else 15_000L) return
+        val k = Trafik.buka(act) ?: return
+        semakAkhir = kini
+        sedangSemak = true
+        val di = n.di
+        val arah = n.arahJalan.toFloat()
+        val (la, lo) = n.baki()
+        latar({ if (n.laluan.trafik) k.semak(la, lo, n.laluan.tuju) else k.laluan(la[0], lo[0], arah, n.laluan.tuju).let { Semakan(it[0], null) } }) { r ->
+            sedangSemak = false
+            if (r == null || nav !== n) return@latar
+            if (!n.laluan.trafik) {                 // bermula tanpa trafik: tukar kepada laluan yang tahu jem
+                ganti(r.kini)
+                return@latar
+            }
+            n.kemasTrafik(r.kini, di)
+            val l = r.lain
+            if (l != null) {
+                val jimat = r.kini.masa - l.masa
+                val pernah = kini - tolakPada < TOLAK && jimat < tolakJimat + 180
+                if (l.tersekat || jimat >= 60 && !pernah) {
+                    cadangan = l
+                    cadanganJimat = jimat
+                    cadanganHingga = di + (if (l.cabang > 0) l.cabang else 400.0) - 60
+                    cadanganTamat = SystemClock.uptimeMillis() + 45_000L
+                    if (act.tetapan("trafik_auto", false)) tukarLaluan()
+                    else suara.cakap(listOf("laju"), "A faster route is available, saving ${max(1, (jimat / 60).roundToInt())} minutes")
+                }
+            }
+            if (nav === n) {
+                lukisLaluan()
+                kadNavigasi(n)
+            }
+        }
+    }
+
+    private fun tukarLaluan() {
+        val l = cadangan ?: return
+        cadangan = null
+        suara.cakap(listOf("tukar"), "Switching to the faster route")
+        ganti(l)
+    }
+
+    private fun tolakCadangan(oleh: Boolean = true) {
+        if (cadangan == null) return
+        cadangan = null
+        tolakPada = SystemClock.uptimeMillis()
+        tolakJimat = cadanganJimat
+        lukisLaluan()
+        if (oleh) nav?.let { kadNavigasi(it) }
+    }
+
+    // Tukar laluan tanpa menghentikan navigasi
+    private fun ganti(l: Laluan) {
+        cadangan = null
+        nav = Navigasi(l)
+        semakAkhir = SystemClock.uptimeMillis()
+        penderia.lokasi?.let { p -> nav?.kemas(p.latitude, p.longitude, if (p.hasBearing() && p.speed > 2.5f) p.bearing else null, if (p.hasAccuracy()) p.accuracy else 20f) }
+        lukisLaluan()
+        segarUi()
+    }
+
     fun pratonton(t: Tempat) {
         papanKekunci(false)
         panel.visibility = View.GONE
         nav = null
+        cadangan = null
         pilihan = null
+        semuaPilihan = emptyList()
         ikut = false
         keadaan = Keadaan.PRATONTON
         kadPratonton(t, null)
@@ -769,8 +943,10 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         segarUi()
         val p = penderia.terakhir()
         val id = ++carian
-        latar({ Servis.laluan(p.latitude, p.longitude, null, t) }) { l ->
+        latar({ kiraLaluan(p.latitude, p.longitude, null, t, 2) }) { r ->
             if (id != carian || keadaan != Keadaan.PRATONTON) return@latar
+            val l = r?.firstOrNull()
+            semuaPilihan = r.orEmpty()
             pilihan = l
             kadPratonton(t, l, l == null)
             lukisLaluan()
@@ -789,6 +965,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
     private fun batalPratonton() {
         carian++
         pilihan = null
+        semuaPilihan = emptyList()
         keadaan = Keadaan.BIASA
         titik("tuju", emptyList())
         hasil(emptyList())
@@ -801,12 +978,17 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         val baru = (listOf(t) + sejarah().filter { it.nama != t.nama || Geo.jarak(it.lat, it.lon, t.lat, t.lon) > 100 }).take(12)
         act.simpan().edit().putString("sejarah", JSONArray(baru.map { it.json().toString() }).toString()).apply()
         pilihan = null
+        semuaPilihan = emptyList()
+        cadangan = null
+        tolakPada = -TOLAK
+        semakAkhir = SystemClock.uptimeMillis()
         hasil(emptyList())
         nav = Navigasi(l)
         keadaan = Keadaan.NAVIGASI
         kn = null
         zumLaras = 0.0
-        suara.cakap(listOf("mula"), "Starting route guidance")
+        val w = java.util.Calendar.getInstance().apply { add(java.util.Calendar.SECOND, l.masa.toInt()) }.let { Arahan.waktu(it.get(java.util.Calendar.HOUR_OF_DAY), it.get(java.util.Calendar.MINUTE)) }
+        suara.cakap(listOf("mula") + w.klip, "Starting route guidance. ${w.ayat}")
         penderia.lokasi?.let { lokasi(it) }
         lukisLaluan()
         sambung()
@@ -814,6 +996,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
 
     fun tamat() {
         nav = null
+        cadangan = null
         kn = null
         keadaan = Keadaan.BIASA
         titik("tuju", emptyList())
@@ -841,15 +1024,13 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         suara.cakap(listOf("semula"), "Recalculating route")
         latar({
             // cuba ikut arah kereta dulu; kalau tiada jalan sepadan, tanpa arah
-            runCatching { Servis.laluan(l.latitude, l.longitude, arah, n.laluan.tuju) }
-                .getOrElse { Servis.laluan(l.latitude, l.longitude, null, n.laluan.tuju) }
+            runCatching { kiraLaluan(l.latitude, l.longitude, arah, n.laluan.tuju) }
+                .getOrElse { kiraLaluan(l.latitude, l.longitude, null, n.laluan.tuju) }.first()
         }) { r ->
             sedangLaluan = false
             cubaLagi = SystemClock.uptimeMillis() + if (r == null) 10_000L else 4_000L
             if (r != null && nav === n) {
-                nav = Navigasi(r)
-                lukisLaluan()
-                segarUi()
+                ganti(r)
             }
         }
     }
@@ -872,13 +1053,13 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
                 r = n.arahJalan
                 diLaluan = true
             }
-            n.sebut(l.speed * 3.6f)?.let { s -> suara.cakap(s.klip, s.ayat) }
+            (n.sebut(l.speed * 3.6f) ?: n.sebutJem())?.let { s -> suara.cakap(s.klip, s.ayat) }
             if (n.sampai) {
                 suara.cakap(listOf("sampai"), "You have arrived at your destination")
                 Toast.makeText(act, "Sampai: ${n.laluan.tuju.nama}", Toast.LENGTH_LONG).show()
                 tamat()
             } else {
-                if (n.sesat) kiraSemula(l)
+                if (n.sesat) kiraSemula(l) else semakTrafik(n)
                 kemasLaluan(n)
                 kadNavigasi(n)
                 bilaNav()
@@ -1068,6 +1249,9 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         return s.append("]}}").toString()
     }
 
+    private fun koleksi(g: List<Pair<Pair<DoubleArray, DoubleArray>, Int>>) =
+        g.joinToString(",", """{"type":"FeatureCollection","features":[""", "]}") { (p, t) -> garis(p).replace(""""properties":{}""", """"properties":{"tahap":$t}""") }
+
     private fun lukisLaluan() {
         val n = nav
         navLukis = n
@@ -1075,6 +1259,9 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         segLukis = n?.titikBelakang(500.0) ?: 0
         sumber("laluan")?.setGeoJson(garis(n?.baki() ?: pilihan?.let { it.lat to it.lon }))
         sumber("lepas")?.setGeoJson(garis(n?.lepas(segLukis)))
+        val l = n?.laluan ?: pilihan
+        sumber("jem")?.setGeoJson(koleksi(if (l == null) emptyList() else (n?.jem ?: l.jem).filter { it.tahap > 0 && it.ke > (n?.di ?: 0.0) }.map { l.potong(max(it.dari, n?.di ?: 0.0), it.ke) to it.tahap }))
+        sumber("lain")?.setGeoJson(koleksi((if (n != null) listOfNotNull(cadangan) else semuaPilihan.filter { it !== pilihan }).map { (it.lat to it.lon) to 0 }))
         if (n != null) titik("tuju", listOf(n.laluan.tuju))
     }
 
@@ -1227,6 +1414,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
     }
 
     private companion object {
+        const val TOLAK = 600_000L          // cadangan yang ditolak tak diulang selama 10 minit
         const val KOSONG = """{"type":"FeatureCollection","features":[]}"""
         val KATEGORI = listOf(
             Kategori("Petrol", R.drawable.ic_minyak, 0xFF4FA8E8.toInt(), "[amenity=fuel]", 8000, Jenis.MINYAK),

@@ -34,7 +34,25 @@ object Geo {
 // Satu manuver. mula = jarak dari permulaan laluan (meter)
 class Langkah(val mula: Double, val masaMula: Double, val jenis: String, val arah: String, val nama: String, val keluar: Int)
 
-class Laluan(val lat: DoubleArray, val lon: DoubleArray, val langkah: List<Langkah>, val masa: Double, val tuju: Tempat) {
+// trafik = masa sudah mengambil kira jem; lambat = saat yang hilang kerana jem; cabang = meter sebelum berpisah dari laluan asal
+class Laluan(
+    val lat: DoubleArray, val lon: DoubleArray, val langkah: List<Langkah>, val masa: Double, val tuju: Tempat,
+    val jem: List<Jem> = emptyList(), val lambat: Double = 0.0, val trafik: Boolean = false, val tersekat: Boolean = false, val cabang: Double = 0.0
+) {
+    // Jalan yang paling panjang dilalui, untuk membezakan pilihan
+    val melalui: String by lazy {
+        langkah.zipWithNext().filter { it.first.nama.isNotBlank() }.groupBy({ it.first.nama }, { it.second.mula - it.first.mula }).maxByOrNull { it.value.sum() }?.key ?: ""
+    }
+
+    // Garis laluan antara dua jarak
+    fun potong(dari: Double, ke: Double): Pair<DoubleArray, DoubleArray> {
+        val a = titik(dari)
+        val z = titik(ke)
+        val i = kum.indices.filter { kum[it] > dari && kum[it] < ke }
+        val la = DoubleArray(i.size + 2) { if (it == 0) a[0] else if (it == i.size + 1) z[0] else lat[i[it - 1]] }
+        return la to DoubleArray(i.size + 2) { if (it == 0) a[1] else if (it == i.size + 1) z[1] else lon[i[it - 1]] }
+    }
+
     val kum: DoubleArray = DoubleArray(lat.size)
     val jarak: Double get() = kum[kum.size - 1]
 
@@ -116,20 +134,53 @@ class Navigasi(val laluan: Laluan) {
     private var seg = 0
     private val dahSebut = HashSet<Int>()
 
-    private val iSeterus: Int
-        get() = laluan.langkah.indexOfFirst { it.jenis != "depart" && it.mula > di + 1 }.let { if (it < 0) laluan.langkah.size - 1 else it }
+    private val iSeterus: Int get() = indeks(di)
+    private fun indeks(d: Double) = laluan.langkah.indexOfFirst { it.jenis != "depart" && it.mula > d + 1 }.let { if (it < 0) laluan.langkah.size - 1 else it }
     val seterusnya: Langkah get() = laluan.langkah[iSeterus]
     val kemudian: Langkah? get() = laluan.langkah.getOrNull(iSeterus + 1)
     val keSeterusnya get() = max(0.0, seterusnya.mula - di)
     val bakiJarak get() = max(0.0, laluan.jarak - di)
-    val bakiMasa: Double
-        get() {
-            val i = iSeterus
-            val b = laluan.langkah[i]
-            val a = laluan.langkah[max(0, i - 1)]
-            val t = if (b.mula > a.mula) (di - a.mula) / (b.mula - a.mula) else 0.0
-            return max(0.0, laluan.masa - (a.masaMula + (b.masaMula - a.masaMula) * t))
-        }
+    val bakiMasa: Double get() = asasMasa(di) * skala
+
+    private fun asasMasa(d: Double): Double {
+        val i = indeks(d)
+        val b = laluan.langkah[i]
+        val a = laluan.langkah[max(0, i - 1)]
+        val t = if (b.mula > a.mula) (d - a.mula) / (b.mula - a.mula) else 0.0
+        return max(0.0, laluan.masa - (a.masaMula + (b.masaMula - a.masaMula) * t))
+    }
+
+    // ===== Trafik =====
+
+    var jem = laluan.jem
+        private set
+    private var skala = 1.0
+    private val dahJem = ArrayList<Double>()
+
+    // Trafik terkini bagi baki laluan yang bermula pada 'dari' meter
+    fun kemasTrafik(baru: Laluan, dari: Double) {
+        jem = baru.jem.map { Jem(it.dari + dari, it.ke + dari, it.lambat, it.tahap, it.tutup) }
+        val a = asasMasa(dari)
+        if (a > 1) skala = (baru.masa / a).coerceIn(0.2, 20.0)
+    }
+
+    val bakiLambat get() = jem.filter { it.ke > di }.sumOf { it.lambat * (it.ke - max(it.dari, di)) / (it.ke - it.dari) }
+
+    // Jem seterusnya yang patut diberitahu
+    fun jemDepan(jauh: Double = 20_000.0) = jem.firstOrNull { it.berat && it.ke > di + 100 && it.dari - di < jauh }
+
+    // Amaran suara sekali bagi setiap jem, 2.5 km sebelum sampai
+    fun sebutJem(): Sebutan? {
+        val j = jemDepan(2500.0) ?: return null
+        if (keSeterusnya < 400) return null         // jangan ganggu arahan belok
+        if (dahJem.any { abs(it - j.ke) < 1500 }) return null
+        dahJem.add(j.ke)
+        val d = j.dari - di
+        val depan = d > 150
+        val klip = (if (depan) listOf(klipJarak(d)) else emptyList()) + if (j.tutup) "tutup" else "jem"
+        val lambat = if (!j.tutup && j.lambat >= 60) ", about ${(j.lambat / 60).roundToInt()} minutes delay" else ""
+        return Sebutan(klip, ((if (depan) jarakSebut(d) else "") + (if (j.tutup) "the road is closed" else "heavy traffic") + lambat).replaceFirstChar { it.uppercase() })
+    }
 
     fun kemas(a: Double, o: Double, arah: Float?, ketepatan: Float) {
         val dekat = cari(a, o, arah, di - 60, di + 900)
@@ -229,6 +280,15 @@ class Navigasi(val laluan: Laluan) {
 class Sebutan(val klip: List<String>, val ayat: String)
 
 object Arahan {
+    // Waktu sampai, dibundarkan kepada 5 minit
+    fun waktu(jam: Int, minit: Int): Sebutan {
+        val m = ((jam * 60 + minit + 2) / 5 * 5) % 1440
+        val j = (m / 60 + 11) % 12 + 1
+        val petang = m >= 720
+        return Sebutan(listOfNotNull("anggar", "j$j", if (m % 60 == 0) null else "t%02d".format(m % 60), if (petang) "pm" else "am"),
+            "You should arrive around $j${if (m % 60 == 0) "" else ":%02d".format(m % 60)} ${if (petang) "PM" else "AM"}")
+    }
+
     fun klip(l: Langkah): String {
         val kiri = l.arah.endsWith("left")
         val sisi = if (kiri) "kiri" else "kanan"
