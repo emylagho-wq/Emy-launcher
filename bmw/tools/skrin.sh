@@ -43,3 +43,4 @@ adb logcat -d > skrin/log.txt
 if grep -A30 "FATAL EXCEPTION" skrin/log.txt; then exit 1; fi
 adb shell pidof com.emy.bmw || exit 1
 case "$hasil" in *91*Terbuka*) ;; *) echo "isyarat yang diajar tak dibaca"; exit 1;; esac
+# ujian penuh
