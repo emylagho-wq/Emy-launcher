@@ -58,6 +58,12 @@ class JalanTest {
         for (x in listOf("tol", "rnr", "kamera")) assertTrue(File("src/main/assets/suara/$x.ogg").exists())
     }
 
+    @Test fun klipJalan() {
+        assertEquals(listOf(0f, -10f, 0f, 20f), Simpang.klip(0f, -900f, 0f, 900f, 15f, -10f, 20f)!!.toList())
+        assertNull(Simpang.klip(50f, -900f, 50f, 900f, 15f, -10f, 20f))
+        assertEquals(listOf(1f, 1f, 2f, 2f), Simpang.klip(1f, 1f, 2f, 2f, 15f, -10f, 20f)!!.toList())
+    }
+
     @Test fun lorongOsrm() {
         val l = Laluan.dariOsrm(JSONObject("""{"routes":[{"legs":[{"steps":[
             {"duration":60,"name":"A","maneuver":{"type":"depart"},"geometry":{"coordinates":[[101.0,3.0],[101.0,3.01]]}},

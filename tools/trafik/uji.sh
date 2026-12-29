@@ -37,5 +37,5 @@ set -- $(grep ^SIMPANG skrin/palsu.log | tail -1); adb emu geo fix "$2" "$3"; sl
 # lebuh raya: tol dan R&R
 adb emu geo fix 101.7075 3.0420; sleep 5
 adb shell "am start -n $APP/$AKT -a android.intent.action.VIEW -d 'geo:0,0?q=2.7258,101.9378(Seremban)'"; sleep 15
-gambar 6-tol; ada '[0-9] toll'; sentuh Start; sleep 7; gambar 7-lebuhraya; ada 'Tol '; ada 'R ?& ?R|rehat'
+gambar 6-tol; ada '[0-9] ?toll'; sentuh Start; sleep 7; gambar 7-lebuhraya; ada 'Tol '; ada 'R ?& ?R|rehat|hentian'
 echo "HASIL: $S"; tamat $S

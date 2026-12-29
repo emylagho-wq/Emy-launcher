@@ -72,6 +72,23 @@ class Simpang(private val act: Activity) : LinearLayout(act) {
 
     fun tutup() { langkah = null }
 
+    companion object {
+        // Bahagian segmen dalam kotak |x| <= lx, atas <= y <= bawah; null kalau semuanya di luar
+        fun klip(x1: Float, y1: Float, x2: Float, y2: Float, lx: Float, atas: Float, bawah: Float): FloatArray? {
+            var a = 0f
+            var b = 1f
+            val dx = x2 - x1
+            val dy = y2 - y1
+            for ((p, q) in listOf(-dx to x1 + lx, dx to lx - x1, -dy to y1 - atas, dy to bawah - y1)) {
+                if (p == 0f) { if (q < 0) return null } else {
+                    val t = q / p
+                    if (p < 0) { if (t > a) a = t } else if (t < b) b = t
+                }
+            }
+            return if (a > b) null else floatArrayOf(x1 + dx * a, y1 + dy * a, x1 + dx * b, y1 + dy * b)
+        }
+    }
+
     private inner class Gambar : View(act) {
         private var laluan: Laluan? = null
         private var g: Langkah? = null
@@ -146,16 +163,24 @@ class Simpang(private val act: Activity) : LinearLayout(act) {
             val k = (r / 70).toFloat()
             val h = FloatArray(2)
             val jalan = sekitar.map { x ->
+                // potong pada sempadan: titik di belakang kamera merosakkan lukisan perspektif
                 val j = Path()
+                var x1 = 0f
+                var y1 = 0f
                 for (i in 0 until x.titik.size / 2) {
                     kiri(x.titik[i * 2 + 1], x.titik[i * 2], h)
-                    if (i == 0) j.moveTo(h[0], h[1]) else j.lineTo(h[0], h[1])
+                    if (i > 0) klip(x1, y1, h[0], h[1], lebar * 1.6f, -s * 1.5f, s * 1.3f)?.let { q ->
+                        j.moveTo(q[0], q[1])
+                        j.lineTo(q[2], q[3])
+                    }
+                    x1 = h[0]
+                    y1 = h[1]
                 }
                 j to x.lebar
             }.sortedBy { it.second }
             p.shader = null
             p.style = Paint.Style.STROKE
-            val la = laluanDari(g!!.mula - r * 1.6, g!!.mula + r * 2)
+            val la = laluanDari(g!!.mula - r * 1.35, g!!.mula + r * 2)
             for ((warna, tambah) in listOf(0xFF11161D.toInt() to 3f * k, 0xFF8C97A8.toInt() to 0f)) {
                 p.color = warna
                 for ((j, l) in jalan) {
@@ -167,7 +192,7 @@ class Simpang(private val act: Activity) : LinearLayout(act) {
             }
             // laluan dan mata anak panah selepas simpang
             val hujung = (g!!.mula + r * if (g!!.jenis.startsWith("ro")) 1.35 else 0.62).coerceAtMost(laluan!!.jarak)
-            val j = laluanDari(g!!.mula - r * 1.6, hujung)
+            val j = laluanDari(g!!.mula - r * 1.35, hujung)
             val e = laluan!!.pada(hujung)
             val f = laluan!!.pada(hujung - 8)
             kiri(e[0], e[1], h)
