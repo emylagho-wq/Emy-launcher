@@ -1,0 +1,2 @@
+Klip suara dijana oleh tools/suara/suara.py dengan model Kokoro-82M (hexgrad), lesen Apache 2.0.
+https://huggingface.co/hexgrad/Kokoro-82M
