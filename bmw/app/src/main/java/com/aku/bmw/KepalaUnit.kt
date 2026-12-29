@@ -18,7 +18,7 @@ import android.os.SystemClock
 import kotlin.concurrent.thread
 
 // Data CAN BMW yang dikongsi oleh skrin Android sendiri, tanpa adapter OBD.
-// Tiada standard: setiap jenama ada cara sendiri. Yang dicuba di sini ialah perkhidmatan FYT dan siaran Microntek.
+// Tiada standard: setiap jenama ada cara sendiri. Yang dicuba di sini ialah perkhidmatan FlyAudio dan FYT, dan siaran Microntek.
 // Hanya mendaftar untuk menerima; tiada arahan dihantar ke kereta.
 class KepalaUnit(private val ctx: Context, private val berubah: () -> Unit) {
     val isyarat = KumpulanIsyarat()
@@ -34,8 +34,8 @@ class KepalaUnit(private val ctx: Context, private val berubah: () -> Unit) {
     val calon = HashMap<Guna, List<Ajar>>()
 
     private var hidup = false
-    private var terikat = false
-    private var ikatPada = 0L
+    private var sambungan: Sambungan? = null
+    @Volatile private var fly: IBinder? = null
     private var lapor = 0L
 
     fun nilai(g: Guna): Double? = ajar[g]?.let { a -> isyarat.ambil(a.kunci)?.let { a.nilai(it.nilai) } }
@@ -59,7 +59,8 @@ class KepalaUnit(private val ctx: Context, private val berubah: () -> Unit) {
         val j = jenama.firstOrNull()?.first
         status = when {
             j == null -> "Jenama skrin tak dikenali"
-            "com.syu.ms" in pakej -> ikatFyt()
+            FLY_APP in pakej -> Sambungan("FlyAudio", "fly_gagal", ::daftarFly).ikat(Intent("flyaudio.intent.action.CAR_DATA_SERVICE").setPackage(FLY_APP))
+            "com.syu.ms" in pakej -> Sambungan("FYT", "fyt_gagal", ::daftarFyt).ikat(Intent("com.syu.ms.toolkit").setPackage("com.syu.ms"))
             else -> "$j: menunggu data"
         }
     }
@@ -68,22 +69,27 @@ class KepalaUnit(private val ctx: Context, private val berubah: () -> Unit) {
         if (!hidup) return
         hidup = false
         runCatching { ctx.unregisterReceiver(penerima) }
-        if (terikat) runCatching { ctx.unbindService(sambungan) }
-        terikat = false
+        batalFly()
+        sambungan?.let { runCatching { ctx.unbindService(it) } }
+        sambungan = null
         isyarat.kosongkan()
         status = "Dimatikan"
     }
 
     // Cuba semula selepas gagal
     fun cubaSemula() {
-        ctx.simpan().edit().remove("fyt_gagal").apply()
+        ctx.simpan().edit().remove("fyt_gagal").remove("fly_gagal").apply()
         henti()
         mula()
     }
 
     private fun terima(kunci: String, v: Any?) {
+        isyarat.pecah(kunci, v, SystemClock.uptimeMillis())
+        maklum()
+    }
+
+    private fun maklum() {
         val t = SystemClock.uptimeMillis()
-        isyarat.pecah(kunci, v, t)
         if (t - lapor > 300) {
             lapor = t
             berubah()
@@ -100,37 +106,88 @@ class KepalaUnit(private val ctx: Context, private val berubah: () -> Unit) {
         }
     }
 
-    // ===== FYT (com.syu.ms) =====
+    // ===== Perkhidmatan kereta skrin =====
 
-    private fun ikatFyt(): String {
-        if (ctx.simpan().getBoolean("fyt_gagal", false)) return "FYT: dimatikan kerana gagal sebelum ini"
-        terikat = runCatching { ctx.bindService(Intent("com.syu.ms.toolkit").setPackage("com.syu.ms"), sambungan, Context.BIND_AUTO_CREATE) }.getOrDefault(false)
-        return if (terikat) "FYT: menyambung…" else "FYT: skrin ini tak membenarkan app membaca CAN"
-    }
+    // Kalau perkhidmatan skrin jatuh sebaik kita mendaftar, jangan ulang: nanti radio dan stereng terganggu
+    private inner class Sambungan(private val nama: String, private val gagal: String, private val kerja: (IBinder) -> String) : ServiceConnection {
+        private var pada = 0L
 
-    private val sambungan = object : ServiceConnection {
+        fun ikat(i: Intent): String {
+            if (ctx.simpan().getBoolean(gagal, false)) return "$nama: dimatikan kerana gagal sebelum ini"
+            val ok = runCatching { ctx.bindService(i, this, Context.BIND_AUTO_CREATE) }.getOrDefault(false)
+            // sambungan yang ditolak pun perlu dilepaskan
+            if (ok) sambungan = this else runCatching { ctx.unbindService(this) }
+            return if (ok) "$nama: menyambung…" else "$nama: skrin ini tak membenarkan app membaca CAN"
+        }
+
         override fun onServiceConnected(n: ComponentName?, b: IBinder?) {
             if (b == null || !hidup) return
-            ikatPada = SystemClock.uptimeMillis()
-            status = "FYT: membaca CAN"
+            pada = SystemClock.uptimeMillis()
+            status = "$nama: membaca CAN"
             thread(isDaemon = true) {
-                val r = runCatching { daftar(b, MODUL_UTAMA, "utama", 0..120) + daftar(b, MODUL_CAN, "can", 0..200) + daftar(b, MODUL_CAN, "can", 1000..1200) }
-                status = if (r.getOrDefault(0) > 0) "FYT: membaca CAN" else "FYT: perkhidmatan ada, tetapi tiada data CAN"
+                status = "$nama: " + runCatching { kerja(b) }.getOrElse { "perkhidmatan menolak (${it.javaClass.simpleName})" }
                 berubah()
             }
         }
 
         override fun onServiceDisconnected(n: ComponentName?) {
             isyarat.kosongkan()
-            // perkhidmatan skrin jatuh sebaik kita mendaftar: jangan ulang, nanti radio dan stereng terganggu
-            if (SystemClock.uptimeMillis() - ikatPada < 20_000L) {
-                ctx.simpan().edit().putBoolean("fyt_gagal", true).apply()
-                if (terikat) runCatching { ctx.unbindService(this) }
-                terikat = false
-                status = "FYT: gagal, dimatikan supaya skrin tak terganggu"
-            } else status = "FYT: terputus"
+            fly = null
+            if (SystemClock.uptimeMillis() - pada < 20_000L) {
+                ctx.simpan().edit().putBoolean(gagal, true).apply()
+                runCatching { ctx.unbindService(this) }
+                if (sambungan === this) sambungan = null
+                status = "$nama: gagal, dimatikan supaya skrin tak terganggu"
+            } else status = "$nama: terputus"
             berubah()
         }
+    }
+
+    // ===== FlyAudio (com.flyaudio.carservice) =====
+
+    // Hanya kod daftar dan batal daftar pendengar digunakan. Kod 7 menghantar data ke kotak CAN: jangan sekali-kali dipanggil.
+    private fun daftarFly(b: IBinder): String {
+        val d = b.interfaceDescriptor
+        if (d != FLY) return "antara muka lain ($d)"
+        fly = b
+        panggil(b, FLY, 5, { writeStrongBinder(bingkaiFly) }) { }
+        runCatching { panggil(b, FLY, 9, { writeStrongBinder(lajuFly) }) { } }
+        return "bersambung, menunggu data CAN"
+    }
+
+    private fun batalFly() {
+        val b = fly ?: return
+        fly = null
+        runCatching { panggil(b, FLY, 6, { writeStrongBinder(bingkaiFly) }) { } }
+        runCatching { panggil(b, FLY, 10, { writeStrongBinder(lajuFly) }) { } }
+    }
+
+    private inner class Pendengar(private val antara: String, private val baca: (Parcel) -> Unit) : Binder(), IInterface {
+        init { attachInterface(this, antara) }
+        override fun asBinder(): IBinder = this
+
+        override fun onTransact(kod: Int, d: Parcel, r: Parcel?, bendera: Int): Boolean {
+            if (kod == INTERFACE_TRANSACTION) { r?.writeString(antara); return true }
+            if (kod != 1) return super.onTransact(kod, d, r, bendera)
+            runCatching { d.enforceInterface(antara); if (hidup) baca(d) }
+            r?.writeNoException()
+            return true
+        }
+    }
+
+    private val bingkaiFly = Pendengar("com.flyaudio.carserviceinterface.ICarDataCallback") { d ->
+        d.createCharArray()?.let { c ->
+            isyarat.bingkai("fly", IntArray(c.size) { c[it].code and 0xFF }, SystemClock.uptimeMillis())
+            maklum()
+        }
+    }
+    private val lajuFly = Pendengar("com.flyaudio.carserviceinterface.ISpeedDataCallback") { terima("laju", it.readInt()) }
+
+    // ===== FYT (com.syu.ms) =====
+
+    private fun daftarFyt(b: IBinder): String {
+        val r = runCatching { daftar(b, MODUL_UTAMA, "utama", 0..120) + daftar(b, MODUL_CAN, "can", 0..200) + daftar(b, MODUL_CAN, "can", 1000..1200) }
+        return if (r.getOrDefault(0) > 0) "membaca CAN" else "perkhidmatan ada, tetapi tiada data CAN"
     }
 
     // Antara muka AIDL FYT ditulis terus dengan Parcel. Pulangkan bilangan kod yang diterima.
@@ -202,14 +259,19 @@ class KepalaUnit(private val ctx: Context, private val berubah: () -> Unit) {
         append("Skrin: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.BOARD}), Android ${Build.VERSION.RELEASE}, sistem ${Build.DISPLAY}\n")
         append("Jenama: ${jenama.joinToString { it.first }.ifEmpty { "tak dikenali" }}\nCAN: $status\nOBD: ${obd.status}\n")
         append("Pakej: ${(jenama.flatMap { it.second } + Jenama.berkaitan(pakej)).distinct().take(40).joinToString()}\n")
-        append(appKilang())
+        if (FLY_APP !in pakej) append(appKilang())
         obd.hasil?.let { h -> append("Modul: ${h.joinToString { it.modul.kod + (it.ralat?.let { r -> " ${r.size} kod" } ?: "") }}\n") }
         if (ajar.isNotEmpty()) append("Diajar: ${ajar.entries.joinToString { "${it.key.name}=${it.value.kunci}" }}\n")
-        append("Isyarat (${isyarat.bilangan}):\n")
-        for (s in isyarat.senarai().take(150)) append("${s.kunci}=${if (s.nilai % 1.0 == 0.0) s.nilai.toLong().toString() else s.nilai.toString()}${if (s.ubah > 0) " x${s.ubah}" else ""}\n")
+        val b = isyarat.senaraiBingkai()
+        if (b.isNotEmpty()) append("Bingkai (${b.size}). Kurungan = bait yang pernah berubah:\n${b.take(80).joinToString("\n")}\n")
+        val biasa = isyarat.senarai().filter { !it.kunci.startsWith("fly.") }
+        append("Isyarat (${biasa.size}):\n")
+        for (s in biasa.take(150)) append("${s.kunci}=${if (s.nilai % 1.0 == 0.0) s.nilai.toLong().toString() else s.nilai.toString()}${if (s.ubah > 0) " x${s.ubah}" else ""}\n")
     }
 
     private companion object {
+        const val FLY_APP = "com.flyaudio.carservice"
+        const val FLY = "com.flyaudio.carserviceinterface.ICarServiceInterface"
         const val ANTARA = "com.syu.ipc.IModuleCallback"
         const val MODUL_UTAMA = 0
         const val MODUL_CAN = 7

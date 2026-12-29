@@ -1,11 +1,11 @@
 varying vec2 vP; varying vec3 vD; uniform vec3 uAtas; uniform vec3 uBawah;
-uniform float uMalam; uniform float uGambar; uniform sampler2D uTeks; uniform vec2 uPotong; uniform float uFoto; uniform float uOff;
+uniform float uMalam; uniform float uGambar; uniform sampler2D uTeks; uniform vec2 uPotong; uniform float uFoto; uniform float uOff; uniform float uZum;
 float h1(float n){ return fract(sin(n*127.1)*43758.5453); }
 // Foto bandar (tools/latar) dilihat dari lebuh raya bertingkat; garis mata pada 57.5% dari atas foto
 vec3 bandar(vec3 d){
-  float u = 0.5 - (atan(d.x, d.z) + 0.28) / 0.80;
+  float u = 0.5 - (atan(d.x, d.z) + 0.28) / (0.80 * uZum);   // skrin lebar: foto dibesarkan supaya tak berulang
   u = 1.0 - abs(mod(u, 2.0) - 1.0);         // cermin di luar lebar foto
-  float v = 0.575 - d.y / length(d.xz) * 2.222;
+  float v = 0.575 - d.y / length(d.xz) * 2.222 / uZum;
   vec3 c = texture2D(uTeks, vec2(u, clamp(v, 0.0, 1.0))).rgb;
   // tembok tepi jalan
   float t = (sign(d.x)*6.2 - uEye.x) / d.x; vec3 p = uEye + d*t;

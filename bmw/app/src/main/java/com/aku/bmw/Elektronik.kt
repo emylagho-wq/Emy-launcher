@@ -130,7 +130,7 @@ object Bmw {
 // dan pengguna mengajar maksudnya sekali: "nilai ini ialah suhu enjin, sekarang 92".
 
 enum class Guna(val nama: String, val unit: String, val suis: Boolean = false, val had: Double = 1.0) {
-    RPM("Engine Speed", "rpm", had = 80.0), PENYEJUK("Coolant", "°C"), MINYAK_ENJIN("Engine Oil", "°C"), MINYAK("Fuel Level", "%", had = 2.0),
+    RPM("Engine Speed", "rpm", had = 80.0), PENYEJUK("Coolant", "°C"), MINYAK_ENJIN("Engine Oil", "°C"), MINYAK("Fuel Level", "L", had = 1.0),
     LUAR("Outside", "°C"), VOLT("Battery", "V", had = 0.2),
     PINTU_DKN("Pintu depan kanan", "", true), PINTU_DKR("Pintu depan kiri", "", true), PINTU_BKN("Pintu belakang kanan", "", true),
     PINTU_BKR("Pintu belakang kiri", "", true), BUT("But", "", true), BONET("Bonet", "", true)
@@ -170,8 +170,39 @@ data class Ajar(val kunci: String, val gandaan: Double, val tambah: Double, val 
 class Isyarat(val kunci: String, val nilai: Double, val ubah: Int, val masa: Long)
 
 // Semua isyarat yang pernah diterima. Selamat digunakan dari banyak utas.
-class KumpulanIsyarat(private val had: Int = 1500) {
+class KumpulanIsyarat(private val had: Int = 3000) {
     private val peta = LinkedHashMap<String, Isyarat>()
+    private val mentah = LinkedHashMap<String, IntArray>()
+
+    // Mesej mentah kotak CAN. Setiap bait jadi satu isyarat: awalan.jenis[kedudukan]
+    @Synchronized fun bingkai(awalan: String, b: IntArray, masa: Long) {
+        if (b.size < 4 || mentah.size >= 200) return
+        val (jenis, mula) = when {
+            b[0] == 0x5A && b[1] == 0xA5 -> hex(b[3]) to 4
+            b[0] == 0x2E -> hex(b[1]) to 3
+            else -> "x" + hex(b[0]) + hex(b[1]) to 2
+        }
+        mentah["$awalan.$jenis"] = b
+        for (i in mula until b.size - if (berjumlah(b)) 1 else 0) letak("$awalan.$jenis[$i]", b[i].toDouble(), masa)
+    }
+
+    private fun hex(v: Int) = "%02x".format(v)
+
+    // bait akhir ialah jumlah semak, bukan data
+    private fun berjumlah(b: IntArray): Boolean {
+        val c = b.last()
+        return (1..2).any { m -> var j = 0; for (i in m until b.size - 1) j += b[i]; (j and 0xFF) == c || ((j - 1) and 0xFF) == c || (j.inv() and 0xFF) == c }
+    }
+
+    // Untuk laporan. Teks panjang (mungkin VIN) disembunyikan.
+    @Synchronized fun senaraiBingkai(): List<String> = mentah.map { (k, b) ->
+        val teks = b.map { it in 0x30..0x39 || it in 0x41..0x5A }
+        val sorok = BooleanArray(b.size)
+        var a = 0
+        while (a < b.size) { var z = a; while (z < b.size && teks[z]) z++; if (z - a >= 7) sorok.fill(true, a, z); a = maxOf(z, a + 1) }
+        val ubah = b.indices.filter { (peta["$k[$it]"]?.ubah ?: 0) > 0 }
+        "$k: " + b.indices.joinToString(" ") { if (sorok[it]) "**" else hex(b[it]) } + if (ubah.isEmpty()) "" else "  (${ubah.joinToString(",")})"
+    }
 
     @Synchronized fun letak(kunci: String, nilai: Double, masa: Long) {
         val a = peta[kunci]
@@ -179,9 +210,35 @@ class KumpulanIsyarat(private val had: Int = 1500) {
         peta[kunci] = Isyarat(kunci, nilai, if (a == null) 0 else if (a.nilai != nilai) a.ubah + 1 else a.ubah, if (a == null || a.nilai != nilai) masa else a.masa)
     }
 
-    @Synchronized fun ambil(kunci: String) = peta[kunci]
+    // Akhiran selepas bait bingkai: #n = bit ke-n, B = dua bait (besar dahulu), L = dua bait (kecil dahulu)
+    @Synchronized fun ambil(kunci: String): Isyarat? {
+        val a = kunci.lastIndexOf(']')
+        if (a < 0 || a == kunci.length - 1) return peta[kunci]
+        val s = peta[kunci.substring(0, a + 1)] ?: return null
+        val v = s.nilai.toInt()
+        val n = when (kunci[a + 1]) {
+            '#' -> (v shr (kunci.substring(a + 2).toIntOrNull() ?: return null)) and 1
+            else -> {
+                val m = kunci.lastIndexOf('[', a)
+                val w = peta["${kunci.substring(0, m)}[${(kunci.substring(m + 1, a).toIntOrNull() ?: return null) + 1}]"]?.nilai?.toInt() ?: return null
+                if (kunci[a + 1] == 'B') (v shl 8) or w else (w shl 8) or v
+            }
+        }
+        return Isyarat(kunci, n.toDouble(), s.ubah, s.masa)
+    }
+
+    private fun bait() = mentah.keys.flatMap { k -> peta.keys.filter { it.startsWith("$k[") } }
+
+    // Untuk mengajar nombor: juga pasangan bait, sebab RPM tak muat dalam satu
+    @Synchronized fun gambarNombor(): Map<String, Double> = gambar() + bait().flatMap { k -> listOf("${k}B", "${k}L") }.mapNotNull { k -> ambil(k)?.let { k to it.nilai } }.filter { it.second >= 256 }
+
+    // Untuk mengajar pintu: satu bait memegang semua pintu, jadi setiap bit diasingkan
+    @Synchronized fun gambarSuis(): Map<String, Double> {
+        val b = bait()
+        return gambar() - b.toSet() + b.flatMap { k -> (0..7).map { "$k#$it" } }.mapNotNull { k -> ambil(k)?.let { k to it.nilai } }
+    }
     @Synchronized fun gambar(): Map<String, Double> = peta.mapValues { it.value.nilai }
-    @Synchronized fun kosongkan() = peta.clear()
+    @Synchronized fun kosongkan() { peta.clear(); mentah.clear() }
     @get:Synchronized val bilangan get() = peta.size
 
     // Yang baru berubah di atas: buka pintu, dan isyarat pintu terus naik ke atas
@@ -209,7 +266,7 @@ class KumpulanIsyarat(private val had: Int = 1500) {
 object Jenama {
     // awalan pakej sistem -> nama yang dikenali
     private val SENARAI = listOf(
-        "com.syu." to "FYT", "com.microntek." to "Microntek (MTC)", "com.nwd." to "NWD", "com.szchoiceway." to "Choiceway (ZXW)",
+        "com.flyaudio." to "FlyAudio", "com.syu." to "FYT", "com.microntek." to "Microntek (MTC)", "com.nwd." to "NWD", "com.szchoiceway." to "Choiceway (ZXW)",
         "com.ts." to "TopWay (TS)", "com.hzbhd." to "Hzbhd", "com.xygala." to "XinYing", "com.autochips." to "AutoChips", "com.yfve." to "YFVE", "com.zjinnova." to "ZJInnova"
     )
 

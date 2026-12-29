@@ -139,10 +139,10 @@ class HalamanElektronik(private val act: MainActivity, private val k: Kawalan) {
     private fun ajarSuis(g: Guna) {
         val n = g.nama.lowercase()
         langkah(g.nama, "1/3. Tutup semua pintu dan but. Kemudian tekan Next.") {
-            val a = kepala.isyarat.gambar()
+            val a = kepala.isyarat.gambarSuis()
             langkah(g.nama, "2/3. Sekarang buka $n sahaja, tunggu 2 saat, kemudian tekan Next.") {
-                val b = kepala.isyarat.gambar()
-                langkah(g.nama, "3/3. Tutup $n semula, tunggu 2 saat, kemudian tekan Next.") { pilihCalon(g, Ajar.suis(a, b, kepala.isyarat.gambar())) }
+                val b = kepala.isyarat.gambarSuis()
+                langkah(g.nama, "3/3. Tutup $n semula, tunggu 2 saat, kemudian tekan Next.") { pilihCalon(g, Ajar.suis(a, b, kepala.isyarat.gambarSuis())) }
             }
         }
     }
@@ -151,10 +151,10 @@ class HalamanElektronik(private val act: MainActivity, private val k: Kawalan) {
         val e = EditText(act).apply { inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED; hint = g.unit }
         val lama = kepala.calon[g]
         AlertDialog.Builder(act, TEMA).setTitle(g.nama).setView(e)
-            .setMessage(if (lama == null) "Tulis nilai yang meter atau iDrive BMW tunjuk sekarang." else "Tinggal ${lama.size} calon. Tulis nilai baru yang ditunjuk sekarang.")
+            .setMessage(if (lama == null) "Tulis nilai yang meter, iDrive atau app Car Info skrin tunjuk sekarang." else "Tinggal ${lama.size} calon. Tulis nilai baru yang ditunjuk sekarang.")
             .setPositiveButton("Next") { _, _ ->
                 val v = e.text.toString().toDoubleOrNull() ?: return@setPositiveButton
-                val c = Ajar.calon(kepala.isyarat.gambar(), v, g.had, lama)
+                val c = Ajar.calon(kepala.isyarat.gambarNombor(), v, g.had, lama)
                 if (c.size <= 1) { kepala.calon.remove(g); pilihCalon(g, c) } else {
                     kepala.calon[g] = c
                     AlertDialog.Builder(act, TEMA).setTitle("${c.size} isyarat sepadan").setMessage("Tunggu sehingga ${g.nama} berubah, kemudian ajar sekali lagi. App akan buang yang tak sepadan.")

@@ -101,7 +101,50 @@ class ElektronikTest {
         assertEquals(255.0, k.ambil("z[0]")!!.nilai, 0.0)
     }
 
+    // 5A A5 panjang jenis data… jumlah semak
+    private fun bingkai(jenis: Int, vararg d: Int): IntArray {
+        val b = intArrayOf(0x5A, 0xA5, d.size + 1, jenis) + d
+        return b + ((b.drop(2).sum() - 1) and 0xFF)
+    }
+
+    @Test fun rpmDanMinyakDariBingkai() {
+        val k = KumpulanIsyarat()
+        k.bingkai("fly", bingkai(0x32, 0x03, 0x50, 35, 70), 1)      // 848 rpm, 35 L, 30 °C + 40
+        assertEquals(4, k.bilangan)     // jumlah semak bukan isyarat
+        assertEquals(848.0, k.ambil("fly.32[4]B")!!.nilai, 0.0)
+        val rpm = Ajar.calon(k.gambarNombor(), 850.0, 80.0)
+        assertTrue(rpm.any { it.kunci == "fly.32[4]B" && it.gandaan == 1.0 })
+        k.bingkai("fly", bingkai(0x32, 0x04, 0x2B, 35, 70), 2)
+        val dua = Ajar.calon(k.gambarNombor(), 1067.0, 80.0, rpm).single()
+        assertEquals(1067.0, dua.nilai(k.ambil(dua.kunci)!!.nilai), 0.0)
+        assertEquals("fly.32[6]", Ajar.calon(k.gambarNombor(), 35.0, 1.0).first { it.gandaan == 1.0 && it.tambah == 0.0 }.kunci)
+        assertTrue(Ajar.calon(k.gambarNombor(), 30.0, 1.0).any { it.kunci == "fly.32[7]" && it.tambah == -40.0 })
+    }
+
+    @Test fun pintuSatuBitDalamSatuBait() {
+        val k = KumpulanIsyarat()
+        fun pintu(v: Int): Map<String, Double> { k.bingkai("fly", bingkai(0x12, 0, 0, v, 0), 1); return k.gambarSuis() }
+        val but = Ajar.suis(pintu(0), pintu(0x08), pintu(0)).single()
+        assertEquals("fly.12[6]#3", but.kunci)
+        // pintu lain terbuka: but masih tertutup
+        pintu(0x40)
+        assertFalse(but.terbuka(k.ambil(but.kunci)!!.nilai))
+        pintu(0x48)
+        assertTrue(but.terbuka(k.ambil(but.kunci)!!.nilai))
+        assertTrue(k.senaraiBingkai().single().endsWith("(6)"))
+    }
+
+    @Test fun laporanTanpaVin() {
+        val k = KumpulanIsyarat()
+        k.bingkai("fly", bingkai(0x50, *"WBS00000000000001".map { it.code }.toIntArray()), 1)
+        assertFalse(k.senaraiBingkai().single().contains("57 42"))
+        k.bingkai("fly", intArrayOf(0x2E, 0x24, 2, 7, 9, 0xC9), 1)
+        assertEquals(7.0, k.ambil("fly.24[3]")!!.nilai, 0.0)
+        assertNull(k.ambil("fly.24[5]"))
+    }
+
     @Test fun kenalJenamaSkrin() {
+        assertEquals("FlyAudio", Jenama.kenal(listOf("com.flyaudio.car", "com.flyaudio.carservice")).single().first)
         val p = listOf("com.syu.ms", "com.syu.canbus", "com.android.settings", "com.google.maps")
         assertEquals("FYT", Jenama.kenal(p).single().first)
         assertEquals(listOf("com.syu.canbus"), Jenama.berkaitan(p))

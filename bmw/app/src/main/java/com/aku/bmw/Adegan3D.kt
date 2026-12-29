@@ -293,6 +293,9 @@ private class Pelukis3D(
 
     fun ke(p: Pandangan) {
         val b = nilai(p)
+        // skrin sangat lebar (2400x896): kereta di halaman menu lebih besar dan di tengah ruang kosong
+        val w = ((lebar.toFloat() / tinggi - 2.1f) / 0.8f).coerceIn(0f, 1f)
+        if (p.ox < -0.5f) { b[3] += 0.24f * w; b[2] *= 1f - 0.2f * w }
         // pusing ikut arah paling dekat
         var d = (b[0] - kini[0]) % 360f
         if (d > 180f) d -= 360f
@@ -823,6 +826,7 @@ private class Pelukis3D(
         umum(p)
         p.f("uFoto", if (foto) 1f else 0f)
         p.f("uOff", off)
+        p.f("uZum", max(1f, asp / 2.05f))
         p.f("uMalam", if (suasana.malam) 1f else 0f)
         p.f("uGambar", if (sendiri) 1f else 0f)
         if (tekstur != 0) {

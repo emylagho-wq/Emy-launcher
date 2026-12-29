@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="Palsu">
+        <service android:name=".DataService" android:exported="true">
+            <intent-filter><action android:name="flyaudio.intent.action.CAR_DATA_SERVICE" /></intent-filter>
+        </service>
+        <receiver android:name=".Kawal" android:exported="true" />
+    </application>
+</manifest>

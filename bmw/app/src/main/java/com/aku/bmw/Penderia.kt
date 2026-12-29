@@ -16,6 +16,8 @@ import android.os.SystemClock
 import android.widget.Toast
 import kotlin.math.roundToInt
 
+private const val TANGKI = 60.0   // liter, 328i F30
+
 // Lokasi, laju dan rekod perjalanan dari GPS. Data kereta dari dua sumber: kotak CAN skrin Android (tanpa adapter)
 // dan adapter OBD. OBD didahulukan kerana maksud nombornya standard.
 class Penderia(private val act: Activity, private val berubah: () -> Unit) : LocationListener {
@@ -41,7 +43,7 @@ class Penderia(private val act: Activity, private val berubah: () -> Unit) : Loc
     private fun data(p: Pid?, g: Guna) = p?.let { obd.nilai(it) } ?: kepala.nilai(g)
     val rpm get() = data(Pid.RPM, Guna.RPM)?.roundToInt() ?: -1
     val luar get() = data(Pid.LUAR, Guna.LUAR)?.roundToInt()
-    val minyak get() = data(Pid.MINYAK, Guna.MINYAK)?.roundToInt()
+    val minyak get() = (obd.nilai(Pid.MINYAK) ?: kepala.nilai(Guna.MINYAK)?.let { it / TANGKI * 100 })?.roundToInt()?.coerceIn(0, 100)
     val penyejuk get() = data(Pid.PENYEJUK, Guna.PENYEJUK)?.roundToInt()
     val minyakEnjin get() = data(Pid.MINYAK_ENJIN, Guna.MINYAK_ENJIN)?.roundToInt()
     val volt get() = (obd.volt?.toDouble() ?: kepala.nilai(Guna.VOLT))?.let { String.format(java.util.Locale.US, "%.1f V", it) }
