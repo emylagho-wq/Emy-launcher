@@ -25,6 +25,7 @@ AYAT |= {
     'mula': 'Starting route guidance.', 'semula': 'Recalculating route.', 'sampai': 'You have arrived at your destination.',
 }
 PULUH = {2: 'twenty', 3: 'thirty', 4: 'forty', 5: 'fifty'}
+AYAT |= {'tol': 'toll plaza.', 'rnr': 'rest area.', 'kamera': 'speed camera ahead.'}
 AYAT |= {'jem': 'heavy traffic ahead.', 'tutup': 'the road is closed.', 'laju': 'A faster route is available.', 'tukar': 'Switching to the faster route.', 'anggar': 'You should arrive around', 'am': 'A M.', 'pm': 'P M.'}
 AYAT |= {f'j{n}': s for n, s in enumerate([*SATU[1:], 'eleven', 'twelve'], 1)}
 AYAT |= {f't{n:02}': 'oh five' if n == 5 else 'ten' if n == 10 else 'fifteen' if n == 15 else PULUH[n // 10] + (' five' if n % 10 else '') for n in range(5, 60, 5)}

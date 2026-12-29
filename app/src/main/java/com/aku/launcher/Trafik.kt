@@ -48,7 +48,7 @@ class Trafik(private val kunci: String, private val asas: String = ASAS) {
     }
 
     private fun minta(a1: Double, o1: Double, a2: Double, o2: Double, tambah: String, badan: String? = null): JSONObject {
-        val u = "$asas/routing/1/calculateRoute/${n(a1)},${n(o1)}:${n(a2)},${n(o2)}/json?key=$kunci&traffic=true&sectionType=traffic&instructionsType=coded$tambah"
+        val u = "$asas/routing/1/calculateRoute/${n(a1)},${n(o1)}:${n(a2)},${n(o2)}/json?key=$kunci&traffic=true&sectionType=traffic&sectionType=lanes&instructionsType=coded$tambah"
         var kod = 0
         val teks = try {
             val c = URL(u).openConnection() as HttpURLConnection
@@ -122,7 +122,7 @@ class Trafik(private val kunci: String, private val asas: String = ASAS) {
             val s = r.getJSONObject("summary")
             val masa = s.getDouble("travelTimeInSeconds")
             return Laluan(
-                la.toDoubleArray(), lo.toDoubleArray(), langkah(r.getJSONObject("guidance").getJSONArray("instructions"), meter, r, kum, masa), masa, tuju,
+                la.toDoubleArray(), lo.toDoubleArray(), langkah(r.getJSONObject("guidance").getJSONArray("instructions"), meter, r, kum, masa, lorong(r.optJSONArray("sections"), meter)), masa, tuju,
                 jem(r.optJSONArray("sections"), meter), s.optDouble("trafficDelayInSeconds", 0.0), true, s.optString("planningReason") == "Blockage",
                 s.optDouble("deviationDistance", 0.0)
             )
@@ -134,7 +134,23 @@ class Trafik(private val kunci: String, private val asas: String = ASAS) {
                 if (tutup) 4 else it.optInt("magnitudeOfDelay").let { m -> if (m == 4) 1 else m }, tutup)
         }.filter { it.ke > it.dari }.sortedBy { it.dari }
 
-        private fun langkah(a: JSONArray, meter: List<Double>, r: JSONObject, hujung: Double, masa: Double): List<Langkah> {
+        // Bahagian yang ada maklumat lorong: [dari, ke, lorong]
+        private fun lorong(a: JSONArray?, meter: List<Double>) = (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) }.filter { it.optString("sectionType").startsWith("LANE") && it.has("lanes") }.map {
+            val l = it.getJSONArray("lanes")
+            Triple(meter[it.getInt("startPointIndex").coerceIn(meter.indices)], meter[it.getInt("endPointIndex").coerceIn(meter.indices)], (0 until l.length()).map { i ->
+                val x = l.getJSONObject(i)
+                val ikut = x.optString("follow")
+                Lorong(arahLorong(ikut.ifBlank { x.optJSONArray("directions")?.optString(0).orEmpty() }), ikut.isNotBlank())
+            })
+        }
+
+        private fun arahLorong(s: String) = when (s) {
+            "LEFT_U_TURN", "RIGHT_U_TURN", "U_TURN" -> "uturn"
+            "" -> "straight"
+            else -> s.lowercase().replace('_', ' ')
+        }
+
+        private fun langkah(a: JSONArray, meter: List<Double>, r: JSONObject, hujung: Double, masa: Double, lorong: List<Triple<Double, Double, List<Lorong>>>): List<Langkah> {
             val h = ArrayList<Langkah>()
             val titik = ArrayList<JSONObject>()
             r.getJSONArray("legs").let { k -> for (i in 0 until k.length()) k.getJSONObject(i).getJSONArray("points").let { p -> for (q in 0 until p.length()) titik.add(p.getJSONObject(q)) } }
@@ -147,7 +163,8 @@ class Trafik(private val kunci: String, private val asas: String = ASAS) {
                 val m = meter[x] + Geo.jarak(titik[x].getDouble("latitude"), titik[x].getDouble("longitude"), p.getDouble("latitude"), p.getDouble("longitude"))
                 val nombor = j.optJSONArray("roadNumbers")?.optString(0).orEmpty()
                 val nama = j.optString("street").ifBlank { nombor }.ifBlank { j.optString("signpostText") }
-                h.add(Langkah(if (jenis == "arrive") hujung else m.coerceAtMost(hujung), j.getDouble("travelTimeInSeconds"), jenis, arah, nama, j.optInt("roundaboutExitNumber")))
+                h.add(Langkah(if (jenis == "arrive") hujung else m.coerceAtMost(hujung), j.getDouble("travelTimeInSeconds"), jenis, arah, nama, j.optInt("roundaboutExitNumber"),
+                    lorong.lastOrNull { m > it.first && m - it.second < 60 }?.third.orEmpty()))
             }
             if (h.firstOrNull()?.jenis != "depart") h.add(0, Langkah(0.0, 0.0, "depart", "", "", 0))
             if (h.last().jenis != "arrive") h.add(Langkah(hujung, masa, "arrive", "", "", 0))

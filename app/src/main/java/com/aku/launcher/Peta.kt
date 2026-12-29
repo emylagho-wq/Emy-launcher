@@ -51,6 +51,9 @@ import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.style.sources.TileSet
 import org.maplibre.android.style.sources.VectorSource
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.MultiLineString
+import org.maplibre.geojson.Point
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -132,6 +135,9 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
     private var masaGerak = 0L
 
     private val tempatan by lazy { Tempatan.buka(act) }
+    private val jalan by lazy { runCatching { Jalan(act.assets.open("jalan.txt").bufferedReader().use { it.readText() }) }.getOrNull() }
+    private val simpang = Simpang(act)
+    private var simpangTutup: Langkah? = null       // ditutup oleh pengguna
     private var sekitarDi: LatLng? = null
     private var sedangSekitar = false
 
@@ -190,6 +196,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
                 ringankan()
                 parkir()
                 trafikPeta()
+                latar({ jalan?.geojson() }) { j -> if (j != null) sumber("jalan")?.setGeoJson(j) }
                 penderia.terakhir().let { muatSekitar(it.latitude, it.longitude) }
                 penderia.terakhir().let { if (!adaPos) letak(it.latitude, it.longitude, 0.0) }
                 lukisLaluan()
@@ -313,6 +320,13 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         // kad kanan
         addView(kad, fp(330, MUAT, Gravity.END or Gravity.TOP, atas = 60, kanan = 16))
 
+        simpang.visibility = View.GONE
+        simpang.setOnClickListener {
+            simpangTutup = simpang.langkah
+            tutupSimpang()
+        }
+        addView(simpang, fp(430, MUAT, Gravity.END or Gravity.TOP, atas = 60, kanan = 358))
+
         pil.gravity = Gravity.CENTER
         pil.background = tekanan(bentuk(0xFF1E78F0.toInt(), 23))
         pil.ruang(24, 0)
@@ -409,6 +423,11 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         val laluIkon = act.ikon(R.drawable.ic_m_terus, 20)
         val barisLalu = act.baris(graviti = Gravity.CENTER)
         val jem = act.teks("", 16, Color.WHITE, true, 2)
+        val depan = "KTR".associateWith { j -> act.teks("", 15, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+            ruang(12, 7)
+            setBackgroundColor(when (j) { 'K' -> 0xFF7A2A86.toInt(); 'T' -> 0xFF1F4E9E.toInt(); else -> 0xFF1C6B45.toInt() })
+        } }
         val cad = act.baris(true)
         val cadTajuk = act.teks("Faster route", 19, Color.WHITE, true)
         val cadIsi = act.teks("", 15, 0xFFD5E6FF.toInt(), baris = 2)
@@ -436,6 +455,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
             jem.gravity = Gravity.CENTER
             jem.ruang(12, 7)
             luar.addView(jem, lp(PENUH, MUAT))
+            for (v in depan.values) luar.addView(v, lp(PENUH, MUAT, atas = 1))
             val b = act.baris()
             for ((v, k) in listOf(tiba to "arrival", masa to "", baki to "")) b.addView(v.apply { gravity = Gravity.CENTER; contentDescription = k }, lp(0, 48, 1f))
             b.addView(butang(R.drawable.ic_tutup) { tamat() })
@@ -479,6 +499,13 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
             k.jem.text = (if (j.tutup) "Road closed" else "Traffic jam") + (if (j.dari - n.di > 150) " in ${Geo.teks(j.dari - n.di)}" else " here") +
                 if (!j.tutup && j.lambat >= 60) "  ·  +${Geo.masa(j.lambat)}" else ""
         }
+        for ((q, v) in k.depan) {
+            val x = n.perkaraDepan(q, if (q == 'K') 1000.0 else if (q == 'T') 30_000.0 else 60_000.0)
+            v.visibility = if (x == null) View.GONE else View.VISIBLE
+            if (x != null) v.text = (if (q == 'K') "Speed camera" + (if (x.apa.ada.isBlank()) "" else " ${x.apa.ada}") else x.apa.nama) + "  ·  " + Geo.teks(x.di - n.di) +
+                if (q == 'R' && x.apa.kemudahan.isNotBlank()) "  ·  ${x.apa.kemudahan}" else ""
+        }
+        kemasSimpang(n)
         val c = cadangan
         k.cad.visibility = if (c == null) View.GONE else View.VISIBLE
         if (c != null) {
@@ -490,6 +517,50 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         kemajuan.invalidate()
     }
 
+    // Tunjuk simpang besar bila dah dekat
+    private fun kemasSimpang(n: Navigasi) {
+        val l = n.seterusnya
+        val perlu = act.tetapan("simpang_besar", true) && Arahan.simpang(l) && l !== simpangTutup && n.luar <= 45 && n.keSeterusnya < Arahan.jarakSimpang(penderia.laju.toFloat())
+        if (!perlu) return tutupSimpang()
+        if (simpang.langkah !== l) simpang.buka(n.laluan, l, jalanSekitar(n.laluan.pada(l.mula)))
+        simpang.kemas(n.di)
+        simpang.visibility = View.VISIBLE
+    }
+
+    private fun tutupSimpang() {
+        simpang.tutup()
+        simpang.visibility = View.GONE
+    }
+
+    // Bentuk jalan sebenar di sekitar simpang, dari petak peta yang sudah dimuat
+    private fun jalanSekitar(p: DoubleArray): List<Simpang.Garis> = runCatching {
+        val h = ArrayList<Simpang.Garis>()
+        for (f in gaya?.getSourceAs<VectorSource>("omt")?.querySourceFeatures(arrayOf("transportation"), null).orEmpty()) {
+            val lebar = when (f.getStringProperty("class")) {
+                "motorway", "trunk" -> 11f
+                "primary", "secondary" -> 9f
+                "tertiary", "minor" -> 6.5f
+                "service" -> 4f
+                else -> continue
+            }
+            fun tambah(t: List<Point>) {
+                if (t.any { Geo.jarak(p[0], p[1], it.latitude(), it.longitude()) < 400 }) h.add(Simpang.Garis(DoubleArray(t.size * 2) { if (it % 2 == 0) t[it / 2].longitude() else t[it / 2].latitude() }, lebar))
+            }
+            when (val g = f.geometry()) {
+                is LineString -> tambah(g.coordinates())
+                is MultiLineString -> g.coordinates().forEach { tambah(it) }
+                else -> {}
+            }
+        }
+        h
+    }.onFailure { Log.w("Peta", "simpang", it) }.getOrDefault(emptyList())
+
+    private fun ringkasan(l: Laluan): String {
+        val t = l.perkara.count { it.apa.jenis == 'T' }
+        val r = l.perkara.count { it.apa.jenis == 'R' }
+        return (if (t > 0) "  ·  $t toll${if (t > 1) "s" else ""}" else "") + if (r > 0) "  ·  $r R&R" else ""
+    }
+
     private fun tibaPada(saat: Double) = SimpleDateFormat("HH:mm", Locale.US).format(Date(System.currentTimeMillis() + (saat * 1000).toLong()))
     private fun warnaLambat(s: Double) = if (s < 60) 0xFF5BE39A.toInt() else if (s < 600) 0xFFFFB648.toInt() else 0xFFFF7A6E.toInt()
 
@@ -499,7 +570,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         ruang(12, 0)
         val k = act.baris(true)
         k.addView(act.teks("${Geo.masa(l.masa)}  ·  ${Geo.teks(l.jarak)}", 18, 0xFF38E0B8.toInt(), true))
-        k.addView(act.teks("Arrive ${tibaPada(l.masa)}" + if (l.melalui.isBlank()) "" else "  ·  via ${l.melalui}", 15, Rupa.PUDAR), lp(MUAT, MUAT, atas = 3))
+        k.addView(act.teks("Arrive ${tibaPada(l.masa)}" + ringkasan(l) + if (l.melalui.isBlank()) "" else "  ·  via ${l.melalui}", 15, Rupa.PUDAR), lp(MUAT, MUAT, atas = 3))
         addView(k, lp(0, MUAT, 1f))
         addView(act.teks(if (l.tersekat || l.jem.any { it.tutup }) "Closed" else if (l.lambat >= 60) "+${Geo.masa(l.lambat)}" else "Clear", 15, warnaLambat(if (l.jem.any { it.tutup }) 999.0 else l.lambat), true))
         setOnClickListener {
@@ -530,6 +601,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
                 }, if (ralat) 15 else 22, if (ralat) 0xFFFFB4A8.toInt() else 0xFF38E0B8.toInt(), true, 2
             ), lp(PENUH, MUAT, atas = 14)
         )
+        if (l != null && !l.trafik && ringkasan(l).isNotEmpty()) b.addView(act.teks(ringkasan(l).removePrefix("  ·  "), 15, Rupa.PUDAR), lp(PENUH, MUAT, atas = 6))
         if (l != null && !l.trafik) b.addView(act.teks(if (Trafik.kunci(act) == null) "Traffic belum dihidupkan. Tekan untuk set." else "Tanpa trafik: ${ralatTrafik ?: "TomTom tak menjawab"}", 14, 0xFFFFB648.toInt(), baris = 2).apply {
             if (Trafik.kunci(act) == null) setOnClickListener { act.sediaTrafik() }
         }, lp(PENUH, MUAT, atas = 8))
@@ -733,6 +805,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         mesej("Mencari ${k.nama} berdekatan…")
         val p = penderia.terakhir()
         latar({
+            if (k.jalan != null) return@latar jalan?.dekat(k.jalan, p.latitude, p.longitude).orEmpty().map { Tempat(it.nama, it.kemudahan, it.lat, it.lon) }
             val sini = tempatan?.berdekatan(k.jenis, p.latitude, p.longitude).orEmpty().map { Tempatan.tempat(it) }
             if (sini.size >= 3) sini
             else (sini + runCatching { Servis.berdekatan(k.tapis, k.nama, p.latitude, p.longitude, k.jejari) }.getOrElse { if (sini.isEmpty()) throw it else emptyList() })
@@ -833,9 +906,9 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
     // Utas latar. Ikut trafik kalau kunci TomTom ada; kalau gagal, laluan biasa tanpa trafik.
     private fun kiraLaluan(lat: Double, lon: Double, arah: Float?, t: Tempat, lain: Int = 0): List<Laluan> {
         Trafik.buka(act)?.let { k ->
-            runCatching { k.laluan(lat, lon, arah, t, lain) }.onSuccess { ralatTrafik = null; return it }.onFailure { ralatTrafik = (it as? Trafik.Ralat)?.message }
+            runCatching { k.laluan(lat, lon, arah, t, lain) }.onSuccess { ralatTrafik = null; it.forEach { x -> jalan?.isi(x) }; return it }.onFailure { ralatTrafik = (it as? Trafik.Ralat)?.message }
         }
-        return listOf(Servis.laluan(lat, lon, arah, t))
+        return listOf(Servis.laluan(lat, lon, arah, t).also { jalan?.isi(it) })
     }
 
     // Warna jem pada semua jalan
@@ -873,7 +946,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         val di = n.di
         val arah = n.arahJalan.toFloat()
         val (la, lo) = n.baki()
-        latar({ if (n.laluan.trafik) k.semak(la, lo, n.laluan.tuju) else k.laluan(la[0], lo[0], arah, n.laluan.tuju).let { Semakan(it[0], null) } }) { r ->
+        latar({ (if (n.laluan.trafik) k.semak(la, lo, n.laluan.tuju) else k.laluan(la[0], lo[0], arah, n.laluan.tuju).let { Semakan(it[0], null) }).also { s -> jalan?.isi(s.kini); s.lain?.let { jalan?.isi(it) } } }) { r ->
             sedangSemak = false
             if (r == null || nav !== n) return@latar
             if (!n.laluan.trafik) {                 // bermula tanpa trafik: tukar kepada laluan yang tahu jem
@@ -934,6 +1007,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         cadangan = null
         pilihan = null
         semuaPilihan = emptyList()
+        tutupSimpang()
         ikut = false
         keadaan = Keadaan.PRATONTON
         kadPratonton(t, null)
@@ -998,6 +1072,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         nav = null
         cadangan = null
         kn = null
+        tutupSimpang()
         keadaan = Keadaan.BIASA
         titik("tuju", emptyList())
         lukisLaluan()
@@ -1053,7 +1128,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
                 r = n.arahJalan
                 diLaluan = true
             }
-            (n.sebut(l.speed * 3.6f) ?: n.sebutJem())?.let { s -> suara.cakap(s.klip, s.ayat) }
+            (n.sebut(l.speed * 3.6f) ?: n.sebutJem() ?: if (act.tetapan("amaran_jalan", true)) n.sebutPerkara() else null)?.let { s -> suara.cakap(s.klip, s.ayat) }
             if (n.sampai) {
                 suara.cakap(listOf("sampai"), "You have arrived at your destination")
                 Toast.makeText(act, "Sampai: ${n.laluan.tuju.nama}", Toast.LENGTH_LONG).show()
@@ -1149,6 +1224,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
             // dari kedudukan luar laluan, masuk ke garis perlahan-lahan
             val s = Geo.jarak(pA, pO, p[0], p[1])
             val k = if (s > 12) 0.25 else 1.0
+            if (simpang.visibility == View.VISIBLE) simpang.kemas(pD)
             pA += (p[0] - pA) * k
             pO += (p[1] - pO) * k
             pR = (pR + Geo.beza(pR, p[2]) * 0.22 + 360) % 360
@@ -1341,6 +1417,18 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         poi("p-sekolah", R.drawable.ic_sekolah, 0xFF6C7A92.toInt())
         poi("p-bank", R.drawable.ic_bank, 0xFF4F7D9C.toInt())
         poi("p-lain", R.drawable.ic_pin, 0xFF666C84.toInt())
+        // papan kecil untuk tol, R&R dan kamera
+        for ((n, tulis, warna) in listOf(Triple("j-T", "TOL", 0xFF1F5FC4.toInt()), Triple("j-R", "R&R", 0xFF17804F.toInt()), Triple("j-K", "AES", 0xFFB3261E.toInt()))) s.addImage(n, lukis(38, 22) { c, p, k ->
+            p.color = Color.WHITE
+            c.drawRoundRect(0f, 0f, 38 * k, 22 * k, 5 * k, 5 * k, p)
+            p.color = warna
+            c.drawRoundRect(1.5f * k, 1.5f * k, 36.5f * k, 20.5f * k, 4 * k, 4 * k, p)
+            p.color = Color.WHITE
+            p.textSize = 13 * k
+            p.isFakeBoldText = true
+            p.textAlign = Paint.Align.CENTER
+            c.drawText(tulis, 19 * k, 15.6f * k, p)
+        })
         s.addImage("sehala", lukis(18, 18) { c, _, k ->
             c.rotate(90f, 9 * k, 9 * k)
             lukisIkon(c, R.drawable.ic_m_terus, 9 * k, 9 * k, 16 * k, 0xFF20222E.toInt())
@@ -1409,7 +1497,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         }
     }
 
-    private class Kategori(val nama: String, val ikon: Int, val warna: Int, val tapis: String, val jejari: Int, vararg jenis: Jenis) {
+    private class Kategori(val nama: String, val ikon: Int, val warna: Int, val tapis: String, val jejari: Int, vararg jenis: Jenis, val jalan: Char? = null) {
         val jenis = jenis.toSet()
     }
 
@@ -1418,12 +1506,14 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         const val KOSONG = """{"type":"FeatureCollection","features":[]}"""
         val KATEGORI = listOf(
             Kategori("Petrol", R.drawable.ic_minyak, 0xFF4FA8E8.toInt(), "[amenity=fuel]", 8000, Jenis.MINYAK),
+            Kategori("R&R", R.drawable.ic_kopi, 0xFF2CC79A.toInt(), "", 0, jalan = 'R'),
             Kategori("Shops", R.drawable.ic_kedai, 0xFFB58BF0.toInt(), "[shop]", 3000, Jenis.RUNCIT, Jenis.KEDAI),
             Kategori("Food", R.drawable.ic_makan, 0xFFF08A4B.toInt(), "[amenity~\"^(restaurant|fast_food|cafe|food_court)$\"]", 2500, Jenis.MAKAN, Jenis.KOPI),
             Kategori("Masjid", R.drawable.ic_masjid, 0xFF2CC79A.toInt(), "[amenity=place_of_worship][religion=muslim]", 5000, Jenis.MASJID),
             Kategori("Bank", R.drawable.ic_bank, 0xFF63C2D8.toInt(), "[amenity~\"^(bank|atm)$\"]", 5000, Jenis.BANK),
             Kategori("Clinic", R.drawable.ic_hospital, 0xFFEE6A67.toInt(), "[amenity~\"^(hospital|clinic|pharmacy)$\"]", 10000, Jenis.KLINIK, Jenis.FARMASI),
             Kategori("Parking", R.drawable.ic_parkir, 0xFF5B9BF5.toInt(), "[amenity=parking][access!~\"private|no\"]", 2500, Jenis.PARKIR),
+            Kategori("Toll", R.drawable.ic_tol, 0xFF5B9BF5.toInt(), "", 0, jalan = 'T'),
             Kategori("EV", R.drawable.ic_ev, 0xFF35C98B.toInt(), "[amenity=charging_station]", 10000, Jenis.EV)
         )
     }

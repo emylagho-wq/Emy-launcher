@@ -32,13 +32,19 @@ object Geo {
 }
 
 // Satu manuver. mula = jarak dari permulaan laluan (meter)
-class Langkah(val mula: Double, val masaMula: Double, val jenis: String, val arah: String, val nama: String, val keluar: Int)
+class Langkah(val mula: Double, val masaMula: Double, val jenis: String, val arah: String, val nama: String, val keluar: Int, val lorong: List<Lorong> = emptyList())
+
+// Satu lorong sebelum simpang, dari kiri ke kanan. ikut = lorong yang patut diambil
+class Lorong(val arah: String, val ikut: Boolean)
 
 // trafik = masa sudah mengambil kira jem; lambat = saat yang hilang kerana jem; cabang = meter sebelum berpisah dari laluan asal
 class Laluan(
     val lat: DoubleArray, val lon: DoubleArray, val langkah: List<Langkah>, val masa: Double, val tuju: Tempat,
     val jem: List<Jem> = emptyList(), val lambat: Double = 0.0, val trafik: Boolean = false, val tersekat: Boolean = false, val cabang: Double = 0.0
 ) {
+    // Tol, R&R dan kamera sepanjang laluan; diisi oleh Jalan.isi
+    @Volatile var perkara: List<DiLaluan> = emptyList()
+
     // Jalan yang paling panjang dilalui, untuk membezakan pilihan
     val melalui: String by lazy {
         langkah.zipWithNext().filter { it.first.nama.isNotBlank() }.groupBy({ it.first.nama }, { it.second.mula - it.first.mula }).maxByOrNull { it.value.sum() }?.key ?: ""
@@ -77,6 +83,15 @@ class Laluan(
     }
 
     companion object {
+        private fun lorong(st: JSONObject): List<Lorong> {
+            val a = st.optJSONArray("intersections")?.optJSONObject(0)?.optJSONArray("lanes") ?: return emptyList()
+            val arah = st.getJSONObject("maneuver").optString("modifier")
+            return (0 until a.length()).map { a.getJSONObject(it) }.map { x ->
+                val i = x.optJSONArray("indications").let { k -> (0 until (k?.length() ?: 0)).map { q -> k!!.getString(q) } }
+                Lorong(if (arah in i) arah else i.firstOrNull { it != "none" } ?: "straight", x.optBoolean("valid"))
+            }
+        }
+
         fun dariOsrm(j: JSONObject, tuju: Tempat): Laluan {
             val r = j.getJSONArray("routes").getJSONObject(0)
             val s = r.getJSONArray("legs").getJSONObject(0).getJSONArray("steps")
@@ -90,7 +105,7 @@ class Laluan(
                 val m = st.getJSONObject("maneuver")
                 val g = st.getJSONObject("geometry").getJSONArray("coordinates")
                 val nama = st.optString("name").ifBlank { st.optString("ref") }.ifBlank { st.optString("destinations") }
-                lg.add(Langkah(kum, masa, m.getString("type"), m.optString("modifier"), nama, m.optInt("exit")))
+                lg.add(Langkah(kum, masa, m.getString("type"), m.optString("modifier"), nama, m.optInt("exit"), lorong(st)))
                 for (k in 0 until g.length()) {
                     val o = g.getJSONArray(k).getDouble(0)
                     val a = g.getJSONArray(k).getDouble(1)
@@ -180,6 +195,26 @@ class Navigasi(val laluan: Laluan) {
         val klip = (if (depan) listOf(klipJarak(d)) else emptyList()) + if (j.tutup) "tutup" else "jem"
         val lambat = if (!j.tutup && j.lambat >= 60) ", about ${(j.lambat / 60).roundToInt()} minutes delay" else ""
         return Sebutan(klip, ((if (depan) jarakSebut(d) else "") + (if (j.tutup) "the road is closed" else "heavy traffic") + lambat).replaceFirstChar { it.uppercase() })
+    }
+
+    // ===== Tol, R&R dan kamera =====
+
+    private val dahPerkara = HashSet<DiLaluan>()
+
+    fun perkaraDepan(jenis: Char, jauh: Double) = laluan.perkara.firstOrNull { it.apa.jenis == jenis && it.di > di + 15 && it.di - di < jauh }
+
+    // Sekali bagi setiap satu: tol dan R&R 2 km sebelum, kamera 500 m sebelum
+    fun sebutPerkara(): Sebutan? {
+        if (keSeterusnya < 350) return null         // jangan ganggu arahan belok
+        for ((j, had) in listOf('K' to 500.0, 'T' to 2000.0, 'R' to 2000.0)) {
+            val x = perkaraDepan(j, had) ?: continue
+            if (!dahPerkara.add(x)) continue
+            val d = x.di - di
+            if (d < 80) continue
+            return Sebutan(listOf(klipJarak(d), when (j) { 'K' -> "kamera"; 'T' -> "tol"; else -> "rnr" }),
+                jarakSebut(d) + when (j) { 'K' -> "speed camera ahead"; 'T' -> "toll plaza"; else -> "rest area" })
+        }
+        return null
     }
 
     fun kemas(a: Double, o: Double, arah: Float?, ketepatan: Float) {
@@ -280,6 +315,12 @@ class Navigasi(val laluan: Laluan) {
 class Sebutan(val klip: List<String>, val ayat: String)
 
 object Arahan {
+    // Simpang yang berbaloi ditunjukkan besar, dan jarak mula menunjukkannya
+    fun simpang(l: Langkah) = l.jenis != "arrive" && l.jenis != "depart" && klip(l) != "terus"
+    fun jarakSimpang(lajuKmj: Float) = if (lajuKmj > 70) 900.0 else if (lajuKmj > 45) 450.0 else 280.0
+
+    fun ikonArah(a: String): Int = ikon(Langkah(0.0, 0.0, "turn", a, "", 0))
+
     // Waktu sampai, dibundarkan kepada 5 minit
     fun waktu(jam: Int, minit: Int): Sebutan {
         val m = ((jam * 60 + minit + 2) / 5 * 5) % 1440

@@ -226,6 +226,9 @@ class Kawalan(private val act: MainActivity) : FrameLayout(act) {
             act.peta?.trafikPeta()
             ulang()
         }
+        bahagian("Navigation")
+        suis("Big Junction View", "Tunjuk simpang besar bila dah dekat nak belok", "simpang_besar", true)
+        suis("Toll, R&R And Camera Alerts", "Suara bagitahu tol, R&R dan kamera AES di depan", "amaran_jalan", true)
         bahagian("Last Parking")
         suis("Save Last Parking", "Simpan bila kunci dimatikan, atau selepas berhenti 4 minit", "parkir", true) { act.aturServis(); ulang() }
         val r = act.parkirAkhir()

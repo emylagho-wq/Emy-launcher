@@ -61,6 +61,13 @@
     "type": "FeatureCollection",
     "features": []
    }
+  },
+  "jalan": {
+   "type": "geojson",
+   "data": {
+    "type": "FeatureCollection",
+    "features": []
+   }
   }
  },
  "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
@@ -1528,6 +1535,70 @@
     ],
     1
    ]
+  },
+  {
+   "id": "jalan",
+   "type": "symbol",
+   "source": "jalan",
+   "minzoom": 11,
+   "filter": [
+    "any",
+    [
+     "==",
+     [
+      "get",
+      "t"
+     ],
+     0
+    ],
+    [
+     ">=",
+     [
+      "zoom"
+     ],
+     13
+    ]
+   ],
+   "layout": {
+    "icon-image": [
+     "get",
+     "i"
+    ],
+    "icon-size": 0.95,
+    "text-field": [
+     "step",
+     [
+      "zoom"
+     ],
+     "",
+     12.5,
+     [
+      "get",
+      "nama"
+     ]
+    ],
+    "text-font": [
+     "Noto Sans Bold"
+    ],
+    "text-size": 12,
+    "text-anchor": "top",
+    "text-offset": [
+     0,
+     1.1
+    ],
+    "text-max-width": 9,
+    "text-optional": true,
+    "icon-padding": 2,
+    "symbol-sort-key": [
+     "get",
+     "t"
+    ]
+   },
+   "paint": {
+    "text-color": "#ffffff",
+    "text-halo-color": "#171822",
+    "text-halo-width": 1.4
+   }
   },
   {
    "id": "tempat-kecil",

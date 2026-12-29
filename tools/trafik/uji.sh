@@ -32,4 +32,10 @@ sentuh Start; sleep 5; gambar 2-navigasi; ada 'Traffic jam'
 for i in $(seq 25); do adb emu geo fix "101.68690$((i % 9 + 1))" 3.1390 >/dev/null; sleep 1; baca | grep -q "Faster" && break; done
 gambar 3-cadangan; ada 'Faster route'; ada 'save [0-9]+ min'
 sentuh Switch; sleep 5; gambar 4-tukar; baca | grep -q "Faster" && { echo "GAGAL: cadangan tak hilang"; S=1; }
+# simpang besar 130 m sebelum belok
+set -- $(grep ^SIMPANG skrin/palsu.log | tail -1); adb emu geo fix "$2" "$3"; sleep 3; adb emu geo fix "$2" "$3"; sleep 4; gambar 5-simpang; echo "$*"
+# lebuh raya: tol dan R&R
+adb emu geo fix 101.7075 3.0420; sleep 5
+adb shell "am start -n $APP/$AKT -a android.intent.action.VIEW -d 'geo:0,0?q=2.7258,101.9378(Seremban)'"; sleep 15
+gambar 6-tol; ada '[0-9] toll'; sentuh Start; sleep 7; gambar 7-lebuhraya; ada 'Tol '; ada 'R ?& ?R|rehat'
 echo "HASIL: $S"; tamat $S

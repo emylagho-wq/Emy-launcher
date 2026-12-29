@@ -43,6 +43,7 @@ ada = []
 for e in rnr:
     if istol(e) or any(jarak(di(e), p) < 150 for p in ada): continue
     ada.append(di(e)); f = {k for p, k in kemudahan if jarak(p, di(e)) < 250}
+    if nama(e) and (not re.search(r'R ?& ?R|rnr|rehat|rawat|hentian|\blay|\brest\b|\brtc', nama(e), re.I) or re.search('car wash|restoran', nama(e), re.I)): continue     # kedai yang salah label
     n = nama(e) or ('R&R' if tag(e).get('highway') == 'services' else 'Hentian rehat')
     hasil.append(('R', *di(e), ''.join(sorted(f)), re.sub(r'^(Kawasan |Hentian )?Rehat (dan|&) Rawat(an)?( dan Rawatan)?\s*', 'R&R ', n, flags=re.I)))
 hasil += [('K', *di(e), tag(e).get('maxspeed', ''), 'AES') for e in E if tag(e).get('highway') == 'speed_camera']

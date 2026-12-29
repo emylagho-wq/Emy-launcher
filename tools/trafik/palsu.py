@@ -34,6 +34,10 @@ def rute(p, arahan, masa, jem, **s):
         i = min(range(n + 1), key=lambda i: jarak(p[i], titik))
         if ins[-1]['pointIndex'] < i < n: ins.append(dict(point=t(p[i]), pointIndex=i, travelTimeInSeconds=int(masa * k[i] / k[-1]), maneuver=m, street=nama))
     ins.append(dict(point=t(p[-1]), pointIndex=n, travelTimeInSeconds=int(masa), maneuver='ARRIVE'))
+    # untuk skrip ujian: kedudukan 130 m sebelum simpang pertama
+    if len(ins) > 2:
+        q = max((i for i in range(n + 1) if k[i] <= max(0, k[ins[1]['pointIndex']] - 130)), default=0)
+        print(f"SIMPANG {p[q][1]:.6f} {p[q][0]:.6f} {ins[1]['maneuver']}", flush=True)
     return dict(summary=dict(lengthInMeters=int(k[-1]), travelTimeInSeconds=int(masa), trafficDelayInSeconds=int(lambat), **s), legs=[dict(points=[t(q) for q in p])],
                 sections=[dict(startPointIndex=di(a), endPointIndex=di(b), sectionType='TRAFFIC', simpleCategory=c, delayInSeconds=d, magnitudeOfDelay=m) for a, b, d, m, c in jem],
                 guidance=dict(instructions=ins))
@@ -99,7 +103,7 @@ class H(BaseHTTPRequestHandler):
             # rujukan kini jem teruk; jalan lain = OSRM yang paling banyak berbeza
             beza = lambda s: sum(min(jarak(q, x) for x in rujukan) > 40 for q in s[0][::8])
             s = max(semua, key=beza)
-            r = [rute(rujukan, semua[0][1], semua[0][2], [(.3, .55, 900, 3, 'JAM')]), rute(*s, [], deviationDistance=900, planningReason='Better_Proposal')]
+            r = [rute(rujukan, [], semua[0][2], [(.3, .55, 900, 3, 'JAM')]), rute(*s, [], deviationDistance=900, planningReason='Better_Proposal')]
         self.hantar(200, json.dumps({'formatVersion': '0.0.12', 'routes': r}).encode(), 'application/json')
 
 
