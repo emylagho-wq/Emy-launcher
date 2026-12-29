@@ -1,0 +1,11 @@
+name: Data tol dan R&R
+on:
+  push:
+    paths: ["tools/jalan/**", ".github/workflows/jalan.yml"]
+  workflow_dispatch:
+jobs:
+  jalan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 tools/jalan/jalan.py && echo "DATA $(gzip -9c app/src/main/assets/jalan.txt | base64 -w0)"
