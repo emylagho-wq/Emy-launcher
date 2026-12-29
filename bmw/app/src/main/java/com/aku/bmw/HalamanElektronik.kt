@@ -43,7 +43,7 @@ class HalamanElektronik(private val act: MainActivity, private val k: Kawalan) {
                 act.simpan().edit().putBoolean("kepala_unit", it).apply()
                 p.segarSumber()
             })
-            bacaan("Status") { kepala.status }
+            bacaan("Status") { if (kepala.isyarat.bilangan > 0) "Menerima data" else kepala.status }
             bacaan("Signals") { "${kepala.isyarat.bilangan}" }
             pergi("Teach A Signal", "Ajar app isyarat pintu, but, suhu dan lain-lain") { pilihGuna() }
             pergi("View Signals", "Nombor mentah, yang baru berubah di atas") { lihatIsyarat() }
@@ -106,7 +106,8 @@ class HalamanElektronik(private val act: MainActivity, private val k: Kawalan) {
         val ulang = object : Runnable {
             override fun run() {
                 val s = kepala.isyarat.senarai()
-                t.text = if (s.isEmpty()) "Belum ada isyarat.\n\n${kepala.status}" else s.take(120).joinToString("\n") { "${it.kunci}  =  ${nombor(it.nilai)}" + if (it.ubah > 0) "   (berubah ${it.ubah} kali)" else "" }
+                val baru = if (s.isEmpty()) "Belum ada isyarat.\n\n${kepala.status}" else s.take(120).joinToString("\n") { "${it.kunci}  =  ${nombor(it.nilai)}" + if (it.ubah > 0) "   (berubah ${it.ubah} kali)" else "" }
+                if (t.text.toString() != baru) t.text = baru
                 if (d.isShowing) t.postDelayed(this, 700)
             }
         }
