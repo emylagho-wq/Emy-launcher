@@ -440,7 +440,7 @@ class Kawalan(private val act: MainActivity) : FrameLayout(act) {
         const val HIJAU = 0xFF12A150.toInt()
         val CAT = listOf(
             "Alpine White" to 0xFFE6E8EC.toInt(), "Silverstone" to 0xFF9EA6B0.toInt(), "Mineral Grey" to 0xFF50565E.toInt(), "Black Sapphire" to 0xFF101319.toInt(),
-            "Yas Marina Blue" to 0xFF2A6FBE.toInt(), "Sakhir Orange" to 0xFFC4430F.toInt(), "Austin Yellow" to 0xFFD9A90C.toInt(), "Melbourne Red" to 0xFFA3141C.toInt()
+            "Yas Marina Blue" to 0xFF2A6FBE.toInt(), "Sakhir Orange" to 0xFFCC5C14.toInt(), "Austin Yellow" to 0xFFD9A90C.toInt(), "Melbourne Red" to 0xFFA3141C.toInt()
         )
     }
 }
