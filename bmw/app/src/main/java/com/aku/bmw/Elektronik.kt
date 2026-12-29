@@ -206,6 +206,9 @@ object Luzheng {
         Guna.PINTU_DKR to Ajar("fly.24[3]#7", 1.0, 0.0, 0.0), Guna.PINTU_DKN to Ajar("fly.24[3]#6", 1.0, 0.0, 0.0),
         Guna.PINTU_BKR to Ajar("fly.24[3]#5", 1.0, 0.0, 0.0), Guna.PINTU_BKN to Ajar("fly.24[3]#4", 1.0, 0.0, 0.0), Guna.BUT to Ajar("fly.24[3]#3", 1.0, 0.0, 0.0)
     )
+    // Pintu dan but sentiasa ikut peta: ajaran lama boleh tersimpan pada bait yang sentiasa berubah, lalu pintu nampak terbuka tertutup
+    fun gabung(ajar: Map<Guna, Ajar>) = PETA + ajar.filter { (g, _) -> !(g.pintu && g in PETA) }
+
     fun odometer(k: KumpulanIsyarat): Int? = (10..12).fold(0) { a, i -> (a shl 8) or (k.ambil("fly.35[$i]")?.nilai?.toInt() ?: return null) }.takeIf { it > 0 }
 }
 
@@ -215,6 +218,7 @@ class Isyarat(val kunci: String, val nilai: Double, val ubah: Int, val masa: Lon
 class KumpulanIsyarat(private val had: Int = 3000) {
     private val peta = LinkedHashMap<String, Isyarat>()
     private val mentah = LinkedHashMap<String, IntArray>()
+    private val riwayat = ArrayDeque<Pair<Long, String>>()       // perubahan bingkai pintu, untuk laporan
 
     // Mesej mentah kotak CAN. Setiap bait jadi satu isyarat: awalan.jenis[kedudukan]
     @Synchronized fun bingkai(awalan: String, b: IntArray, masa: Long) {
@@ -223,6 +227,10 @@ class KumpulanIsyarat(private val had: Int = 3000) {
             b[0] == 0x5A && b[1] == 0xA5 -> hex(b[3]) to 4
             b[0] == 0x2E -> hex(b[1]) to 3
             else -> "x" + hex(b[0]) + hex(b[1]) to 2
+        }
+        if (jenis == "24" && mentah["$awalan.$jenis"]?.contentEquals(b) != true) {
+            if (riwayat.size >= 24) riwayat.removeFirst()
+            riwayat.addLast(masa to b.drop(mula).dropLast(1).joinToString(" ") { hex(it) })
         }
         mentah["$awalan.$jenis"] = b
         for (i in mula until b.size - if (berjumlah(b)) 1 else 0) letak("$awalan.$jenis[$i]", b[i].toDouble(), masa)
@@ -284,7 +292,9 @@ class KumpulanIsyarat(private val had: Int = 3000) {
         return gambar() - b.toSet() + (b - ubah).flatMap { k -> (0..7).map { "$k#$it" } }.mapNotNull { k -> ambil(k)?.let { k to it.nilai } }
     }
     @Synchronized fun gambar(): Map<String, Double> = peta.mapValues { it.value.nilai }
-    @Synchronized fun kosongkan() { peta.clear(); mentah.clear() }
+    @Synchronized fun kosongkan() { peta.clear(); mentah.clear(); riwayat.clear() }
+
+    @Synchronized fun riwayatPintu(kini: Long) = riwayat.joinToString("; ") { (t, s) -> "-${"%.1f".format(java.util.Locale.US, (kini - t) / 1000.0)}s $s" }
     @get:Synchronized val bilangan get() = peta.size
 
     // Yang baru berubah di atas: buka pintu, dan isyarat pintu terus naik ke atas

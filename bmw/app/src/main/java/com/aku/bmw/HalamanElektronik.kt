@@ -130,7 +130,8 @@ class HalamanElektronik(private val act: MainActivity, private val k: Kawalan) {
                 .setPositiveButton("Try Again") { _, _ -> kepala.cubaSemula(); k.ulang() }.setNegativeButton("Close", null).show()
             return
         }
-        val g = Guna.entries
+        // pintu yang dah dikenali automatik tak perlu diajar
+        val g = Guna.entries.filter { !(it.pintu && kepala.isyarat.luzheng && it in Luzheng.PETA) }
         AlertDialog.Builder(act, TEMA).setTitle("Ajar isyarat apa?")
             .setItems(g.map { it.nama + if (it in kepala.dikenal) "  ✓" else "" }.toTypedArray()) { _, i -> if (g[i] in kepala.ajar) semula(g[i]) else ajar(g[i]) }.show()
     }

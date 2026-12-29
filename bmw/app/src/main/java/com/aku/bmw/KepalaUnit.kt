@@ -39,7 +39,7 @@ class KepalaUnit(private val ctx: Context, private val berubah: () -> Unit) {
     private var lapor = 0L
 
     // Yang diajar pengguna mengatasi yang sudah diketahui
-    val dikenal: Map<Guna, Ajar> get() = if (isyarat.luzheng) Luzheng.PETA + ajar else ajar
+    val dikenal: Map<Guna, Ajar> get() = if (isyarat.luzheng) Luzheng.gabung(ajar) else ajar
     val odometer get() = if (isyarat.luzheng) Luzheng.odometer(isyarat) else null
 
     fun nilai(g: Guna): Double? = dikenal[g]?.let { a -> isyarat.ambil(a.kunci)?.let { a.nilai(it.nilai) } }
@@ -273,6 +273,7 @@ class KepalaUnit(private val ctx: Context, private val berubah: () -> Unit) {
         if (ajar.isNotEmpty()) append("Diajar: ${ajar.entries.joinToString { "${it.key.name}=${it.value.kunci}" }}\n")
         val b = isyarat.senaraiBingkai()
         if (b.isNotEmpty()) append("Bingkai (${b.size}). Kurungan = bait yang pernah berubah:\n${b.take(80).joinToString("\n")}\n")
+        isyarat.riwayatPintu(SystemClock.uptimeMillis()).let { if (it.isNotEmpty()) append("Riwayat fly.24: $it\n") }
         val biasa = isyarat.senarai().filter { !it.kunci.startsWith("fly.") }
         append("Isyarat (${biasa.size}):\n")
         for (s in biasa.take(150)) append("${s.kunci}=${if (s.nilai % 1.0 == 0.0) s.nilai.toLong().toString() else s.nilai.toString()}${if (s.ubah > 0) " x${s.ubah}" else ""}\n")

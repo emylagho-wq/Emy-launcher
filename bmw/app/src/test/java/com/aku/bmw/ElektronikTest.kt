@@ -154,6 +154,20 @@ class ElektronikTest {
         assertTrue(k.gambarSuis().keys.none { it.startsWith("fly.35") })
     }
 
+    @Test fun ajaranPintuLamaTakMengatasiPeta() {
+        val salah = Ajar("fly.35[8]#1", 1.0, 0.0, 0.0)
+        val g = Luzheng.gabung(mapOf(Guna.PINTU_DKN to salah, Guna.UNDUR to salah, Guna.BONET to salah))
+        assertEquals("fly.24[3]#6", g[Guna.PINTU_DKN]!!.kunci)
+        assertEquals(salah, g[Guna.UNDUR])
+        assertEquals(salah, g[Guna.BONET])
+    }
+
+    @Test fun riwayatPintuHanyaPerubahan() {
+        val k = KumpulanIsyarat()
+        for ((t, v) in listOf(0L to 0x01, 500L to 0x01, 1000L to 0x41, 2000L to 0x01)) k.bingkai("fly", bingkai(0x24, v, 0xB9), t)
+        assertEquals("-3.0s 01 b9; -2.0s 41 b9; -1.0s 01 b9", k.riwayatPintu(3000))
+    }
+
     @Test fun kameraUndur() {
         val u = Undur()
         assertNull(u.semak(null, 0))
