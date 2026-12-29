@@ -216,6 +216,9 @@ object Jenama {
     fun kenal(pakej: Collection<String>): List<Pair<String, List<String>>> =
         SENARAI.mapNotNull { (a, n) -> pakej.filter { it.startsWith(a) }.sorted().takeIf { it.isNotEmpty() }?.let { n to it } }.sortedByDescending { it.second.size }
 
+    // bukan app Android, Google atau pembuat cip
+    fun kilang(p: String) = p != "android" && listOf("com.android.", "com.google.", "android.", "com.mediatek.", "com.qualcomm.", "com.qti.", "org.chromium.").none { p.startsWith(it) }
+
     // pakej lain yang mungkin berkaitan CAN, untuk laporan
     fun berkaitan(pakej: Collection<String>) = pakej.filter { Regex("canbus|\\.can\\.|carinfo|mcu|bmw|idrive|vehicle").containsMatchIn(it.lowercase()) }.sorted()
 }

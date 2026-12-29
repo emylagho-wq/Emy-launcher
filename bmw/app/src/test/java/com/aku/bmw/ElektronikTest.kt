@@ -106,5 +106,6 @@ class ElektronikTest {
         assertEquals("FYT", Jenama.kenal(p).single().first)
         assertEquals(listOf("com.syu.canbus"), Jenama.berkaitan(p))
         assertTrue(Jenama.kenal(listOf("com.android.settings")).isEmpty())
+        assertEquals(listOf("com.syu.ms", "com.syu.canbus"), p.filter(Jenama::kilang))
     }
 }

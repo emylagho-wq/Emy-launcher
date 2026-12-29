@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.ServiceConnection
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
@@ -181,13 +183,26 @@ class KepalaUnit(private val ctx: Context, private val berubah: () -> Unit) {
         }
     }
 
+    // App kilang skrin (bukan app yang pengguna pasang), dan perkhidmatannya yang boleh dihubungi app lain
+    private fun appKilang(): String = buildString {
+        val pm = ctx.packageManager
+        val app = runCatching { pm.getInstalledApplications(0) }.getOrDefault(emptyList())
+            .filter { it.flags and ApplicationInfo.FLAG_SYSTEM != 0 && Jenama.kilang(it.packageName) }.map { it.packageName }.sorted()
+        append("App kilang (${app.size}): ${app.take(120).joinToString()}\n")
+        for (p in app) {
+            val s = runCatching { pm.getPackageInfo(p, PackageManager.GET_SERVICES).services }.getOrNull().orEmpty().filter { it.exported }
+            if (s.isNotEmpty()) append("$p: ${s.take(12).joinToString { it.name.removePrefix(p) + if (it.permission != null) " (izin)" else "" }}\n")
+        }
+    }
+
     // Untuk dihantar kepada pembina app supaya jenama ini boleh disokong terus. Tiada VIN, lokasi atau nama.
     @SuppressLint("HardwareIds")
     fun laporan(obd: Obd): String = buildString {
         append("BMW Launcher: laporan elektronik\n")
-        append("Skrin: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.BOARD}), Android ${Build.VERSION.RELEASE}\n")
+        append("Skrin: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.BOARD}), Android ${Build.VERSION.RELEASE}, sistem ${Build.DISPLAY}\n")
         append("Jenama: ${jenama.joinToString { it.first }.ifEmpty { "tak dikenali" }}\nCAN: $status\nOBD: ${obd.status}\n")
         append("Pakej: ${(jenama.flatMap { it.second } + Jenama.berkaitan(pakej)).distinct().take(40).joinToString()}\n")
+        append(appKilang())
         obd.hasil?.let { h -> append("Modul: ${h.joinToString { it.modul.kod + (it.ralat?.let { r -> " ${r.size} kod" } ?: "") }}\n") }
         if (ajar.isNotEmpty()) append("Diajar: ${ajar.entries.joinToString { "${it.key.name}=${it.value.kunci}" }}\n")
         append("Isyarat (${isyarat.bilangan}):\n")
