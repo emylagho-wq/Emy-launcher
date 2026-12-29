@@ -693,7 +693,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         a.addView(butang(R.drawable.ic_tutup) { batalPratonton() })
         b.addView(a, lp(PENUH, MUAT))
         if (t.alamat.isNotBlank()) b.addView(act.teks(t.alamat, 14, Rupa.PUDAR, baris = 2), lp(PENUH, MUAT, atas = 4))
-        if (l != null && l.trafik) for (x in semuaPilihan) b.addView(barisPilihan(t, x), lp(PENUH, 60, atas = 8))
+        if (l != null && l.trafik) for (x in semuaPilihan) b.addView(barisPilihan(t, x), lp(PENUH, 78, atas = 8))
         else b.addView(
             act.teks(
                 when {

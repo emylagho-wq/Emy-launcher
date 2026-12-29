@@ -47,4 +47,12 @@ for i in 1 2 3 4 5 6; do adb emu geo fix $(awk -v a="$2" -v b="$3" -v c="$5" -v 
 terang() { convert "skrin/$1.png" -alpha off -gravity West -crop 30%x40%+150+0 -colorspace Gray -format '%[fx:int(mean*100)]' info:; }
 adb shell setprop debug.waktu malam; sleep 65; gambar 10-malam; A=$(terang 9-palang); B=$(terang 10-malam)
 [ "$A" -gt 60 ] && [ "$B" -lt 50 ] && echo "ok: siang $A malam $B" || { echo "GAGAL: siang $A malam $B"; S=1; }
+# kebocoran memori: pandu berulang antara dua tempat, ukur timbunan Java dan native selepas GC (KB)
+memori() { local p; p=$(adb shell pidof "$APP" | tr -d '\r'); adb shell run-as "$APP" kill -10 "$p"; sleep 2
+  adb shell dumpsys meminfo "$APP" | tr -d '\r' | awk '/Java Heap:/{j=$3} /Native Heap:/{n=$3} /TOTAL:/{t=$2} END{print j, n, t}'; }
+adb shell getprop | grep heap
+for k in 0 1 2 3 4 5 6 7 8; do
+  for i in $(seq 24); do adb emu geo fix $(awk -v i=$i -v a="$2" -v b="$3" -v c="$5" -v d="$4" 'BEGIN{t=(i<13?i:25-i)/13; printf "%.6f %.6f", a+(c-a)*t, b+(d-b)*t}') >/dev/null; sleep 1; done
+  M=$(memori); echo "MEMORI $k $M"; [ $k = 2 ] && M1=${M%% *}; done
+M2=${M%% *}; [ "$M2" -lt $((M1 + 6000)) ] && echo "ok: memori $M1 -> $M2 KB" || { echo "GAGAL: memori naik $M1 -> $M2 KB"; S=1; }
 echo "HASIL: $S"; tamat $S
