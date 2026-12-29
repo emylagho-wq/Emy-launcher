@@ -849,7 +849,9 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         t.minZoom = 6f
         t.maxZoom = 16f
         s.addSource(VectorSource("trafik", t))
+        val v = Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "debug.v") as String   // SEMENTARA
         val sebelah = { n: Double -> """["case",["==",["get","traffic_road_coverage"],"one_side"],$n,0]""" }
+        if (v == "2") { s.addLayerBelow(LineLayer("trafik", "trafik").withSourceLayer("Traffic flow").withProperties(PropertyFactory.lineColor("#e23b36"), PropertyFactory.lineWidth(4f)), "lain"); return }
         s.addLayerBelow(
             LineLayer("trafik", "trafik").withSourceLayer("Traffic flow")
                 .withFilter(Expression.raw("""["any",["==",["get","road_closure"],true],["<",["to-number",["get","traffic_level"],1],0.75]]"""))
@@ -857,7 +859,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
                     PropertyFactory.lineColor(Expression.raw("""["case",["==",["get","road_closure"],true],"#7a1420",["step",["to-number",["get","traffic_level"],1],"#a3161b",0.15,"#e23b36",0.4,"#f07a2a",0.6,"#f2b632"]]""")),
                     PropertyFactory.lineWidth(Expression.raw("""["interpolate",["exponential",1.5],["zoom"],6,1,12,2.5,15,4.5,17,9,19,20]""")),
                     // pandu sebelah kiri: setiap arah di sebelah kiri garis tengah
-                    PropertyFactory.lineOffset(Expression.raw("""["interpolate",["exponential",1.5],["zoom"],11,${sebelah(-1.0)},15,${sebelah(-2.5)},17,${sebelah(-5.5)},19,${sebelah(-12.0)}]""")),
+                    if (v == "1") PropertyFactory.lineOffset(1f) else PropertyFactory.lineOffset(Expression.raw("""["interpolate",["exponential",1.5],["zoom"],11,${sebelah(-1.0)},15,${sebelah(-2.5)},17,${sebelah(-5.5)},19,${sebelah(-12.0)}]""")),
                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND)
                 ), "lain"
         )
