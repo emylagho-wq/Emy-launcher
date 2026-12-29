@@ -2,6 +2,11 @@
 # Peta dengan trafik dalam emulator: pilihan laluan, jem, dan cadangan jalan lain. Guna: uji.sh <appId> <aktiviti> <apk> <nama prefs> <lebar>x<tinggi> <density>
 APP=$1; AKT=$2; mkdir -p skrin
 pip install -q mapbox-vector-tile; python3 tools/trafik/palsu.py 8099 > skrin/palsu.log 2>&1 & P=$!
+# Zygote emulator kadang-kadang mula sebelum tetapan heap dibaca, dan app dapat 16 MB sahaja. Mula semula dengan had seperti player.
+adb root; sleep 3; adb wait-for-device; adb shell setprop dalvik.vm.heapsize 192m; adb shell setprop dalvik.vm.heapgrowthlimit 128m
+adb shell setprop sys.boot_completed 0; adb shell stop; sleep 2; adb shell start
+for _ in $(seq 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done; sleep 10; adb unroot; sleep 3; adb wait-for-device
+adb shell input keyevent 82
 adb shell wm size "$5"; adb shell wm density "$6"
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put global window_animation_scale 0
@@ -21,7 +26,7 @@ baca() { adb exec-out screencap -p > /tmp/b.png; local h; for h in "" "-threshol
   tesseract /tmp/c.png - --psm 11 tsv 2>/dev/null | awk -F'\t' -v z=$BESAR 'NR>1&&$12!=""&&$11>20{print int(($7+$9/2)*100/z), int(($8+$10/2)*100/z), $12}'; done; }
 sentuh() { local b; for _ in 1 2 3 4; do b=$(baca | grep -E " $1$" | tail -1); [ -n "$b" ] && break; sleep 1; done
   [ -z "$b" ] && { echo "TIADA: $1"; gambar gagal; baca | tr '\n' '|'; tamat 1; }; set -- $b; adb shell input tap "$1" "$2"; }
-tamat() { adb logcat -d > skrin/log.txt; tail -30 skrin/palsu.log | cut -c1-250; kill $P; grep -A30 "FATAL EXCEPTION" skrin/log.txt && exit 1; exit "$1"; }
+tamat() { adb logcat -d > skrin/log.txt; grep -oE "[0-9]+% free, [0-9]+[KM]B/[0-9]+[KM]B" skrin/log.txt | sort | uniq -c | sort -rn | head -5; grep -E "OutOfMemory|bad_alloc" skrin/log.txt | cut -c1-250 | head -5; tail -30 skrin/palsu.log | cut -c1-250; kill $P; grep -A30 "FATAL EXCEPTION" skrin/log.txt && exit 1; exit "$1"; }
 panel() { adb exec-out screencap -p > /tmp/b.png; convert /tmp/b.png -alpha off -gravity NorthEast -crop 28%x65%+0+0 +repage -resize 250% -colorspace Gray -negate -normalize /tmp/d.png; tesseract /tmp/d.png - --psm 6 2>/dev/null; }
 ada() { local t; for _ in 1 2 3; do t=$( (baca | cut -d' ' -f3-; panel) | tr '\n' ' '); echo "$t" | grep -qiE "$1" && { echo "ok: $1"; return; }; sleep 1; done; echo "GAGAL: $1 | $t"; S=1; }
 S=0
