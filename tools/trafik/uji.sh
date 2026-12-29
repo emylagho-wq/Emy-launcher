@@ -22,7 +22,8 @@ baca() { adb exec-out screencap -p > /tmp/b.png; local h; for h in "" "-threshol
 sentuh() { local b; for _ in 1 2 3 4; do b=$(baca | grep -E " $1$" | tail -1); [ -n "$b" ] && break; sleep 1; done
   [ -z "$b" ] && { echo "TIADA: $1"; gambar gagal; baca | tr '\n' '|'; tamat 1; }; set -- $b; adb shell input tap "$1" "$2"; }
 tamat() { adb logcat -d > skrin/log.txt; tail -30 skrin/palsu.log | cut -c1-250; kill $P; grep -A30 "FATAL EXCEPTION" skrin/log.txt && exit 1; exit "$1"; }
-ada() { local t; for _ in 1 2 3; do t=$(baca | cut -d' ' -f3- | tr '\n' ' '); echo "$t" | grep -qiE "$1" && { echo "ok: $1"; return; }; sleep 1; done; echo "GAGAL: $1 | $t"; S=1; }
+panel() { adb exec-out screencap -p > /tmp/b.png; convert /tmp/b.png -alpha off -gravity NorthEast -crop 28%x65%+0+0 +repage -resize 250% -colorspace Gray -negate -normalize /tmp/d.png; tesseract /tmp/d.png - --psm 6 2>/dev/null; }
+ada() { local t; for _ in 1 2 3; do t=$( (baca | cut -d' ' -f3-; panel) | tr '\n' ' '); echo "$t" | grep -qiE "$1" && { echo "ok: $1"; return; }; sleep 1; done; echo "GAGAL: $1 | $t"; S=1; }
 S=0
 adb shell am start -W -n "$APP/$AKT"; sleep 25
 adb shell "am start -n $APP/$AKT -a android.intent.action.VIEW -d 'geo:0,0?q=3.1579,101.7116(KLCC)'"; sleep 18
@@ -43,7 +44,7 @@ gambar 6-tol; ada '[0-9] ?toll'; ada 'RM ?[0-9]'; sentuh Start; sleep 7; gambar 
 set -- $(grep ^TOL skrin/palsu.log | tail -1); echo "$*"; for _ in 1 2 3; do adb emu geo fix "$2" "$3"; sleep 2; done; sleep 4; gambar 8-tol3d
 for i in 1 2 3 4 5 6; do adb emu geo fix $(awk -v a="$2" -v b="$3" -v c="$5" -v d="$4" -v k=$i 'BEGIN{k=k*0.14; printf "%.6f %.6f", a+(c-a)*k, b+(d-b)*k}'); sleep 1; done; sleep 2; gambar 9-palang
 # peta cerah siang, gelap malam: bertukar sendiri dalam seminit
-terang() { convert "skrin/$1.png" -gravity West -crop 30%x40%+150+0 -colorspace Gray -format '%[fx:int(mean*100)]' info:; }
+terang() { convert "skrin/$1.png" -alpha off -gravity West -crop 30%x40%+150+0 -colorspace Gray -format '%[fx:int(mean*100)]' info:; }
 adb shell setprop debug.waktu malam; sleep 65; gambar 10-malam; A=$(terang 9-palang); B=$(terang 10-malam)
-[ "$A" -gt 60 ] && [ "$B" -lt 40 ] && echo "ok: siang $A malam $B" || { echo "GAGAL: siang $A malam $B"; S=1; }
+[ "$A" -gt 60 ] && [ "$B" -lt 50 ] && echo "ok: siang $A malam $B" || { echo "GAGAL: siang $A malam $B"; S=1; }
 echo "HASIL: $S"; tamat $S

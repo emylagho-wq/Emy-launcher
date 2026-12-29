@@ -49,7 +49,7 @@ class KeretaPeta(private val act: Activity) {
         p.colorFilter = null
         p.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OVER)
         val m = n / 2f
-        p.shader = RadialGradient(m, m, n * 0.44f, intArrayOf(0x99000000.toInt(), 0x66000000, 0), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        p.shader = RadialGradient(m, m, n * 0.44f, intArrayOf(0x80000000.toInt(), 0x40000000, 0), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
         c.save()
         if (fail != "atas") c.scale(1f, 0.72f, m, m)
         c.drawCircle(m, m, n * 0.44f, p)
