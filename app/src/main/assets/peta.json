@@ -68,6 +68,27 @@
     "type": "FeatureCollection",
     "features": []
    }
+  },
+  "tol3d": {
+   "type": "geojson",
+   "data": {
+    "type": "FeatureCollection",
+    "features": []
+   }
+  },
+  "panah": {
+   "type": "geojson",
+   "data": {
+    "type": "FeatureCollection",
+    "features": []
+   }
+  },
+  "panah-mata": {
+   "type": "geojson",
+   "data": {
+    "type": "FeatureCollection",
+    "features": []
+   }
   }
  },
  "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
@@ -985,6 +1006,329 @@
    }
   },
   {
+   "id": "garis-lebuh-1",
+   "type": "line",
+   "source": "omt",
+   "source-layer": "transportation",
+   "minzoom": 15.8,
+   "filter": [
+    "all",
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "motorway"
+     ],
+     true,
+     false
+    ],
+    [
+     "==",
+     [
+      "get",
+      "oneway"
+     ],
+     1
+    ]
+   ],
+   "paint": {
+    "line-color": "#ffffff",
+    "line-opacity": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     15.8,
+     0,
+     16.5,
+     0.85
+    ],
+    "line-dasharray": [
+     6,
+     9
+    ],
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     16,
+     0.8,
+     17,
+     1.1,
+     19,
+     2.4
+    ],
+    "line-offset": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     16,
+     1.7,
+     17,
+     2.9,
+     19,
+     6.8
+    ]
+   }
+  },
+  {
+   "id": "garis-lebuh-2",
+   "type": "line",
+   "source": "omt",
+   "source-layer": "transportation",
+   "minzoom": 15.8,
+   "filter": [
+    "all",
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "motorway"
+     ],
+     true,
+     false
+    ],
+    [
+     "==",
+     [
+      "get",
+      "oneway"
+     ],
+     1
+    ]
+   ],
+   "paint": {
+    "line-color": "#ffffff",
+    "line-opacity": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     15.8,
+     0,
+     16.5,
+     0.85
+    ],
+    "line-dasharray": [
+     6,
+     9
+    ],
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     16,
+     0.8,
+     17,
+     1.1,
+     19,
+     2.4
+    ],
+    "line-offset": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     16,
+     -1.7,
+     17,
+     -2.9,
+     19,
+     -6.8
+    ]
+   }
+  },
+  {
+   "id": "garis-besar",
+   "type": "line",
+   "source": "omt",
+   "source-layer": "transportation",
+   "minzoom": 15.8,
+   "filter": [
+    "all",
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "trunk",
+      "primary"
+     ],
+     true,
+     false
+    ],
+    [
+     "==",
+     [
+      "get",
+      "oneway"
+     ],
+     1
+    ]
+   ],
+   "paint": {
+    "line-color": "#ffffff",
+    "line-opacity": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     15.8,
+     0,
+     16.5,
+     0.85
+    ],
+    "line-dasharray": [
+     6,
+     9
+    ],
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     16,
+     0.8,
+     17,
+     1.1,
+     19,
+     2.4
+    ],
+    "line-offset": 0
+   }
+  },
+  {
+   "id": "panah-tepi",
+   "type": "line",
+   "source": "panah",
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#0b3a63",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     15,
+     5,
+     17,
+     9,
+     19,
+     18
+    ]
+   }
+  },
+  {
+   "id": "panah-mata-tepi",
+   "type": "line",
+   "source": "panah-mata",
+   "layout": {
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#0b3a63",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     15,
+     2,
+     17,
+     3,
+     19,
+     6
+    ]
+   }
+  },
+  {
+   "id": "panah",
+   "type": "line",
+   "source": "panah",
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#ffffff",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     15,
+     3,
+     17,
+     6,
+     19,
+     12
+    ]
+   }
+  },
+  {
+   "id": "panah-mata",
+   "type": "fill",
+   "source": "panah-mata",
+   "paint": {
+    "fill-color": "#ffffff"
+   }
+  },
+  {
    "id": "sehala",
    "type": "symbol",
    "source": "omt",
@@ -1287,6 +1631,72 @@
     "fill-extrusion-vertical-gradient": true
    },
    "minzoom": 14.6
+  },
+  {
+   "id": "tol3d",
+   "type": "fill-extrusion",
+   "source": "tol3d",
+   "minzoom": 14.5,
+   "filter": [
+    "==",
+    [
+     "get",
+     "bumbung"
+    ],
+    0
+   ],
+   "paint": {
+    "fill-extrusion-color": [
+     "to-color",
+     [
+      "get",
+      "w"
+     ]
+    ],
+    "fill-extrusion-base": [
+     "get",
+     "b"
+    ],
+    "fill-extrusion-height": [
+     "get",
+     "t"
+    ],
+    "fill-extrusion-opacity": 1,
+    "fill-extrusion-vertical-gradient": false
+   }
+  },
+  {
+   "id": "tol3d-bumbung",
+   "type": "fill-extrusion",
+   "source": "tol3d",
+   "minzoom": 14.5,
+   "filter": [
+    "==",
+    [
+     "get",
+     "bumbung"
+    ],
+    1
+   ],
+   "paint": {
+    "fill-extrusion-color": [
+     "to-color",
+     [
+      "get",
+      "w"
+     ]
+    ],
+    "fill-extrusion-base": [
+     "get",
+     "b"
+    ],
+    "fill-extrusion-height": [
+     "get",
+     "t"
+    ],
+    "fill-extrusion-opacity": 0.5,
+    "fill-extrusion-vertical-gradient": false
+   }
   },
   {
    "id": "poi",

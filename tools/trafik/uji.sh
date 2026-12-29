@@ -33,9 +33,12 @@ for i in $(seq 25); do adb emu geo fix "101.68690$((i % 9 + 1))" 3.1390 >/dev/nu
 gambar 3-cadangan; ada 'Faster route'; ada 'save [0-9]+ min'
 sentuh Switch; sleep 5; gambar 4-tukar; baca | grep -q "Faster" && { echo "GAGAL: cadangan tak hilang"; S=1; }
 # simpang besar 130 m sebelum belok
-set -- $(grep ^SIMPANG skrin/palsu.log | tail -1); adb emu geo fix "$2" "$3"; sleep 3; adb emu geo fix "$2" "$3"; sleep 4; gambar 5-simpang; echo "$*"
+set -- $(grep ^SIMPANG skrin/palsu.log | tail -1); adb emu geo fix "$2" "$3"; sleep 3; adb emu geo fix "$2" "$3"; sleep 5; gambar 5-simpang; ada 'lanes?'; echo "$*"
 # lebuh raya: tol dan R&R
 adb emu geo fix 101.7075 3.0420; sleep 5
 adb shell "am start -n $APP/$AKT -a android.intent.action.VIEW -d 'geo:0,0?q=2.7258,101.9378(Seremban)'"; sleep 15
-gambar 6-tol; ada '[0-9] ?toll'; sentuh Start; sleep 7; gambar 7-lebuhraya; ada 'Tol '; ada 'R ?& ?R|rehat|hentian'
+gambar 6-tol; ada '[0-9] ?toll'; ada 'RM ?[0-9]'; sentuh Start; sleep 7; gambar 7-lebuhraya; ada 'Tol '; ada 'R ?& ?R|rehat|hentian'; ada 'Touch|RFID|Entry'
+# plaza tol 3D: 140 m dan betul-betul sebelum palang
+set -- $(grep ^TOL skrin/palsu.log | tail -1); echo "$*"; for _ in 1 2 3; do adb emu geo fix "$2" "$3"; sleep 2; done; sleep 4; gambar 8-tol3d
+for i in 1 2 3 4 5 6; do adb emu geo fix $(awk -v a="$2" -v b="$3" -v c="$5" -v d="$4" -v k=$i 'BEGIN{k=k*0.14; printf "%.6f %.6f", a+(c-a)*k, b+(d-b)*k}'); sleep 1; done; sleep 2; gambar 9-palang
 echo "HASIL: $S"; tamat $S

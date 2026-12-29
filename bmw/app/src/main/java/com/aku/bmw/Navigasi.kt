@@ -203,6 +203,12 @@ class Navigasi(val laluan: Laluan) {
 
     fun perkaraDepan(jenis: Char, jauh: Double) = laluan.perkara.firstOrNull { it.apa.jenis == jenis && it.di > di + 15 && it.di - di < jauh }
 
+    // Plaza masuk lebuh raya yang sudah dilalui, supaya harga tol kekal betul bila laluan dikira semula
+    fun tolMasuk(dulu: String?): String? {
+        val x = laluan.perkara.lastOrNull { it.apa.jenis == 'T' && it.di < di } ?: return dulu
+        return if (x.masuk) x.kod else null
+    }
+
     // Sekali bagi setiap satu: tol dan R&R 2 km sebelum, kamera 500 m sebelum
     fun sebutPerkara(): Sebutan? {
         if (keSeterusnya < 350) return null         // jangan ganggu arahan belok
@@ -294,9 +300,10 @@ class Navigasi(val laluan: Laluan) {
             if (!dahSebut.add(i * 3 + k)) return null
             for (q in 0 until k) dahSebut.add(i * 3 + q)
             val dekat = k == 2
+            val lorong = if (k == 1) Arahan.lorong(l) else null
             return Sebutan(
-                (if (dekat) emptyList() else listOf(klipJarak(d))) + Arahan.klip(l),
-                ((if (dekat) "" else jarakSebut(d)) + Arahan.ayat(l)).replaceFirstChar { it.uppercase() }
+                (if (dekat) emptyList() else listOf(klipJarak(d))) + Arahan.klip(l) + listOfNotNull(lorong?.klip),
+                ((if (dekat) "" else jarakSebut(d)) + Arahan.ayat(l) + if (lorong == null) "" else ". ${lorong.teks}").replaceFirstChar { it.uppercase() }
             )
         }
         return null
@@ -314,7 +321,31 @@ class Navigasi(val laluan: Laluan) {
 // Satu arahan: klip suara dalam app, dan ayat penuh untuk enjin suara player
 class Sebutan(val klip: List<String>, val ayat: String)
 
+// Lorong yang patut diambil. anggar = tiada data lorong, dikira daripada arah belok sahaja
+class PanduLorong(val teks: String, val klip: String?, val anggar: Boolean)
+
 object Arahan {
+    fun lorong(l: Langkah): PanduLorong? {
+        val n = l.lorong.size
+        val i = l.lorong.indices.filter { l.lorong[it].ikut }
+        if (n >= 2 && i.isNotEmpty()) {
+            if (i.size == n) return null
+            val k = i.size
+            val rapat = i.last() - i.first() == k - 1
+            return when {
+                rapat && i.first() == 0 -> PanduLorong(if (k == 1) "Use the left lane" else "Use the left $k lanes", if (k == 1) "lorong_kiri" else if (k == 2) "lorong_kiri2" else null, false)
+                rapat && i.last() == n - 1 -> PanduLorong(if (k == 1) "Use the right lane" else "Use the right $k lanes", if (k == 1) "lorong_kanan" else if (k == 2) "lorong_kanan2" else null, false)
+                else -> PanduLorong(if (k == 1) "Use the middle lane" else "Use the middle lanes", "lorong_tengah", false)
+            }
+        }
+        if (l.jenis == "merge" || l.jenis == "arrive" || l.jenis == "depart") return null
+        val k = klip(l)
+        // Pandu sebelah kiri: keluar pertama bulatan dari kiri, keluar ketiga dan seterusnya dari kanan
+        val kiri = k.endsWith("_kiri") || k == "bulatan1"
+        val kanan = k.endsWith("_kanan") || k == "pusing" || k.startsWith("bulatan") && l.keluar >= 3
+        return if (kiri) PanduLorong("Keep to the left lane", "lorong_kiri", true) else if (kanan) PanduLorong("Keep to the right lane", "lorong_kanan", true) else null
+    }
+
     // Simpang yang berbaloi ditunjukkan besar, dan jarak mula menunjukkannya
     fun simpang(l: Langkah) = l.jenis != "arrive" && l.jenis != "depart" && klip(l) != "terus"
     fun jarakSimpang(lajuKmj: Float) = if (lajuKmj > 70) 900.0 else if (lajuKmj > 45) 450.0 else 280.0

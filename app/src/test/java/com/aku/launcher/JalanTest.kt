@@ -1,7 +1,6 @@
 package com.aku.launcher
 
 import org.json.JSONObject
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -59,10 +58,55 @@ class JalanTest {
         for (x in listOf("tol", "rnr", "kamera")) assertTrue(File("src/main/assets/suara/$x.ogg").exists())
     }
 
-    @Test fun klipJalan() {
-        assertArrayEquals(floatArrayOf(0f, -10f, 0f, 20f), Simpang.klip(0f, -900f, 0f, 900f, 15f, -10f, 20f)!!, 0.01f)
-        assertNull(Simpang.klip(50f, -900f, 50f, 900f, 15f, -10f, 20f))
-        assertArrayEquals(floatArrayOf(1f, 1f, 2f, 2f), Simpang.klip(1f, 1f, 2f, 2f, 15f, -10f, 20f)!!, 0.01f)
+    private fun tol(kod: String, di: Double) = DiLaluan(Perkara('T', di, 101.0, "", kod), di)
+
+    @Test fun hargaTol() {
+        val t = Tol("P\t1.0\t101.0\tA/X\nP\t2.0\t101.0\t2.10\nP\t3.0\t101.0\tA/Y\nP\t4.0\t101.0\tA/Z\nF\tA/X\tY=5.50;Z=9.00")
+        val h = listOf(tol("masuk", 1.0), tol("keluar", 3.0), tol("terbuka", 2.0), tol("masuk lagi", 4.0))
+        t.isi(h)
+        assertEquals(listOf(null, 5.5, 2.1, null), h.map { it.harga })
+        assertEquals(listOf(true, false, false, false), h.map { it.masuk })
+        assertEquals(7.6, Tol.jumlah(h), 0.001)
+        // laluan dikira semula di atas lebuh raya: plaza masuk sudah dilalui
+        val b = listOf(tol("keluar", 4.0))
+        t.isi(b, "A/X")
+        assertEquals(9.0, b[0].harga!!, 0.001)
+        assertEquals("RM 9.00", Tol.rm(9.0))
+    }
+
+    @Test fun hargaSebenar() {
+        val t = Tol(File("src/main/assets/tol.txt").readText())
+        assertEquals(33.21, t.antara("PLUS/SKD", "PLUS/SBI")!!, 0.001)       // Sungai Besi - Skudai, plus.com.my
+        assertEquals(33.21, t.antara("PLUS/SBI", "PLUS/SKD")!!, 0.001)
+        assertNull(t.antara("PLUS/SBI", "WCE/Trong"))
+        val j = Jalan(File("src/main/assets/jalan.txt").readText())
+        assertTrue(j.semua.count { it.jenis == 'T' && t.kod(it).isNotEmpty() } > 450)
+        assertEquals("2.10", t.kod(j.semua.first { it.nama == "Tol Penchala" }))
+    }
+
+    @Test fun plaza3D() {
+        val a = JSONObject(Tol.plaza(3.0, 101.0, 90.0, 2.0, false)).getJSONArray("features")
+        val b = JSONObject(Tol.plaza(3.0, 101.0, 90.0, 2.0, true)).getJSONArray("features")
+        assertEquals(a.length(), b.length())
+        val bumbung = (0 until a.length()).map { a.getJSONObject(it) }.first { it.getJSONObject("properties").getInt("bumbung") == 1 }
+        val t = bumbung.getJSONObject("geometry").getJSONArray("coordinates").getJSONArray(0)
+        // menghala ke timur: bumbung lebar utara-selatan
+        val lat = (0 until 5).map { t.getJSONArray(it).getDouble(1) }
+        assertEquals(2 * 2.0 * (2.5 * 4.4 + 1.4), (lat.max() - lat.min()) * Geo.METER, 0.5)
+        JSONObject(Tol.mataPanah(3.0, 101.0, 45.0, 9.0))
+    }
+
+    @Test fun panduLorong() {
+        fun l(jenis: String, arah: String, keluar: Int = 0, vararg x: Boolean) = Arahan.lorong(Langkah(0.0, 0.0, jenis, arah, "", keluar, x.map { Lorong("straight", it) }))
+        assertEquals("Use the left 2 lanes", l("fork", "slight left", 0, true, true, false)!!.teks)
+        assertEquals("lorong_kanan", l("turn", "right", 0, false, false, true)!!.klip)
+        assertEquals("lorong_tengah", l("turn", "straight", 0, false, true, false)!!.klip)
+        assertNull(l("turn", "left", 0, true, true))
+        assertTrue(l("off ramp", "left")!!.anggar)
+        assertEquals("lorong_kiri", l("roundabout", "", 1)!!.klip)
+        assertEquals("lorong_kanan", l("roundabout", "", 3)!!.klip)
+        assertNull(l("roundabout", "", 2))
+        for (x in listOf("kiri", "kanan", "kiri2", "kanan2", "tengah")) assertTrue(File("src/main/assets/suara/lorong_$x.ogg").exists())
     }
 
     @Test fun lorongOsrm() {

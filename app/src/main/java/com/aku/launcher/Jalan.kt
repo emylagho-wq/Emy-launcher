@@ -12,10 +12,14 @@ class Perkara(val jenis: Char, val lat: Double, val lon: Double, val ada: String
     val kemudahan get() = listOfNotNull("petrol".takeIf { 'p' in ada }, "food".takeIf { 'm' in ada }, "surau".takeIf { 's' in ada }).joinToString(", ")
 }
 
-class DiLaluan(val apa: Perkara, val di: Double)
+class DiLaluan(val apa: Perkara, val di: Double) {
+    var kod = ""                    // tol sahaja, diisi oleh Tol.isi
+    var harga: Double? = null       // RM, null kalau tak diketahui
+    var masuk = false               // plaza masuk: bayar di plaza keluar
+}
 
 // Seluruh Malaysia, terus dalam app (assets/jalan.txt, data OpenStreetMap). Dibuat oleh tools/jalan/jalan.py.
-class Jalan(teks: String) {
+class Jalan(teks: String, private val tol: Tol? = null) {
     val semua: List<Perkara> = teks.lineSequence().map { it.split('\t') }.filter { it.size == 5 }.map { Perkara(it[0][0], it[1].toDouble(), it[2].toDouble(), it[3], it[4]) }.toList()
 
     // Satu plaza ada satu titik bagi setiap lorong: ambil satu sahaja
@@ -27,7 +31,11 @@ class Jalan(teks: String) {
 
     fun dekat(jenis: Char, a: Double, o: Double, n: Int = 15) = ringkas.filter { it.jenis == jenis }.sortedBy { Geo.jarak(a, o, it.lat, it.lon) }.take(n)
 
-    fun isi(l: Laluan) { l.perkara = padaLaluan(l) }
+    fun isi(l: Laluan, dariMasuk: String? = null) {
+        val h = padaLaluan(l)
+        tol?.isi(h, dariMasuk)
+        l.perkara = h
+    }
 
     fun padaLaluan(l: Laluan): List<DiLaluan> {
         val a1 = l.lat.min() - 0.003; val a2 = l.lat.max() + 0.003

@@ -31,6 +31,8 @@ AYAT |= {f'j{n}': s for n, s in enumerate([*SATU[1:], 'eleven', 'twelve'], 1)}
 AYAT |= {f't{n:02}': 'oh five' if n == 5 else 'ten' if n == 10 else 'fifteen' if n == 15 else PULUH[n // 10] + (' five' if n % 10 else '') for n in range(5, 60, 5)}
 for k, s in (('kiri', 'left'), ('kanan', 'right')):
     AYAT |= {f'belok_{k}': f'Turn {s}.', f'ikut_{k}': f'Keep {s}.', f'susur_{k}': f'Take the exit on the {s}.'}
+    AYAT |= {f'lorong_{k}': f'Keep to the {s} lane.', f'lorong_{k}2': f'Use the {s} two lanes.'}
+AYAT |= {'lorong_tengah': 'Use the middle lane.'}
 
 # fonem espeak -> set fonem Kokoro (US)
 TUKAR = [('eɪ', 'A'), ('aɪ', 'I'), ('oʊ', 'O'), ('aʊ', 'W'), ('ɔɪ', 'Y'), ('dʒ', 'ʤ'), ('tʃ', 'ʧ'), ('ɜː', 'ɜɹ'), ('ɚ', 'əɹ'), ('əl', 'ᵊl'), ('ɐ', 'ə'), ('r', 'ɹ'), ('e', 'A'), ('o', 'ɔ'), ('ː', '')]

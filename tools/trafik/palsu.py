@@ -22,6 +22,14 @@ def osrm(a, b):
     raise RuntimeError('osrm')
 
 
+def lorong(ins):
+    """Lorong rekaan sebelum simpang pertama: 4 lorong, ambil yang sebelah arah belok"""
+    if len(ins) < 3 or 'LEFT' not in ins[1]['maneuver'] and 'RIGHT' not in ins[1]['maneuver']: return []
+    i = ins[1]['pointIndex']; kiri = 'LEFT' in ins[1]['maneuver']; b = 'LEFT' if kiri else 'RIGHT'
+    l = [dict(directions=[b], follow=b), dict(directions=[b, 'STRAIGHT'], follow=b), dict(directions=['STRAIGHT']), dict(directions=['STRAIGHT'])]
+    return [dict(startPointIndex=max(0, i - 4), endPointIndex=i, sectionType='LANES', lanes=l if kiri else l[::-1])]
+
+
 def rute(p, arahan, masa, jem, **s):
     """jem: [(mula 0-1, tamat 0-1, saat, tahap, jenis)]"""
     n = len(p) - 1; lambat = sum(j[2] for j in jem); masa += lambat
@@ -34,12 +42,17 @@ def rute(p, arahan, masa, jem, **s):
         i = min(range(n + 1), key=lambda i: jarak(p[i], titik))
         if ins[-1]['pointIndex'] < i < n: ins.append(dict(point=t(p[i]), pointIndex=i, travelTimeInSeconds=int(masa * k[i] / k[-1]), maneuver=m, street=nama))
     ins.append(dict(point=t(p[-1]), pointIndex=n, travelTimeInSeconds=int(masa), maneuver='ARRIVE'))
+    # tol pertama pada laluan: 140 m sebelum plaza
+    for x, y in TOL:
+        i = min(range(n + 1), key=lambda i: jarak(p[i], (x, y)))
+        if jarak(p[i], (x, y)) < 40 and k[i] > 400:
+            q = max(j for j in range(n + 1) if k[j] <= k[i] - 140); print(f'TOL {p[q][1]:.6f} {p[q][0]:.6f} {x} {y}', flush=True)
     # untuk skrip ujian: kedudukan 130 m sebelum simpang pertama
     if len(ins) > 2:
         q = max((i for i in range(n + 1) if k[i] <= max(0, k[ins[1]['pointIndex']] - 130)), default=0)
         print(f"SIMPANG {p[q][1]:.6f} {p[q][0]:.6f} {ins[1]['maneuver']}", flush=True)
     return dict(summary=dict(lengthInMeters=int(k[-1]), travelTimeInSeconds=int(masa), trafficDelayInSeconds=int(lambat), **s), legs=[dict(points=[t(q) for q in p])],
-                sections=[dict(startPointIndex=di(a), endPointIndex=di(b), sectionType='TRAFFIC', simpleCategory=c, delayInSeconds=d, magnitudeOfDelay=m) for a, b, d, m, c in jem],
+                sections=[dict(startPointIndex=di(a), endPointIndex=di(b), sectionType='TRAFFIC', simpleCategory=c, delayInSeconds=d, magnitudeOfDelay=m) for a, b, d, m, c in jem] + lorong(ins),
                 guidance=dict(instructions=ins))
 
 
@@ -70,6 +83,7 @@ def petak(z, x, y):
 
 
 TEMPLAT = None
+TOL = [tuple(map(float, l.split('\t')[1:3])) for l in open('bmw/app/src/main/assets/jalan.txt') if l.startswith('T\t')]
 
 
 class H(BaseHTTPRequestHandler):
