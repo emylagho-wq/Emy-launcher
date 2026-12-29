@@ -151,6 +151,27 @@ class ElektronikTest {
         terima("2e 24 02 41 b9 df"); assertEquals(setOf(Guna.PINTU_DKN), buka())
         terima("2e 24 02 09 b9 17"); assertEquals(setOf(Guna.BUT), buka())
         assertNull(k.ambil("fly.24[5]"))
+        assertTrue(k.gambarSuis().keys.none { it.startsWith("fly.35") })
+    }
+
+    @Test fun kameraUndur() {
+        val u = Undur()
+        assertNull(u.semak(null, 0))
+        assertNull(u.semak(false, 100))
+        assertEquals(Undur.Buat.BUKA, u.semak(true, 200))
+        assertNull(u.semak(true, 300))
+        // tukar gear: R, D sekejap, R semula. Kamera kekal
+        assertNull(u.semak(false, 1000)); assertNull(u.semak(true, 2000))
+        assertNull(u.semak(false, 3000)); assertNull(u.semak(false, 5000))
+        assertEquals(Undur.Buat.TUTUP, u.semak(false, 5600))
+        assertNull(u.semak(false, 9000))
+    }
+
+    @Test fun isyaratYangMunculSemasaUndurSahaja() {
+        val a = Ajar.suis(mapOf("lain" to 1.0), mapOf("lain" to 1.0, "radar#0" to 1.0), mapOf("lain" to 1.0, "radar#0" to 0.0)).single()
+        assertEquals("radar#0", a.kunci)
+        assertTrue(a.terbuka(1.0)); assertFalse(a.terbuka(0.0))
+        assertFalse(Guna.UNDUR.pintu)
     }
 
     @Test fun laporanTanpaVin() {

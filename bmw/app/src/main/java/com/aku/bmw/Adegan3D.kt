@@ -120,6 +120,14 @@ class Adegan3D(ctx: Context) : GLSurfaceView(ctx), Choreographer.FrameCallback {
         requestRender()
     }
 
+    // Turutan PINTU_3D
+    fun pintu(terbuka: List<Boolean>) {
+        val b = FloatArray(terbuka.size) { if (terbuka[it]) 1f else 0f }
+        if (pelukis.bukaSasar.contentEquals(b)) return
+        pelukis.bukaSasar = b
+        requestRender()
+    }
+
     fun rupa(cat: Int, aksen: Int, ambien: Boolean) {
         pelukis.cat = warna(cat)
         pelukis.aksen = if (ambien) warna(aksen) else floatArrayOf(0f, 0f, 0f)
@@ -196,6 +204,9 @@ private class Prog(vs: String, fs: String) {
     fun m(nama: String, v: FloatArray) = GLES20.glUniformMatrix4fv(u(nama), 1, false, v, 0)
 }
 
+// Panel yang boleh dibuka, ikut turutan
+val PINTU_3D = listOf(Guna.PINTU_DKN, Guna.PINTU_DKR, Guna.PINTU_BKN, Guna.PINTU_BKR, Guna.BUT)
+
 private class Jaring(val vb: Int, val ib: Int, val kira: Int)
 
 // Tekstur yang boleh dilukis
@@ -264,6 +275,10 @@ private class Pelukis3D(
     @Volatile var cat = floatArrayOf(0.78f, 0.80f, 0.84f)
     @Volatile var aksen = floatArrayOf(0.02f, 0.12f, 1f)
 
+    @Volatile var bukaSasar = FloatArray(PINTU_3D.size)
+    private val buka = FloatArray(PINTU_3D.size)
+    private val adaBuka get() = buka.any { it > 0f }
+
     // semasa dan sasaran: yaw, pitch, jarak, ox, oy, parkir, jalur, senja, lampu
     private val kini = nilai(Pandangan.UTAMA)
     private var sasar = nilai(Pandangan.UTAMA)
@@ -288,6 +303,7 @@ private class Pelukis3D(
     private val mInv = FloatArray(16)
     private val mM = FloatArray(16)
     private val mata = FloatArray(3)
+    private val mPanel = FloatArray(16)
 
     private fun nilai(p: Pandangan) = floatArrayOf(p.yaw, p.pitch, p.jarak, p.ox, p.oy, p.parkir, p.jalur, p.senja, 0f)
 
@@ -498,6 +514,12 @@ private class Pelukis3D(
             } else kini[i] = sasar[i]
         }
 
+        val bs = bukaSasar
+        for (i in buka.indices) if (buka[i] != bs[i]) {      // pintu ambil 0.7 saat
+            buka[i] = if (buka[i] < bs[i]) min(bs[i], buka[i] + dt / 0.7f) else max(bs[i], buka[i] - dt / 0.7f)
+            cepat = true
+        }
+
         // skrin lebar: kereta kekal di tempat yang sama secara nisbah
         val asp = lebar.toFloat() / tinggi
         Matrix.perspectiveM(mP, 0, 26f, asp, 2f, 600f)
@@ -702,9 +724,19 @@ private class Pelukis3D(
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         sediaObjek(program("objek", "$v3d KANTA"), brekNyala)
-        for (sisi in SISI) objek(2, sisi, 0f, 0f, 0f)
+        for (sisi in SISI) {
+            objek(2, sisi, 0f, 0f, 0f)
+            panel(8, sisi, 4)
+        }
         GLES20.glDisable(GLES20.GL_BLEND)
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+    }
+
+    // Kotak yang meliputi kereta bersama pintu yang terbuka
+    private fun kotakKereta(): Kotak? {
+        val kanan = if (buka[0] > 0f || buka[2] > 0f) 1.95f else 1.1f
+        val kiri = if (buka[1] > 0f || buka[3] > 0f) 1.95f else 1.1f
+        return unjur(-kanan, kiri, 0f, if (buka[4] > 0f) 1.75f else 1.52f, -2.42f, 2.22f)
     }
 
     // Pulangkan true selagi ada gambar yang belum siap disimpan
@@ -712,7 +744,7 @@ private class Pelukis3D(
         if (rosak) return keretaTerus(v3d)
         if (!tetap) {           // kamera bergerak: lukis terus setiap bingkai
             kunci = null
-            val k = unjur(-1.1f, 1.1f, 0f, 1.52f, -2.42f, 2.22f) ?: return false
+            val k = kotakKereta() ?: return false
             val b = lukisKasar(v3d, k, GERAK[tahap()], brek, putar) ?: return keretaTerus(v3d)
             skrin()
             campur(true)
@@ -720,12 +752,12 @@ private class Pelukis3D(
             campur(false)
             return false
         }
-        val baru = kini + cat + aksen + floatArrayOf(suasana.ordinal.toFloat(), lebar.toFloat(), tinggi.toFloat())
+        val baru = kini + cat + aksen + buka + floatArrayOf(suasana.ordinal.toFloat(), lebar.toFloat(), tinggi.toFloat())
         if (kunci?.contentEquals(baru) != true) {
             kunci = baru
             siapKereta.fill(false)
             fasaSiap = 0
-            kotak = unjur(-1.1f, 1.1f, 0f, 1.52f, -2.42f, 2.22f)
+            kotak = kotakKereta()
             roda = SISI.flatMap { s -> floatArrayOf(RODA_Z, -RODA_Z).map { z -> unjur(s * RODA_X - 0.115f, s * RODA_X + 0.115f, 0f, 0.665f, z - 0.33f, z + 0.33f) } }.filterNotNull()
         }
         val k = kotak ?: return false
@@ -869,7 +901,8 @@ private class Pelukis3D(
 
     private lateinit var pObjek: Prog
 
-    // jaring: 0 badan (separuh, dicermin), 1 roda, 2 kanta lampu (separuh), 3 plat dan pengelap, 4 bahagian kecil (separuh)
+    // jaring: 0 badan (separuh, dicermin), 1 roda, 2 kanta lampu (separuh), 3 plat dan pengelap, 4 bahagian kecil (separuh),
+    // 5 pintu depan, 6 pintu belakang, 7 but, 8 kanta but (semua separuh), 9 plat dan lencana but, 10 kabin (separuh)
     private fun badan(varian: String, brekNyala: Boolean, sudut: Float) {
         sediaObjek(program("objek", varian), brekNyala)
         for (sisi in SISI) {
@@ -879,10 +912,36 @@ private class Pelukis3D(
             objek(1, sisi, sisi * RODA_X, TENGAH, -RODA_Z, sudut)
         }
         objek(3, 1f, 0f, 0f, 0f)
+        for (sisi in SISI) {
+            val kiri = if (sisi > 0f) 1 else 0
+            panel(5, sisi, kiri)
+            panel(6, sisi, 2 + kiri)
+            panel(7, sisi, 4)
+            if (adaBuka) objek(10, sisi, 0f, 0f, 0f)     // kabin tak nampak bila semua tertutup: kaca gelap
+        }
+        panel(9, 1f, 4)
+    }
+
+    // Panel yang berpusing pada engselnya; b = indeks dalam buka
+    private fun panel(i: Int, sisi: Float, b: Int) {
+        val t = buka[b].let { it * it * (3f - 2f * it) }
+        Matrix.setIdentityM(mM, 0)
+        Matrix.scaleM(mM, 0, sisi, 1f, 1f)
+        if (t > 0f) {
+            val y = if (b == 4) 0.93f else 0f
+            val x = if (b == 4) 0f else 0.80f
+            val z = if (b == 4) -1.80f else if (b < 2) 0.735f else -0.265f
+            Matrix.translateM(mM, 0, x, y, z)
+            Matrix.setIdentityM(mSementara, 0)
+            if (b == 4) Matrix.rotateM(mSementara, 0, 74.5f * t, 1f, 0f, 0f) else Matrix.rotateM(mSementara, 0, -60.2f * t, 0f, 1f, 0f)
+            Matrix.multiplyMM(mPanel, 0, mM, 0, mSementara, 0)
+            Matrix.translateM(mPanel, 0, -x, -y, -z)
+            mPanel.copyInto(mM)
+        }
+        lukisJaring(i)
     }
 
     private fun objek(i: Int, sisi: Float, x: Float, y: Float, z: Float, pusing: Float = 0f) {
-        val j = jaring[i]
         Matrix.setIdentityM(mM, 0)
         mM[0] = sisi
         mM[12] = x
@@ -894,6 +953,11 @@ private class Pelukis3D(
             mM[9] = -sin(pusing)
             mM[10] = cos(pusing)
         }
+        lukisJaring(i)
+    }
+
+    private fun lukisJaring(i: Int) {
+        val j = jaring[i]
         pObjek.m("uM", mM)
         pObjek.f("uRoda", if (i == 1) 1f else 0f)
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, j.vb)

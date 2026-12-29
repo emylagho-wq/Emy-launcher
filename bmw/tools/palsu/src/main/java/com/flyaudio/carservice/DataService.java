@@ -10,7 +10,7 @@ import android.os.RemoteException;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 public class DataService extends Service {
-    static volatile int pintu = 0, rpm = 848;
+    static volatile int pintu = 0, undur = 0, rpm = 848;
     private static final String D = "com.flyaudio.carserviceinterface.ICarServiceInterface";
     private static final String CB = "com.flyaudio.carserviceinterface.ICarDataCallback";
     private final CopyOnWriteArrayList<IBinder> pendengar = new CopyOnWriteArrayList<>();
@@ -50,7 +50,7 @@ public class DataService extends Service {
         masa.removeCallbacksAndMessages(null);
         masa.post(new Runnable() {
             @Override public void run() {
-                hantar(0x24, pintu | 1, 0xb9);
+                hantar(0x24, pintu | 1, 0xb9 | undur << 1);
                 hantar(0x35, 0, 0, 1, 0xb3, rpm >> 8, rpm & 0xFF, 0x8b, 2, 0xf1, 0x39, 0, 0x21, 0);
                 masa.postDelayed(this, 400);
             }

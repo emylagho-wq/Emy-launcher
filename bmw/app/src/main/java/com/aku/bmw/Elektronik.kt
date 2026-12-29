@@ -133,7 +133,9 @@ enum class Guna(val nama: String, val unit: String, val suis: Boolean = false, v
     RPM("Engine Speed", "rpm", had = 80.0), PENYEJUK("Coolant", "°C"), MINYAK_ENJIN("Engine Oil", "°C"), MINYAK("Fuel Level", "L", had = 1.0),
     LUAR("Outside", "°C"), VOLT("Battery", "V", had = 0.2),
     PINTU_DKN("Pintu depan kanan", "", true), PINTU_DKR("Pintu depan kiri", "", true), PINTU_BKN("Pintu belakang kanan", "", true),
-    PINTU_BKR("Pintu belakang kiri", "", true), BUT("But", "", true), BONET("Bonet", "", true)
+    PINTU_BKR("Pintu belakang kiri", "", true), BUT("But", "", true), BONET("Bonet", "", true), UNDUR("Reverse Gear", "", true);
+
+    val pintu get() = suis && this != UNDUR
 }
 
 // Nombor: mentah * gandaan + tambah. Suis: asal ialah nilai semasa tertutup.
@@ -156,7 +158,8 @@ data class Ajar(val kunci: String, val gandaan: Double, val tambah: Double, val 
 
         // tutup, buka, tutup semula: isyarat pintu ialah yang berubah dan kemudian pulang ke nilai asal
         fun suis(tutup: Map<String, Double>, buka: Map<String, Double>, semula: Map<String, Double>) =
-            tutup.filter { (k, v) -> buka[k] != null && buka[k] != v && semula[k] == v }.map { (k, v) -> Ajar(k, 1.0, 0.0, v) }
+            // mesej yang hanya muncul semasa dibuka belum ada dalam tutup: nilai selepas ditutup semula ialah asalnya
+            buka.filter { (k, v) -> semula[k] != null && semula[k] != v && (tutup[k] ?: semula[k]) == semula[k] }.map { (k, _) -> Ajar(k, 1.0, 0.0, semula.getValue(k)) }
 
         fun simpan(m: Map<Guna, Ajar>) = JSONObject().apply {
             for ((g, a) in m) put(g.name, JSONObject().put("k", a.kunci).put("g", a.gandaan).put("t", a.tambah).put("a", a.asal))
@@ -169,10 +172,34 @@ data class Ajar(val kunci: String, val gandaan: Double, val tambah: Double, val 
     }
 }
 
+// Bila kamera undur dibuka dan ditutup. Gear lalu R sekejap semasa P ke D, jadi tutup ditangguh sedikit.
+class Undur {
+    enum class Buat { BUKA, TUTUP }
+    private var dalam = false
+    private var keluar = 0L
+
+    fun semak(undur: Boolean?, kini: Long): Buat? {
+        if (undur == true) {
+            keluar = 0L
+            if (dalam) return null
+            dalam = true
+            return Buat.BUKA
+        }
+        if (!dalam) return null
+        if (keluar == 0L) keluar = kini
+        if (kini - keluar < TANGGUH) return null
+        dalam = false
+        keluar = 0L
+        return Buat.TUTUP
+    }
+
+    companion object { const val TANGGUH = 2500L }
+}
+
 // Kotak CAN Luzheng untuk BMW, dibaca pada 328i F30 2015 (29 Dis 2026). Bingkai: 2E jenis panjang data jumlah.
 // 35: [3,4] laju, [7,8] RPM, [9] suhu luar x2 + 80, [10-12] odometer, [13,14] minyak dalam liter
 // 24: [3] pintu, satu bit setiap satu. 36: tarikh dan jam.
-// Disahkan: RPM, odometer, minyak, bit 3 dan 6. Pintu lain ikut susunan biasa kotak CAN skrin FlyAudio.
+// Bit 3 dan 6 bergerak bila but dan pintu pemandu dibuka; pintu lain ikut susunan biasa kotak CAN skrin FlyAudio.
 object Luzheng {
     val PETA = mapOf(
         Guna.RPM to Ajar("fly.35[7]B", 1.0, 0.0, 0.0), Guna.MINYAK to Ajar("fly.35[13]B", 1.0, 0.0, 0.0), Guna.LUAR to Ajar("fly.35[9]", 0.5, -40.0, 0.0),
@@ -252,7 +279,9 @@ class KumpulanIsyarat(private val had: Int = 3000) {
     // Untuk mengajar pintu: satu bait memegang semua pintu, jadi setiap bit diasingkan
     @Synchronized fun gambarSuis(): Map<String, Double> {
         val b = bait()
-        return gambar() - b.toSet() + b.flatMap { k -> (0..7).map { "$k#$it" } }.mapNotNull { k -> ambil(k)?.let { k to it.nilai } }
+        // bait RPM dan jam sentiasa berubah: bitnya boleh kebetulan nampak seperti pintu
+        val ubah = if (luzheng) b.filter { it.startsWith("fly.35[") || it.startsWith("fly.36[") }.toSet() else emptySet()
+        return gambar() - b.toSet() + (b - ubah).flatMap { k -> (0..7).map { "$k#$it" } }.mapNotNull { k -> ambil(k)?.let { k to it.nilai } }
     }
     @Synchronized fun gambar(): Map<String, Double> = peta.mapValues { it.value.nilai }
     @Synchronized fun kosongkan() { peta.clear(); mentah.clear() }

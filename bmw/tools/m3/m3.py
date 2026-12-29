@@ -7,7 +7,7 @@ from math import sin, cos, pi
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 DIR = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, DIR)
-import badan, bentuk as K
+import badan, bentuk as K, pintu
 from alat import *
 from bentuk import lic
 from potong import haluskan, kontur, bulatkan
@@ -18,6 +18,7 @@ BAHAN = dict(cat=((1, 1, 1), 1, .9, 0, 0), plastik=((.012, .012, .013), 0, .25, 
     krom=((.62, .64, .67), 0, .95, 0, 1), satin=((.36, .37, .39), 0, .6, 0, 1), celah=((.002, .002, .002), 0, 0, 0, 0), garis=((.075, .080, .090), 0, .1, 0, 0), rumah=((.014, .015, .017), 0, .6, 0, 0), led=((.85, .92, 1), 0, .5, 1, 0),
     merah=((.16, .006, .008), 0, .6, .12, 0), merah_led=((1, .02, .02), 0, .5, 1, 0), putih=((.75, .76, .78), 0, .2, 0, 0), biru=((.02, .12, .50), 0, .7, 0, 0), biru_muda=((.10, .38, .80), 0, .5, 0, 0), merah_m=((.70, .02, .03), 0, .5, 0, 0),
     tayar=((.021, .021, .022), 0, .30, 0, 0), dinding=((.026, .026, .027), 0, .30, 0, 0), alur=((.0035, .0035, .0035), 0, .10, 0, 0), aloi=((.50, .51, .53), 0, .80, 0, .65), aloi_gelap=((.030, .031, .034), 0, .7, 0, .3), cakera=((.25, .25, .26), 0, .5, 0, 1), angkup=((.02, .10, .42), 0, .7, 0, 0),
+    dalam=((.040, .040, .043), 0, .45, 0, 0), kerusi=((.085, .078, .074), 0, .35, 0, 0), karpet=((.012, .012, .013), 0, .05, 0, 0),
     kanta=((.6, .7, .8), 0, 1, 0, 0), kanta_merah=((.30, .010, .013), 0, 1, .08, .8))
 NAMA = list(BAHAN); RX, RY, RZ = .772, K.TENGAH, 1.406      # tengah roda
 
@@ -33,15 +34,16 @@ N[np.abs(P[:, 0]) < 1e-5, 0] = 0; N /= np.linalg.norm(N, axis=1)[:, None]; pokok
 KAWASAN = [('gril', K.gril, 'celah', .040, .006, 'hitam'), ('lampu', K.lampu, 'rumah', .036, .0055, 'hitam'), ('mulut', K.mulut, 'celah', .050, .010, 'hitam'), ('kabus', K.kabus, 'celah', .045, .008, 'hitam'), ('tirai', K.tirai, 'plastik', .030, .010, 'cat'),
     ('kaca_dpn', K.kaca_dpn, 'kaca', 0, 0, ''), ('cermin_dpn', K.cermin_dpn, 'hitam', .003, .0055, 'hitam'), ('kaca_blk', K.kaca_blk, 'kaca', 0, 0, ''), ('cermin_blk', K.cermin_blk, 'hitam', .003, .0055, 'hitam'), ('bumbung', K.bumbung, 'karbon', .003, .006, 'hitam'),
     ('kaca_sisi', K.kaca_sisi, 'kaca', .006, .006, 'hitam'), ('tingkap', K.tingkap, 'hitam', .004, .0055, 'hitam'), ('lampu_blk', K.lampu_blk, 'rumah', .026, .0055, 'hitam'), ('corong', K.corong, 'plastik', .024, .008, 'cat'), ('pantul', K.pantul, 'merah', .002, .003, 'hitam'), ('difuser', K.difuser, 'plastik', .012, .006, 'plastik')]
-semua = lambda Q: (lambda A: A[np.arange(len(Q)), np.abs(A).argmin(1)])(np.array([K.roda(Q)] + [k[1](Q) for k in KAWASAN] + [f(Q) for f in K.LIPATAN]).T)
+semua = lambda Q: (lambda A: A[np.arange(len(Q)), np.abs(A).argmin(1)])(np.array([K.roda(Q)] + [k[1](Q) for k in KAWASAN] + [f(Q) for f in K.LIPATAN + pintu.BAHAGIAN]).T)
 P, N, T = haluskan(P, N, T, semua, .022, 2); P, N, T = kontur(P, N, T, K.roda); T = T[K.roda(P[T].mean(1)) > 0]
 for f in K.LIPATAN: P, N, T = kontur(P, N, T, f)
 for nama, f, mat, dalam, w, _ in KAWASAN:
     P, N, T = kontur(P, N, T, f)
     if w: P, N, T = kontur(P, N, T, lambda Q: f(Q) + w)
-C = P[T].mean(1); milik = np.full(len(T), -1)
+for f in pintu.BAHAGIAN: P, N, T = kontur(P, N, T, f)
+C = P[T].mean(1); BHG = pintu.kumpul(C); milik = np.full(len(T), -1)
 for i in range(len(KAWASAN) - 1, -1, -1): milik[KAWASAN[i][1](C) < 0] = i
-kulit, kum, kanta, unik = Kumpul(), Kumpul(), Kumpul(), Kumpul()
+kulit, kum, kanta, unik = [Kumpul() for _ in range(4)], Kumpul(), [Kumpul(), Kumpul()], Kumpul()      # kulit: badan, pintu depan, pintu belakang, but
 # relief: anjak permukaan, normal dikira tepat bagi setiap bucu segi tiga supaya lipatan kekal tajam
 P2 = P + N * K.relief(P)[:, None]; pokok0 = pokok
 def normal_relief(q):
@@ -52,20 +54,22 @@ def normal_relief(q):
         m = np.zeros_like(P); np.add.at(m, r, n); m /= np.linalg.norm(m, axis=1)[:, None] + 1e-12; k = (n * m[r]).sum(1) > .985; n[k] = m[r][k]
     return n
 sudut = lambda A, q: (A[q].reshape(-1, 3), np.arange(q.size).reshape(-1, 3)); IDX = {k[0]: i for i, k in enumerate(KAWASAN)}
-for n_, m in (('lampu', 'kanta'), ('lampu_blk', 'kanta_merah')): q = T[milik == IDX[n_]]; kanta.tambah(P2 - N * .0015, N, q, m)     # kanta jernih = permukaan asal
+for n_, m in (('lampu', 'kanta'), ('lampu_blk', 'kanta_merah')): 
+    for b_ in (0, 1): q = T[(milik == IDX[n_]) & ((BHG == 3) == b_)]; kanta[b_].tambah(P2 - N * .0015, N, q, m) if len(q) else None     # kanta jernih = permukaan asal
 geser = np.zeros(len(P)); dinding = np.zeros(len(T), bool)
 for i, (nama, f, mat, dalam, w, _) in enumerate(KAWASAN):
     if dalam: v = f(P); geser = np.maximum(geser, dalam * np.clip((-v - 1.1e-3) / (w - 2.2e-3), 0, 1)); dinding |= (milik == i) & (f(C) > -w)
 D = P2 - N * geser[:, None]
 for i in range(-1, len(KAWASAN)):
     for d in (False, True):
-        q = T[(milik == i) & (dinding == d)]
+        pilih = (milik == i) & (dinding == d); q = T[pilih]; bq = BHG[pilih]
         if not len(q): continue
         if d and i >= 0:
             A = D[q]; n = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]); s = np.sign((n * N[q].mean(1)).sum(1)); acc = np.zeros_like(D); n *= s[:, None]
             for k in range(3): np.add.at(acc, q[:, k], n)
-            acc /= np.linalg.norm(acc, axis=1)[:, None] + 1e-15; kulit.tambah(D, acc, q, KAWASAN[i][5])
-        else: A, t = sudut(D, q); kulit.tambah(A, normal_relief(q), t, 'cat' if i < 0 else KAWASAN[i][2])
+            acc /= np.linalg.norm(acc, axis=1)[:, None] + 1e-15; ltk = (D, acc, q, KAWASAN[i][5])
+        else: A, t = sudut(D, q); ltk = (A, normal_relief(q), t, 'cat' if i < 0 else KAWASAN[i][2])
+        for b_ in np.unique(bq): kulit[b_].tambah(ltk[0], ltk[1], ltk[2][bq == b_], ltk[3])
 pokok = BVHTree.FromPolygons([Vector(p) for p in P2], T.tolist()); print('badan dipotong', len(T))
 
 # ---------------------------------------------------------------- pembantu letak atas permukaan
@@ -220,6 +224,25 @@ for i in range(5):
 pusing(rd, 'aloi', [(.076, .030), (.074, .050), (.066, .0575), (.040, .0600)], 40, 40); pusing(rd, 'aloi_gelap', [(.040, .0600), (.038, .0560), (.034, .0560)], 32); pusing(rd, 'hitam', [(.034, .0560), (.033, .0640), (.029, .0660), (.0, .0665)], 32)
 for i in range(4): dari_muka(rd, 'biru_muda' if i % 2 else 'putih', [(.0672, 0, 0)] + [(.0672, .020 * cos(i * pi / 2 + j * pi / 12), .020 * sin(i * pi / 2 + j * pi / 12)) for j in range(7)], [(0, j + 1, j + 2) for j in range(6)])
 
+# ---------------------------------------------------------------- pintu dan but: muka dalam, tepi; butiran luar ikut panelnya
+for b_, tebal in ((1, .060), (2, .060), (3, .030)):
+    for m, k in (('kaca', milik == IDX['kaca_sisi']), ('dalam', milik != IDX['kaca_sisi'])):
+        q = T[(BHG == b_) & k]
+        if len(q): kulit[b_].tambah(D - N * (.004 if m == 'kaca' else tebal), -N, q, m)
+for b_, pts in ((1, pintu.DPN), (2, pintu.BLK)): pintu.tepi_pintu(kulit[b_], pts, sisi, .058, 'cat')
+kbn = Kumpul(); pintu.kabin(kbn, sisi)
+def asing(k, boleh):
+    """Pecahkan butiran ikut panel. Garis celah kekal pada badan."""
+    o = [Kumpul() for _ in range(4)]
+    for p, n, t, m in k.b:
+        c = p[t].mean(1); bh = np.zeros(len(t), int) if m == 'garis' else pintu.kumpul(c)
+        if m != 'garis': bh[(np.abs(c[:, 0]) < .60) & (c[:, 2] < -2.0) & (c[:, 1] > .615) & (np.abs(c[:, 0]) < np.where(c[:, 1] > .93, .60, K.xbut(c[:, 1])))] = 3
+        for b_ in np.unique(bh): o[b_ if b_ in boleh else 0].tambah(p, n, t[bh == b_], m)
+    return o
+bt = asing(kum, (1, 2, 3)); un = asing(unik, (3,))
+for b_ in (1, 2, 3): kulit[b_].b += bt[b_].b
+kulit, kum, unik = kulit, bt[0], un[0]
+
 # ---------------------------------------------------------------- gabung, bayang sekeliling, eksport
 def padat(k):
     o = {}; 
@@ -229,15 +252,16 @@ def padat(k):
         _, i, j = np.unique(q, axis=0, return_index=True, return_inverse=True); t = j.reshape(-1)[inv.reshape(-1)].reshape(-1, 3); t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
         P.append(p[g][i]); N.append(nn[g][i]); M.append(np.full(len(i), NAMA.index(m))); T.append(t + n); n += len(i)
     return np.vstack(P), np.vstack(N), np.concatenate(M), np.vstack(T)
-J = [padat(k) for k in (kulit, rd, kanta, unik, kum)]
+J = [padat(k) for k in (kulit[0], rd, kanta[0], unik, kum, kulit[1], kulit[2], kulit[3], kanta[1], un[3], kbn)]
 def dunia():
     V, F, n = [], [], 0
     def t(p, f):
         nonlocal n; V.append(p); F.append(f + n); n += len(p)
     for s in (1, -1):
         t(J[0][0] * [s, 1, 1], J[0][3]); t(J[4][0] * [s, 1, 1], J[4][3])
+        for i in (5, 6, 7): t(J[i][0] * [s, 1, 1], J[i][3])
         for w in (RZ, -RZ): t(J[1][0] * [s, 1, 1] + [s * RX, RY, w], J[1][3])
-    t(J[3][0], J[3][3]); t(np.array([[-9, 0, -9], [9, 0, -9], [9, 0, 9], [-9, 0, 9.]]), np.array([[0, 1, 2], [0, 2, 3]]))
+    t(J[3][0], J[3][3]); t(J[9][0], J[9][3]); t(np.array([[-9, 0, -9], [9, 0, -9], [9, 0, 9], [-9, 0, 9.]]), np.array([[0, 1, 2], [0, 2, 3]]))
     return BVHTree.FromPolygons(np.vstack(V).tolist(), np.vstack(F).tolist())
 pd = dunia(); rng = np.random.default_rng(3); H = 40; u = (np.arange(H) + .5) / H; ph = pi * (1 + 5 ** .5) * np.arange(H); hemi = np.c_[np.sqrt(u) * np.cos(ph), np.sqrt(u) * np.sin(ph), np.sqrt(1 - u)]
 def ao(P, N):
@@ -249,9 +273,10 @@ def ao(P, N):
             if h[3] is not None: c += 1 - (h[3] / .9) ** .7
         o[i] = 1 - c / H
     return o
-nama = ['badan', 'roda', 'kanta', 'lain', 'butiran']; buf = [struct.pack('<i', len(J))]
+nama = ['badan', 'roda', 'kanta', 'lain', 'butiran', 'pintu_dpn', 'pintu_blk', 'but', 'kanta_but', 'lain_but', 'kabin']; buf = [struct.pack('<i', len(J))]
 for i, (P, N, M, T) in enumerate(J):
-    print(nama[i], len(P), len(T), {NAMA[k]: int((M == k).sum()) for k in np.unique(M)}); assert len(P) < 65536; A = np.ones(len(P)) if i == 2 or '--laju' in sys.argv else ao(P + ([RX, RY, RZ] if i == 1 else [0, 0, 0]), N)
+    print(nama[i], len(P), len(T), {NAMA[k]: int((M == k).sum()) for k in np.unique(M)}); assert len(P) < 65536; A = np.ones(len(P)) if i in (2, 8) else np.full(len(P), .75) if i == 10 or '--laju' in sys.argv else ao(P + ([RX, RY, RZ] if i == 1 else [0, 0, 0]), N)
+    A[np.isin(M, [NAMA.index('dalam')])] = .75
     W = np.array([BAHAN[n][0] for n in NAMA])[M]; E = np.array([[BAHAN[n][1], BAHAN[n][2], BAHAN[n][3], BAHAN[n][4]] for n in NAMA], float)[M]
     Z = np.zeros(len(P), dtype=[('p', '<f4', 3), ('n', 'i1', 4), ('w', 'u1', 4), ('b', 'u1', 4)]); Z['p'] = P; Z['n'][:, :3] = np.clip(np.round(N / (np.linalg.norm(N, axis=1)[:, None] + 1e-12) * 127), -127, 127)
     Z['w'][:, :3] = np.round(np.sqrt(W) * 255); Z['w'][:, 3] = np.round(A * 255); Z['b'] = np.round(E * 255)
@@ -260,7 +285,7 @@ for i, (P, N, M, T) in enumerate(J):
     for n in NAMA:
         mt = bpy.data.materials.get(n) or bpy.data.materials.new(n); mt.diffuse_color = (*BAHAN[n][0], 1); mt.use_nodes = True; bs = mt.node_tree.nodes['Principled BSDF']; bs.inputs['Base Color'].default_value = (*BAHAN[n][0], 1); bs.inputs['Roughness'].default_value = 1 - .9 * BAHAN[n][2]; bs.inputs['Metallic'].default_value = BAHAN[n][4] * (n != 'kanta_merah'); m.materials.append(mt)
     m.polygons.foreach_set('material_index', M[T[:, 0]]); m.polygons.foreach_set('use_smooth', np.ones(len(T), bool)); m.normals_split_custom_set_from_vertices([(n[0], -n[2], n[1]) for n in N])
-    for s, x, w in ([(1, 0, 0), (-1, 0, 0)] if i in (0, 2, 4) else [(1, 0, 0)] if i == 3 else [(s, s * RX, w) for s in (1, -1) for w in (RZ, -RZ)]):
+    for s, x, w in ([(1, 0, 0), (-1, 0, 0)] if i in (0, 2, 4, 5, 6, 7, 8, 10) else [(1, 0, 0)] if i in (3, 9) else [(s, s * RX, w) for s in (1, -1) for w in (RZ, -RZ)]):
         o = bpy.data.objects.new(nama[i], m); bpy.context.collection.objects.link(o); o.scale.x = s; o.location = (x, -w, RY if i == 1 else 0)
 open(os.path.join(ASET, 'm3.bin'), 'wb').write(b''.join(buf)); ob.hide_set(True); ob.hide_render = True; ob.name = 'Sangkar (subdivision)'
 if 1: bpy.ops.wm.save_as_mainfile(filepath=os.path.join(DIR, 'm3.blend'), compress=True)

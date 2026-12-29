@@ -28,7 +28,7 @@ sentuh() {
 }
 isyarat() { adb shell am broadcast -a com.microntek.canbusdisplay --ei but "$1" --ei suhu "$2" --ei lain "$2" --eia data 1,2,9 >/dev/null; sleep 1; }
 # kereta olok-olok di sebalik perkhidmatan FlyAudio: bait pintu dan RPM
-kereta() { adb shell am broadcast -n com.flyaudio.carservice/.Kawal --ei pintu "$1" --ei rpm "$2" >/dev/null; sleep 2; }
+kereta() { adb shell am broadcast -n com.flyaudio.carservice/.Kawal --ei pintu "$1" --ei rpm "$2" --ei undur "${3:-0}" >/dev/null; sleep 2; }
 if [ -n "$LEBAR" ]; then
   gambar lebar-1-utama
   tekan 1895 760; gambar lebar-2-pusat
@@ -38,11 +38,23 @@ if [ -n "$LEBAR" ]; then
   adb shell input swipe 1700 600 1700 100 500; sleep 2; adb shell input swipe 1700 600 1700 100 500; sleep 3
   a=$(pokok | grep -oE 'text="(Terbuka|848 rpm|30 °C|33 L  ·  55 %|192,825 km)"' | sort -u | tr '\n' ' ')
   kereta 8 2067; sleep 2; b=$(pokok | grep -oE 'text="(Terbuka|2067 rpm)"' | tr '\n' ' '); echo "HASIL: $a / $b"; gambar lebar-8-data
+  kereta 0 848
+  # kamera undur: ajar gear R, kemudian dari launcher dan dari app lain
+  adb shell appops set com.emy.bmw SYSTEM_ALERT_WINDOW allow
+  depan() { adb shell dumpsys activity activities | grep -m1 mResumedActivity | grep -oE "com\.[a-z.]+/" ; }
+  adb shell input swipe 1700 250 1700 500 400; sleep 2; gambar lebar-9-kamera
+  sentuh "Reverse Gear Signal"; sentuh Next; kereta 0 848 1; sentuh Next; kereta 0 848; sentuh Next 4
+  kereta 0 848 1; c="$(depan)"; kereta 0 848; sleep 4; c="$c $(depan)"
+  adb shell am start -a android.settings.SETTINGS >/dev/null; sleep 4; c="$c $(depan)"; kereta 0 848 1; c="$c $(depan)"; kereta 0 848; sleep 4; c="$c $(depan)"; echo "KAMERA: $c"
+  adb shell am start -W -n com.emy.bmw/com.aku.bmw.MainActivity >/dev/null; sleep 3
+  tekan 2285 760; kereta 72 848; sleep 5; gambar lebar-10-pintu-utama
+  tekan 1895 760; gambar lebar-11-pintu-pusat; sentuh "BMW Electronics" 6; gambar lebar-12-pintu-menu; kereta 0 848; sleep 3
   sentuh Appearance 7; gambar lebar-4-rupa
   tekan 1200 760; gambar lebar-5-trip
   tekan 309 760 15; gambar lebar-6-peta
   adb logcat -d > skrin/log.txt
   if grep -A30 "FATAL EXCEPTION" skrin/log.txt; then exit 1; fi
+  [ "$c" = "com.flyaudio.carservice/ com.emy.bmw/ com.android.settings/ com.flyaudio.carservice/ com.emy.bmw/" ] || { echo "kamera undur gagal"; exit 1; }
   case "$a/$b" in *Terbuka*/*) ;; *192,825*30*33*848*/*2067*Terbuka*) exit 0;; esac
   echo "data BMW tak dibaca dengan betul"; exit 1
 fi

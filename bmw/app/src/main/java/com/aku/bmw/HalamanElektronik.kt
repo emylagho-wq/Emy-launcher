@@ -48,6 +48,12 @@ class HalamanElektronik(private val act: MainActivity, private val k: Kawalan) {
             pergi("Teach A Signal", "Ajar app isyarat pintu, but, suhu dan lain-lain") { pilihGuna() }
             pergi("View Signals", "Nombor mentah, yang baru berubah di atas") { lihatIsyarat() }
             pergi("Send Report", "Hantar jenama skrin dan isyarat supaya boleh disokong terus") { hantarLaporan() }
+            bahagian("Reverse Camera")
+            nota("Cuba ini dulu: app Car asal > Car Settings > OEM reverse camera trigger. Kalau kamera masih tak keluar sendiri, guna tetapan di bawah.")
+            suis("Open Camera In Reverse", "Buka app kamera bila masuk gear R, dan balik bila keluar R", "undur_auto", true) { act.aturServis() }
+            pergi("Camera App", act.namaKamera() ?: "Belum dipilih. Pilih app iDrive") { act.ubahSlot("Kamera") { k.ulang() } }
+            pergi("Reverse Gear Signal", if (Guna.UNDUR in kepala.dikenal) "Sudah diajar" else "Belum diajar. Tekan untuk mula") { if (kepala.isyarat.bilangan == 0) pilihGuna() else if (Guna.UNDUR in kepala.ajar) semula(Guna.UNDUR) else ajar(Guna.UNDUR) }
+            if (!act.bolehTindih()) pergi("Allow Over Other Apps", "Perlu supaya kamera boleh keluar semasa kau guna Waze atau app lain") { act.mintaTindih() }
             bahagian("OBD Adapter")
             suis("Connect Automatically", "Adapter ELM327 Bluetooth pada port OBD", "obd_auto", true) { p.segarSumber() }
             pergi("Choose Adapter", null) { p.pilihObd() }
@@ -65,7 +71,7 @@ class HalamanElektronik(private val act: MainActivity, private val k: Kawalan) {
             bacaan("Outside") { p.luar?.let { "$it °C" } ?: "--" }
             for (x in listOf(Pid.BEBAN, Pid.PENDIKIT, Pid.MASUK)) if (obd.nilai(x) != null) bacaan(x.nama) { obd.nilai(x)?.let { "${it.roundToInt()} ${x.unit}" } ?: "--" }
             if (kepala.odometer != null) bacaan("Odometer") { kepala.odometer?.let { "%,d km".format(java.util.Locale.US, it) } ?: "--" }
-            for (g in Guna.entries.filter { it.suis && it in kepala.dikenal }) bacaan(g.nama) { when (kepala.terbuka(g)) { true -> "Terbuka"; false -> "Tertutup"; null -> "--" } }
+            for (g in Guna.entries.filter { it.suis && it in kepala.dikenal }) bacaan(g.nama) { when (kepala.terbuka(g)) { true -> if (g.pintu) "Terbuka" else "On"; false -> if (g.pintu) "Tertutup" else "Off"; null -> "--" } }
             suis("Door Open Alert", "Bunyi bila bergerak dengan pintu terbuka. Ajar isyarat pintu dulu", "amaran_pintu", true)
             nota("App ini membaca sahaja. Ia tak boleh mengunci pintu, menukar tetapan kereta atau memadam kod ralat.")
         }
@@ -139,11 +145,28 @@ class HalamanElektronik(private val act: MainActivity, private val k: Kawalan) {
 
     private fun ajarSuis(g: Guna) {
         val n = g.nama.lowercase()
+        if (g == Guna.UNDUR) return langkahUndur()
         langkah(g.nama, "1/3. Tutup semua pintu dan but. Kemudian tekan Next.") {
             val a = kepala.isyarat.gambarSuis()
             langkah(g.nama, "2/3. Sekarang buka $n sahaja, tunggu 2 saat, kemudian tekan Next.") {
                 val b = kepala.isyarat.gambarSuis()
                 langkah(g.nama, "3/3. Tutup $n semula, tunggu 2 saat, kemudian tekan Next.") { pilihCalon(g, Ajar.suis(a, b, kepala.isyarat.gambarSuis())) }
+            }
+        }
+    }
+
+    // Kalau lebih satu isyarat bergerak bersama gear R, ulang sekali dan ambil yang sepadan dua-dua kali
+    private fun langkahUndur(lepas: List<Ajar>? = null) {
+        val g = Guna.UNDUR
+        val mula = if (lepas == null) "Pastikan belakang kereta kosong. Enjin hidup, pijak brek, gear P." else "Ada ${lepas.size} isyarat yang sepadan. Kita ulang sekali lagi untuk pastikan. Pijak brek, gear P."
+        langkah(g.nama, "1/3. $mula Kemudian tekan Next.") {
+            val a = kepala.isyarat.gambarSuis()
+            langkah(g.nama, "2/3. Terus pijak brek dan masuk gear R. Tunggu 3 saat, kemudian tekan Next.") {
+                val b = kepala.isyarat.gambarSuis()
+                langkah(g.nama, "3/3. Terus pijak brek dan balik ke gear P. Tunggu 3 saat, kemudian tekan Next.") {
+                    val c = Ajar.suis(a, b, kepala.isyarat.gambarSuis()).filter { x -> lepas == null || lepas.any { it.kunci == x.kunci } }
+                    if (lepas == null && c.size > 1) langkahUndur(c) else pilihCalon(g, c)
+                }
             }
         }
     }

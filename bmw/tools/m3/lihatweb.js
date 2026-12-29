@@ -24,12 +24,17 @@ async function mula({ f, bin, v: senarai, S, gambar }) {
     const objek = v => { pO = pr('objek', v); g.useProgram(pO); um(pO); U3(pO, 'uCat', s.cat ?? [.80, .82, .86]); };
     const luk = (m, T) => { U1(pO, 'uRoda', m === 1 ? 1 : 0); g.bindBuffer(g.ARRAY_BUFFER, M[m][0]); at(pO, 'aP', 3, 24, 0); const by = (k, of, t, nr) => { const l = g.getAttribLocation(pO, k); if (l < 0) return; g.enableVertexAttribArray(l); g.vertexAttribPointer(l, nr, t, true, 24, of); }; by('aN', 12, g.BYTE, 3); by('aW', 16, g.UNSIGNED_BYTE, 4); by('aB', 20, g.UNSIGNED_BYTE, 4); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, M[m][1]); g.uniformMatrix4fv(g.getUniformLocation(pO, 'uM'), false, T); g.drawElements(g.TRIANGLES, M[m][2], g.UNSIGNED_SHORT, 0); };
     const D = (c, x, y, z, a = 0) => [c, 0, 0, 0, 0, Math.cos(a), Math.sin(a), 0, 0, -Math.sin(a), Math.cos(a), 0, x, y, z, 1];
-    const badan = () => { objek(V3); for (const c of [1, -1]) { luk(0, D(c, 0, 0, 0)); luk(4, D(c, 0, 0, 0)); for (const z of [1.406, -1.406]) luk(1, D(c, c * .772, .325, z, .3)); } luk(3, D(1, 0, 0, 0)); };
+    const engsel = (c, x, y, z, paksi, a) => { const k = Math.cos(a), q = Math.sin(a), R = paksi === 'y' ? [k, 0, -q, 0, 0, 1, 0, 0, q, 0, k, 0, 0, 0, 0, 1] : [1, 0, 0, 0, 0, k, q, 0, 0, -q, k, 0, 0, 0, 0, 1]; const G = (a, b, d) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, a, b, d, 1]; return mul(D(c, 0, 0, 0), mul(G(x, y, z), mul(R, G(-x, -y, -z)))); };
+    const badan = () => { objek(V3); for (const c of [1, -1]) { luk(0, D(c, 0, 0, 0)); luk(4, D(c, 0, 0, 0)); for (const z of [1.406, -1.406]) luk(1, D(c, c * .772, .325, z, .3)); } luk(3, D(1, 0, 0, 0));
+      // sama seperti Adegan3D.kt: engsel (x, y, z), sudut penuh; c = 1 sebelah kiri kereta
+      const B = s.buka ?? {}, bt = B.but ?? 0;
+      for (const c of [1, -1]) { luk(5, engsel(c, .800, 0, .735, 'y', -1.05 * ((c > 0 ? B.dkr : B.dkn) ?? 0))); luk(6, engsel(c, .800, 0, -.265, 'y', -1.05 * ((c > 0 ? B.bkr : B.bkn) ?? 0))); luk(7, engsel(c, 0, .93, -1.80, 'x', 1.30 * bt)); if (s.buka) luk(10, D(c, 0, 0, 0)); }
+      luk(9, engsel(1, 0, .93, -1.80, 'x', 1.30 * bt)); };
     const lukis = () => {
       g.viewport(0, 0, W, H); g.clearColor(0, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.depthFunc(g.LEQUAL);
       if (sekali) { g.enable(g.DEPTH_TEST); badan(); lantai(jalan ? 'JALAN FOTO' : 'STUDIO', jalan ? qJ : qF); latar(jalan ? 'JALAN FOTO' : 'STUDIO'); }
       else { g.disable(g.DEPTH_TEST); latar(jalan && s.gambar ? 'JALAN GAMBAR' : ''); g.enable(g.BLEND); g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA); lantai('', jalan && s.gambar ? qB : qF); g.disable(g.BLEND); g.enable(g.DEPTH_TEST); badan(); }
-      g.enable(g.BLEND); g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA); objek(V3 + ' KANTA'); for (const c of [1, -1]) luk(2, D(c, 0, 0, 0)); g.disable(g.BLEND);
+      g.enable(g.BLEND); g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA); objek(V3 + ' KANTA'); for (const c of [1, -1]) { luk(2, D(c, 0, 0, 0)); luk(8, engsel(c, 0, .93, -1.80, 'x', 1.30 * (s.buka?.but ?? 0))); } g.disable(g.BLEND);
     };
     lukis(); const px = new Uint8Array(4); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px);
     const t0 = performance.now(); for (let k = 0; k < 15; k++) { lukis(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); } console.log('ms/bingkai', i, ((performance.now() - t0) / 15).toFixed(1));

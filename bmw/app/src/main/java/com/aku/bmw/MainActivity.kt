@@ -414,6 +414,8 @@ class MainActivity : Activity() {
     // ===== Data langsung =====
 
     private fun paparKereta() {
+        semakUndur()
+        penderia.kepala.let { k -> adegan.pintu(PINTU_3D.map { k.terbuka(it) == true }) }
         val v = penderia.laju
         "${v.roundToInt()}".let { if (tLaju.text.toString() != it) tLaju.text = it }
         val s = simpan()
@@ -519,8 +521,52 @@ class MainActivity : Activity() {
     private fun buka(pakej: String?): Boolean {
         if (pakej.isNullOrEmpty()) return false
         val i = packageManager.getLaunchIntentForPackage(pakej) ?: return false
-        return runCatching { startActivity(i) }.isSuccess
+        return runCatching { startActivity(i) }.isSuccess.also { if (it) appAkhir = pakej }
     }
+
+    // ===== Kamera undur =====
+
+    private val undur = Undur()
+    private var appAkhir: String? = null            // app terakhir yang dibuka dari launcher
+    private var sebelumKamera: String? = null
+
+    // Yang dipilih, atau app bernama iDrive
+    private fun appKamera(): String? = simpan().getString("app_Kamera", null) ?: kameraDijumpai
+    private val kameraDijumpai: String? by lazy { senaraiApp().firstOrNull { it.nama.lowercase().replace(" ", "").let { n -> "idrive" in n } }?.pakej }
+
+    fun namaKamera(): String? = appKamera()?.let { p -> runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(p, 0)).toString() }.getOrNull() }
+    fun bolehTindih() = android.os.Build.VERSION.SDK_INT < 29 || Settings.canDrawOverlays(this)
+    fun mintaTindih() {
+        if (runCatching { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }.isFailure)
+            Toast.makeText(this, "Skrin ini tak ada halaman kebenaran itu", Toast.LENGTH_LONG).show()
+    }
+
+    private fun kameraHidup() = tetapan("undur_auto", true) && penderia.kepala.dikenal.containsKey(Guna.UNDUR)
+    private fun perluLatar() = tetapan("parkir", true) || kameraHidup()
+
+    private fun semakUndur() {
+        if (!kameraHidup()) return
+        when (undur.semak(penderia.kepala.terbuka(Guna.UNDUR), SystemClock.uptimeMillis())) {
+            Undur.Buat.BUKA -> {
+                val p = appKamera() ?: return
+                sebelumKamera = if (hidup) packageName else appAkhir ?: packageName
+                packageManager.getLaunchIntentForPackage(p)?.let { runCatching { startActivity(it) } }
+            }
+            Undur.Buat.TUTUP -> {
+                val p = sebelumKamera ?: return
+                sebelumKamera = null
+                if (p == appKamera()) return
+                val i = if (p == packageName) Intent(this, MainActivity::class.java).putExtra("kekal", true) else packageManager.getLaunchIntentForPackage(p)
+                i?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { runCatching { startActivity(it) } }
+            }
+            null -> {}
+        }
+        if (penderia.kepala.terbuka(Guna.UNDUR) == false && sebelumKamera != null) {
+            pemasa.removeCallbacks(tutupKamera)
+            pemasa.postDelayed(tutupKamera, Undur.TANGGUH + 100)
+        }
+    }
+    private val tutupKamera = Runnable { semakUndur() }
 
     // Buka app yang disimpan untuk satu butang; kalau belum ada, minta pilih
     fun slot(nama: String, asal: String) {
@@ -533,12 +579,13 @@ class MainActivity : Activity() {
         if (!buka(simpan().getString("app_Music", null)) && !buka(media.pakej)) ubahSlot("Music")
     }
 
-    fun ubahSlot(nama: String) {
+    fun ubahSlot(nama: String, bila: () -> Unit = {}) {
         val a = senaraiApp()
         AlertDialog.Builder(this).setTitle("Pilih app untuk $nama")
             .setItems(a.map { it.nama }.toTypedArray()) { _, i ->
                 simpan().edit().putString("app_$nama", a[i].pakej).apply()
                 Toast.makeText(this, "$nama: ${a[i].nama}", Toast.LENGTH_SHORT).show()
+                bila()
             }.show()
     }
 
@@ -695,7 +742,7 @@ class MainActivity : Activity() {
         }
     }
 
-    fun aturServis() = PanduServis.atur(this, peta?.nav, tetapan("parkir", true) && checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
+    fun aturServis() = PanduServis.atur(this, peta?.nav, perluLatar() && checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
 
     private fun jagaParkir(l: Location) {
         if (!tetapan("parkir", true)) return
@@ -762,7 +809,7 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
-        if (intent?.data != null) niat(intent) else halaman(Halaman.UTAMA)
+        if (intent?.data != null) niat(intent) else if (intent?.getBooleanExtra("kekal", false) != true) halaman(Halaman.UTAMA)
     }
 
     override fun onResume() {
@@ -780,7 +827,7 @@ class MainActivity : Activity() {
         hidup = false
         pemasa.removeCallbacks(detik)
         // semasa navigasi, GPS terus jalan supaya arahan suara tetap kedengaran di bawah app lain
-        if (peta?.nav == null && !tetapan("parkir", true)) penderia.henti()
+        if (peta?.nav == null && !perluLatar()) penderia.henti()
         media.henti()
         adegan.onPause()
         peta?.sorok()

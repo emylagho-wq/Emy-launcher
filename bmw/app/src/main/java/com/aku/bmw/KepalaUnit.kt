@@ -46,7 +46,7 @@ class KepalaUnit(private val ctx: Context, private val berubah: () -> Unit) {
 
     // null = belum diajar atau tiada data
     fun terbuka(g: Guna): Boolean? = dikenal[g]?.let { a -> isyarat.ambil(a.kunci)?.let { a.terbuka(it.nilai) } }
-    val pintuTerbuka get() = Guna.entries.filter { it.suis && terbuka(it) == true }
+    val pintuTerbuka get() = Guna.entries.filter { it.pintu && terbuka(it) == true }
 
     fun simpanAjar(g: Guna, a: Ajar?) {
         ajar = if (a == null) ajar - g else ajar + (g to a)
@@ -92,9 +92,9 @@ class KepalaUnit(private val ctx: Context, private val berubah: () -> Unit) {
         maklum()
     }
 
-    private fun maklum() {
+    private fun maklum(segera: Boolean = false) {
         val t = SystemClock.uptimeMillis()
-        if (t - lapor > 300) {
+        if (segera || t - lapor > 300) {
             lapor = t
             berubah()
         }
@@ -183,9 +183,13 @@ class KepalaUnit(private val ctx: Context, private val berubah: () -> Unit) {
         d.createCharArray()?.let { c ->
             status = "FlyAudio: membaca CAN"
             isyarat.bingkai("fly", IntArray(c.size) { c[it].code and 0xFF }, SystemClock.uptimeMillis())
-            maklum()
+            // pintu dan gear tak boleh menunggu giliran
+            val kini = Guna.entries.filter { it.suis }.map { terbuka(it) }
+            maklum(kini != suisLepas)
+            suisLepas = kini
         }
     }
+    private var suisLepas: List<Boolean?> = emptyList()
     private val lajuFly = Pendengar("com.flyaudio.carserviceinterface.ISpeedDataCallback") { terima("laju", it.readInt()) }
 
     // ===== FYT (com.syu.ms) =====
