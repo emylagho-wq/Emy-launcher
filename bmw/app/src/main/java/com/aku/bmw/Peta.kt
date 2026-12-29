@@ -499,7 +499,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         ruang(12, 0)
         val k = act.baris(true)
         k.addView(act.teks("${Geo.masa(l.masa)}  ·  ${Geo.teks(l.jarak)}", 18, 0xFF38E0B8.toInt(), true))
-        k.addView(act.teks("Arrive ${tibaPada(l.masa)}" + if (l.melalui.isBlank()) "" else "  ·  via ${l.melalui}", 13, Rupa.PUDAR), lp(MUAT, MUAT, atas = 3))
+        k.addView(act.teks("Arrive ${tibaPada(l.masa)}" + if (l.melalui.isBlank()) "" else "  ·  via ${l.melalui}", 15, Rupa.PUDAR), lp(MUAT, MUAT, atas = 3))
         addView(k, lp(0, MUAT, 1f))
         addView(act.teks(if (l.tersekat || l.jem.any { it.tutup }) "Closed" else if (l.lambat >= 60) "+${Geo.masa(l.lambat)}" else "Clear", 15, warnaLambat(if (l.jem.any { it.tutup }) 999.0 else l.lambat), true))
         setOnClickListener {
@@ -520,7 +520,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         a.addView(butang(R.drawable.ic_tutup) { batalPratonton() })
         b.addView(a, lp(PENUH, MUAT))
         if (t.alamat.isNotBlank()) b.addView(act.teks(t.alamat, 14, Rupa.PUDAR, baris = 2), lp(PENUH, MUAT, atas = 4))
-        if (l != null && l.trafik) for (x in semuaPilihan) b.addView(barisPilihan(t, x), lp(PENUH, 54, atas = 8))
+        if (l != null && l.trafik) for (x in semuaPilihan) b.addView(barisPilihan(t, x), lp(PENUH, 60, atas = 8))
         else b.addView(
             act.teks(
                 when {
@@ -849,10 +849,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         t.minZoom = 6f
         t.maxZoom = 16f
         s.addSource(VectorSource("trafik", t))
-        val v = Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "debug.v") as String   // SEMENTARA
         val sebelah = { n: Double -> """["case",["==",["get","traffic_road_coverage"],"one_side"],$n,0]""" }
-        if (v == "4") { s.removeLayer("jem"); s.removeLayer("lain") }
-        if (v == "2") { s.addLayerBelow(LineLayer("trafik", "trafik").withSourceLayer("Traffic flow").withProperties(PropertyFactory.lineColor("#e23b36"), PropertyFactory.lineWidth(4f)), "lain"); return }
         s.addLayerBelow(
             LineLayer("trafik", "trafik").withSourceLayer("Traffic flow")
                 .withFilter(Expression.raw("""["any",["==",["get","road_closure"],true],["<",["to-number",["get","traffic_level"],1],0.75]]"""))
@@ -860,7 +857,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
                     PropertyFactory.lineColor(Expression.raw("""["case",["==",["get","road_closure"],true],"#7a1420",["step",["to-number",["get","traffic_level"],1],"#a3161b",0.15,"#e23b36",0.4,"#f07a2a",0.6,"#f2b632"]]""")),
                     PropertyFactory.lineWidth(Expression.raw("""["interpolate",["exponential",1.5],["zoom"],6,1,12,2.5,15,4.5,17,9,19,20]""")),
                     // pandu sebelah kiri: setiap arah di sebelah kiri garis tengah
-                    if (v == "1") PropertyFactory.lineOffset(1f) else PropertyFactory.lineOffset(Expression.raw("""["interpolate",["exponential",1.5],["zoom"],11,${sebelah(-1.0)},15,${sebelah(-2.5)},17,${sebelah(-5.5)},19,${sebelah(-12.0)}]""")),
+                    PropertyFactory.lineOffset(Expression.raw("""["interpolate",["exponential",1.5],["zoom"],11,${sebelah(-1.0)},15,${sebelah(-2.5)},17,${sebelah(-5.5)},19,${sebelah(-12.0)}]""")),
                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND)
                 ), "lain"
         )
@@ -892,7 +889,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
                     cadangan = l
                     cadanganJimat = jimat
                     cadanganHingga = di + (if (l.cabang > 0) l.cabang else 400.0) - 60
-                    cadanganTamat = SystemClock.uptimeMillis() + 45_000L
+                    cadanganTamat = SystemClock.uptimeMillis() + 90_000L
                     if (act.tetapan("trafik_auto", false)) tukarLaluan()
                     else suara.cakap(listOf("laju"), "A faster route is available, saving ${max(1, (jimat / 60).roundToInt())} minutes")
                 }

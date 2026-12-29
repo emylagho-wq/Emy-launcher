@@ -499,7 +499,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         ruang(12, 0)
         val k = act.baris(true)
         k.addView(act.teks("${Geo.masa(l.masa)}  ·  ${Geo.teks(l.jarak)}", 18, 0xFF38E0B8.toInt(), true))
-        k.addView(act.teks("Arrive ${tibaPada(l.masa)}" + if (l.melalui.isBlank()) "" else "  ·  via ${l.melalui}", 13, Rupa.PUDAR), lp(MUAT, MUAT, atas = 3))
+        k.addView(act.teks("Arrive ${tibaPada(l.masa)}" + if (l.melalui.isBlank()) "" else "  ·  via ${l.melalui}", 15, Rupa.PUDAR), lp(MUAT, MUAT, atas = 3))
         addView(k, lp(0, MUAT, 1f))
         addView(act.teks(if (l.tersekat || l.jem.any { it.tutup }) "Closed" else if (l.lambat >= 60) "+${Geo.masa(l.lambat)}" else "Clear", 15, warnaLambat(if (l.jem.any { it.tutup }) 999.0 else l.lambat), true))
         setOnClickListener {
@@ -520,7 +520,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         a.addView(butang(R.drawable.ic_tutup) { batalPratonton() })
         b.addView(a, lp(PENUH, MUAT))
         if (t.alamat.isNotBlank()) b.addView(act.teks(t.alamat, 14, Rupa.PUDAR, baris = 2), lp(PENUH, MUAT, atas = 4))
-        if (l != null && l.trafik) for (x in semuaPilihan) b.addView(barisPilihan(t, x), lp(PENUH, 54, atas = 8))
+        if (l != null && l.trafik) for (x in semuaPilihan) b.addView(barisPilihan(t, x), lp(PENUH, 60, atas = 8))
         else b.addView(
             act.teks(
                 when {
@@ -889,7 +889,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
                     cadangan = l
                     cadanganJimat = jimat
                     cadanganHingga = di + (if (l.cabang > 0) l.cabang else 400.0) - 60
-                    cadanganTamat = SystemClock.uptimeMillis() + 45_000L
+                    cadanganTamat = SystemClock.uptimeMillis() + 90_000L
                     if (act.tetapan("trafik_auto", false)) tukarLaluan()
                     else suara.cakap(listOf("laju"), "A faster route is available, saving ${max(1, (jimat / 60).roundToInt())} minutes")
                 }
