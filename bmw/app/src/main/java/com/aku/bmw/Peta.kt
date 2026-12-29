@@ -334,7 +334,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         // skrin lebar: di sebelah kad; skrin 16:9: di kiri, dan kereta dialih ke kanan supaya tak tertutup
         val dm = resources.displayMetrics
         sempit = dm.widthPixels < dm.heightPixels * 2.1
-        addView(simpang, if (sempit) fp(400, MUAT, Gravity.START or Gravity.TOP, atas = 60, kiri = 78) else fp(430, MUAT, Gravity.END or Gravity.TOP, atas = 60, kanan = 358))
+        addView(simpang, if (sempit) fp(430, MUAT, Gravity.START or Gravity.TOP, atas = 60, kiri = 78) else fp(430, MUAT, Gravity.END or Gravity.TOP, atas = 60, kanan = 358))
 
         namaJalan.gravity = Gravity.CENTER
         namaJalan.background = bentuk(0xE6E9ECF3.toInt(), 16)
@@ -1307,13 +1307,17 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         val z = zumSasar()
         zumKini += (z - zumKini) * 0.06
         val tx = tengahSasar()
-        tengahX += (tx - tengahX) * 0.12
+        if (tx != tengahX) {
+            tengahX = if (kotlin.math.abs(tx - tengahX) < 0.004) tx else tengahX + (tx - tengahX) * 0.12
+            // MapLibre abaikan perubahan padding sahaja: ubah zum sedikit supaya peta ikut beralih
+            zumKini += if (zumKini > z) -0.004 else 0.004
+        }
         kotor = true
         if (ikut) {
             peta?.moveCamera(CameraUpdateFactory.newCameraPosition(kamera()))
             ukurLancar(kini)
         }
-        if ((kotlin.math.abs(z - zumKini) > 0.01 || kotlin.math.abs(tx - tengahX) > 0.003) && t >= 1.0) lukisAkhir = min(lukisAkhir, mula + tempoh)
+        if ((kotlin.math.abs(z - zumKini) > 0.01 || tx != tengahX) && t >= 1.0) lukisAkhir = min(lukisAkhir, mula + tempoh)
     }
 
     private fun letakPenanda() {
