@@ -34,7 +34,8 @@ jobs:
           name: skrin
           path: skrin/
       # gambar skrin untuk README
-      - run: |
+      - if: always()
+        run: |
           sudo apt-get install -y -q imagemagick >/dev/null
           mkdir -p bmw/docs/skrin
           for f in skrin/*.png; do convert "$f" -quality 85 "bmw/docs/skrin/$(basename "$f" .png).jpg"; done
