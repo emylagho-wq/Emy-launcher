@@ -116,6 +116,8 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
     private var adaPos = false
     private var lukisAkhir = 0L
     private var zumKini = 16.5
+    private var sempit = false
+    private var tengahX = 0.5           // kedudukan kereta merentas skrin
     private var tampak = false
     private var kotor = true            // penanda perlu diletak semula
     private var zumSkala = -1.0
@@ -329,7 +331,10 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
             simpangTutup = simpang.langkah
             tutupSimpang()
         }
-        addView(simpang, fp(430, MUAT, Gravity.END or Gravity.TOP, atas = 60, kanan = 358))
+        // skrin lebar: di sebelah kad; skrin 16:9: di kiri, dan kereta dialih ke kanan supaya tak tertutup
+        val dm = resources.displayMetrics
+        sempit = dm.widthPixels < dm.heightPixels * 2.1
+        addView(simpang, if (sempit) fp(400, MUAT, Gravity.START or Gravity.TOP, atas = 60, kiri = 78) else fp(430, MUAT, Gravity.END or Gravity.TOP, atas = 60, kanan = 358))
 
         namaJalan.gravity = Gravity.CENTER
         namaJalan.background = bentuk(0xE6E9ECF3.toInt(), 16)
@@ -534,6 +539,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
             Simpang.barisLorong(act, k.lorong, l)
         }
         val pl = if (n.keSeterusnya < 3000) Arahan.lorong(l) else null
+        k.lorong.visibility = if (l.lorong.size >= 2 && n.keSeterusnya < 3000) View.VISIBLE else View.GONE
         k.pandu.visibility = if (pl == null) View.GONE else View.VISIBLE
         if (pl != null) k.pandu.text = pl.teks
         val s = n.kemudian
@@ -1150,6 +1156,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         // MapLibre abaikan kedudukan yang sama dengan simpanannya, walaupun peta sudah diseret:
         // zum beza sedikit pastikan kamera betul-betul kembali ke kereta
         zumKini = zumSasar() + if (kotlin.math.abs(zumKini - zumSasar()) < 0.002) 0.004 else 0.0
+        tengahX = tengahSasar()
         lukisAkhir = 0L
         if (adaPos && width > 0) peta?.moveCamera(CameraUpdateFactory.newCameraPosition(kamera()))
     }
@@ -1299,12 +1306,14 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         }
         val z = zumSasar()
         zumKini += (z - zumKini) * 0.06
+        val tx = tengahSasar()
+        tengahX += (tx - tengahX) * 0.12
         kotor = true
         if (ikut) {
             peta?.moveCamera(CameraUpdateFactory.newCameraPosition(kamera()))
             ukurLancar(kini)
         }
-        if (kotlin.math.abs(z - zumKini) > 0.01 && t >= 1.0) lukisAkhir = min(lukisAkhir, mula + tempoh)
+        if ((kotlin.math.abs(z - zumKini) > 0.01 || kotlin.math.abs(tx - tengahX) > 0.003) && t >= 1.0) lukisAkhir = min(lukisAkhir, mula + tempoh)
     }
 
     private fun letakPenanda() {
@@ -1330,7 +1339,7 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
                 return
             }
         }
-        val k = (0.55 + (c.zoom - 11) / 5 * 0.45).coerceIn(0.55, 1.0).toFloat()
+        val k = (0.36 + (c.zoom - 12) / 4 * 0.64).coerceIn(0.36, 1.0).toFloat()
         penanda.scaleX = k
         penanda.scaleY = k
         penanda.rotation = kereta.pilih(penanda, pR - c.bearing, c.tilt < 25)
@@ -1351,13 +1360,15 @@ class Peta(private val act: MainActivity, private val penderia: Penderia, privat
         return (asas - (v / 110.0).coerceAtMost(1.0) * (if (tol) 0.4 else 1.6) + (if (tol) max(dekat, 0.7) else dekat) + zumLaras).coerceIn(4.0, 19.5)
     }
 
+    private fun tengahSasar() = if (keadaan != Keadaan.NAVIGASI) 0.5 else if (sempit && simpang.visibility == View.VISIBLE) 0.55 else 0.41
+
     private fun kamera(): CameraPosition {
         val w = width.toDouble()
         val h = height.toDouble()
         return CameraPosition.Builder().target(LatLng(pA, pO)).zoom(zumKini)
             .tilt(if (mod == Mod.TIGA_D) (if (ringan > 1) 50.0 else 60.0) else 0.0)
             .bearing(if (mod == Mod.UTARA) 0.0 else pR)
-            .padding(0.0, h * (if (mod == Mod.UTARA) 0.0 else 0.36), if (keadaan == Keadaan.NAVIGASI) w * 0.18 else 0.0, 0.0)
+            .padding(max(0.0, tengahX * 2 - 1) * w, h * (if (mod == Mod.UTARA) 0.0 else 0.36), max(0.0, 1 - tengahX * 2) * w, 0.0)
             .build()
     }
 

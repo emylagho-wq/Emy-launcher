@@ -393,7 +393,8 @@ object Arahan {
         l.jenis == "arrive" -> "Destination"
         l.jenis.startsWith("round") || l.jenis == "rotary" -> (if (l.keluar > 0) "Exit ${l.keluar}" else "Roundabout") + if (l.nama.isNotBlank()) " · ${l.nama}" else ""
         l.nama.isNotBlank() -> l.nama
-        else -> "Local road"
+        l.arah == "straight" || l.arah.isBlank() -> "Local road"
+        else -> ayat(l).replaceFirstChar { it.uppercase() }
     }
 
     fun ayat(l: Langkah): String {

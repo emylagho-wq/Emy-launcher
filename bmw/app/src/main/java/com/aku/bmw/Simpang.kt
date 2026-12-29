@@ -30,7 +30,6 @@ class Simpang(private val act: Activity) : LinearLayout(act) {
     private val jarak = act.teks("", 30, Color.WHITE, true)
     private val nama = act.teks("", 18, Color.WHITE, true, 2)
     private val gambar = Gambar()
-    private val lorong = act.baris(graviti = Gravity.CENTER)
     private val pandu = act.teks("", 17, 0xFF8FB4FF.toInt(), true)
     var langkah: Langkah? = null
         private set
@@ -50,16 +49,12 @@ class Simpang(private val act: Activity) : LinearLayout(act) {
         a.addView(t, lp(0, MUAT, 1f, kiri = 14))
         addView(a, lp(PENUH, MUAT))
         addView(gambar, lp(PENUH, 252))
-        lorong.setBackgroundColor(0xFF10151E.toInt())
-        lorong.ruang(8, 6)
-        addView(lorong, lp(PENUH, MUAT))
     }
 
     fun buka(l: Laluan, g: Langkah, sekitar: List<Garis>) {
         langkah = g
         ikon.setImageResource(Arahan.ikon(g))
         nama.text = Arahan.jalan(g)
-        barisLorong(act, lorong, g)
         val x = Arahan.lorong(g)
         pandu.visibility = if (x == null) GONE else VISIBLE
         if (x != null) pandu.text = x.teks
@@ -227,6 +222,19 @@ class Simpang(private val act: Activity) : LinearLayout(act) {
             return b
         }
 
+        // Adakah jalan t melintang arah (ax, az) di titik ini
+        private fun silang(t: FloatArray, x: Float, z: Float, ax: Float, az: Float): Boolean {
+            var b = 1e9f
+            var k = false
+            for (i in 0 until t.size / 2 - 1) {
+                val dx = t[i * 2 + 2] - t[i * 2]
+                val dz = t[i * 2 + 3] - t[i * 2 + 1]
+                val d = jarakKe(floatArrayOf(t[i * 2], t[i * 2 + 1], t[i * 2 + 2], t[i * 2 + 3]), x, z)
+                if (d < b) { b = d; k = kotlin.math.abs(dx * ax + dz * az) < 0.85f * hypot(dx, dz) * hypot(ax, az) }
+            }
+            return k
+        }
+
         private fun lukisLatar(): Bitmap {
             val b = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             val c = Canvas(b)
@@ -284,6 +292,7 @@ class Simpang(private val act: Activity) : LinearLayout(act) {
             }
             // garis putus dua hala / lorong, tidak di dalam kotak simpang
             p.color = 0xFFE9ECF2.toInt()
+            var kembar = emptyList<Triple<FloatArray, Float, Boolean>>()
             fun putus(t: FloatArray, sisi: Float, warna: Int, penuh: Boolean) {
                 p.color = warna
                 val u = if (sisi == 0f) t else alih(t) { sisi }
@@ -300,14 +309,17 @@ class Simpang(private val act: Activity) : LinearLayout(act) {
                         val xm = x1 + dx * (q + e) / 2 / pj
                         val zm = z1 + dz * (q + e) / 2 / pj
                         if ((penuh || ((d + q) / 3f).toInt() % 3 == 0) && zm > dekat && zm < 150 && kotlin.math.abs(xm) < 150 && hypot(xm, zm) > 9 &&
-                            besar.none { it.first !== t && jarakKe(it.first, xm, zm) < it.second / 2 + 1.5f })
+                            kembar.none { jarakKe(it.first, xm, zm) < 1.5f } &&
+                            besar.none { it.first !== t && jarakKe(it.first, xm, zm) < it.second / 2 + 1.5f && silang(it.first, xm, zm, dx, dz) })
                             c.drawPath(jalur(floatArrayOf(x1 + dx * q / pj, z1 + dz * q / pj, x1 + dx * e / pj, z1 + dz * e / pj), 0.22f, false), p)
                         q = e
                     }
                     d += pj
                 }
             }
-            for ((j, l, s) in besar) {
+            for ((n, x) in besar.withIndex()) {
+                val (j, l, s) = x
+                kembar = besar.subList(0, n)        // jalan sama dari petak bersebelahan: garis sekali sahaja
                 if (s) { putus(j, l / 6, 0xFFE9ECF2.toInt(), false); putus(j, -l / 6, 0xFFE9ECF2.toInt(), false) }
                 else { putus(j, 0.25f, 0xFFF2B705.toInt(), true); putus(j, -0.25f, 0xFFF2B705.toInt(), true) }
             }

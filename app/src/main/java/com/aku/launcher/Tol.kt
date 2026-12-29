@@ -90,8 +90,8 @@ class Tol(teks: String) {
             // bumbung melengkung, lut sinar
             for (i in 0 until 7) {
                 val y = -4.9 + i * 1.4
-                val t = 5.4 + 0.9 * (1 - ((y + 0.7) / 4.9).let { it * it })
-                kotak(-h, h, y, y + 1.4, t, t + 0.28, "#c3cbe0", 1)
+                val t = 5.4 + 0.5 * (1 - ((y + 0.7) / 4.9).let { it * it })
+                kotak(-h, h, y, y + 1.4, t, t + 0.16, "#c3cbe0", 1)
             }
             // papan lampu setiap lorong: hijau
             for (i in -2..2) kotak(i * l - 0.9, i * l + 0.9, -5.1, -4.95, 4.85, 5.35, if (i == 0) "#27d17f" else "#1c8f63")

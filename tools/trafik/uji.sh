@@ -25,7 +25,7 @@ ada() { local t; for _ in 1 2 3; do t=$(baca | cut -d' ' -f3- | tr '\n' ' '); ec
 S=0
 adb shell am start -W -n "$APP/$AKT"; sleep 25
 adb shell "am start -n $APP/$AKT -a android.intent.action.VIEW -d 'geo:0,0?q=3.1579,101.7116(KLCC)'"; sleep 18
-gambar 1-pilihan; ada 'Arrive [0-9]{2}:[0-9]{2}'; ada '\+ ?[0-9]+ min'
+gambar 1-pilihan; ada 'Arrive [0-9]{2}:[0-9]{2}'; ada "[+‘'’] ?[0-9]+ min"
 adb emu geo fix 101.6869 3.1390
 sentuh Start; sleep 5; gambar 2-navigasi; ada 'Traffic jam'
 # semakan setiap 15 saat dalam emulator; jalan lain dicadangkan
