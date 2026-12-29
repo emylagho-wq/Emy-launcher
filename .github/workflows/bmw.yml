@@ -1,0 +1,40 @@
+name: Bina APK BMW
+on:
+  push:
+    paths: ["bmw/**", ".github/workflows/bmw.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bmw
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.11.1"
+      - run: gradle testDebugUnitTest assembleDebug -Dorg.gradle.jvmargs=-Xmx2g
+      - uses: actions/upload-artifact@v6
+        with:
+          name: bmw-launcher-apk
+          path: bmw/app/build/outputs/apk/debug/app-debug.apk
+      # Release sekali bagi setiap versionName, berasingan daripada release Jazz
+      - name: Release
+        if: github.ref == 'refs/heads/claude/magical-ptolemy-8jfz1d'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          t="bmw-launcher-v$v"
+          if gh release view "$t" >/dev/null 2>&1; then echo "$t sudah ada"; exit 0; fi
+          cp app/build/outputs/apk/debug/app-debug.apk bmw-launcher.apk
+          gh release create "$t" bmw-launcher.apk --latest=false --target "$GITHUB_SHA" \
+            --title "BMW Launcher v$v" \
+            --notes "Launcher skrin Android untuk BMW: M3 3D, maps, dan pengesan elektronik BMW. App berasingan daripada launcher Jazz."

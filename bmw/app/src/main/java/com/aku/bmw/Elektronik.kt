@@ -1,0 +1,221 @@
+package com.aku.bmw
+
+import org.json.JSONObject
+import kotlin.math.abs
+
+// Logik tulen untuk elektronik BMW: tiada Android di sini supaya semuanya boleh diuji.
+// Baca sahaja. App ini tak pernah menghantar arahan menulis, memadam kod ralat atau mengaktifkan komponen.
+
+// ===== Jawapan adapter ELM327 =====
+
+object Elm {
+    private fun baris(jawab: String) = jawab.split('\r', '\n').map { it.replace(" ", "").uppercase().removePrefix("SEARCHING...") }.filter { it.isNotEmpty() }
+
+    // Bait data selepas kepala, contoh "410C" + 2 bait. Boleh ada beberapa ECU: ambil yang pertama lengkap.
+    fun bait(jawab: String, kepala: String, bilangan: Int): IntArray? {
+        for (b in baris(jawab)) {
+            if (!b.startsWith(kepala) || b.length < kepala.length + bilangan * 2) continue
+            val r = IntArray(bilangan) { b.substring(kepala.length + it * 2, kepala.length + it * 2 + 2).toIntOrNull(16) ?: return@IntArray -1 }
+            if (r.none { it < 0 }) return r
+        }
+        return null
+    }
+
+    // PID yang disokong: 0100, 0120, 0140... setiap satu memberi peta 32 bit. Semua ECU digabungkan.
+    fun disokong(jawab: String, asas: Int): Set<Int> {
+        val kepala = "41%02X".format(asas)
+        val s = HashSet<Int>()
+        for (b in baris(jawab)) {
+            if (!b.startsWith(kepala) || b.length < 12) continue
+            val peta = b.substring(4, 12).toLongOrNull(16) ?: continue
+            for (i in 0 until 32) if (peta shr (31 - i) and 1L == 1L) s.add(asas + i + 1)
+        }
+        return s
+    }
+
+    fun volt(jawab: String): Float? = Regex("([0-9]{1,2}\\.[0-9]+)V").find(jawab.replace(" ", "").uppercase())?.groupValues?.get(1)?.toFloatOrNull()
+}
+
+// Bacaan OBD standard yang dikira daripada bait
+enum class Pid(val kod: Int, val nama: String, val unit: String, val bait: Int, val kira: (IntArray) -> Double) {
+    RPM(0x0C, "Engine Speed", "rpm", 2, { (it[0] * 256 + it[1]) / 4.0 }),
+    PENYEJUK(0x05, "Coolant", "°C", 1, { it[0] - 40.0 }),
+    MINYAK_ENJIN(0x5C, "Engine Oil", "°C", 1, { it[0] - 40.0 }),
+    MAP(0x0B, "Manifold Pressure", "kPa", 1, { it[0].toDouble() }),
+    BARO(0x33, "Air Pressure", "kPa", 1, { it[0].toDouble() }),
+    BEBAN(0x04, "Engine Load", "%", 1, { it[0] * 100 / 255.0 }),
+    PENDIKIT(0x11, "Throttle", "%", 1, { it[0] * 100 / 255.0 }),
+    MASUK(0x0F, "Intake Air", "°C", 1, { it[0] - 40.0 }),
+    MINYAK(0x2F, "Fuel Level", "%", 1, { it[0] * 100 / 255.0 }),
+    LUAR(0x46, "Outside", "°C", 1, { it[0] - 40.0 })
+}
+
+// ===== Modul BMW (F-series, juga E-series yang guna D-CAN) =====
+// Alat penguji ialah 6F1. Bait pertama ialah alamat modul; modul menjawab pada 600 + alamatnya.
+
+class Modul(val alamat: Int, val kod: String, val nama: String)
+
+object Bmw {
+    val MODUL = listOf(
+        Modul(0x10, "ZGW", "Gateway"), Modul(0x12, "DME", "Enjin"), Modul(0x18, "EGS", "Gearbox"), Modul(0x40, "FEM / BDC", "Elektronik badan"),
+        Modul(0x29, "DSC", "Brek dan kawalan kestabilan"), Modul(0x01, "ACSM", "Beg udara"), Modul(0x60, "KOMBI", "Meter"), Modul(0x63, "HU", "iDrive"),
+        Modul(0x30, "EPS", "Stereng elektrik"), Modul(0x1C, "ICM", "Casis"), Modul(0x2A, "EMF", "Brek tangan elektrik"), Modul(0x78, "IHKA", "Aircond"),
+        Modul(0x72, "REM", "Elektronik belakang"), Modul(0x5E, "GWS", "Tombol gear"), Modul(0x17, "EKPS", "Pam minyak"), Modul(0x67, "ZBE", "Tombol iDrive"),
+        Modul(0x37, "AMP", "Amplifier"), Modul(0x36, "TEL", "Telefon / COMBOX"), Modul(0x56, "FZD", "Lampu bumbung dan penggera"), Modul(0x5D, "KAFAS", "Kamera depan"),
+        Modul(0x06, "TRSVC", "Kamera keliling"), Modul(0x6D, "SMFA", "Tempat duduk pemandu"), Modul(0x6E, "SMBF", "Tempat duduk penumpang"), Modul(0x71, "AHM", "Treler"), Modul(0x19, "VTG", "xDrive")
+    )
+
+    // Arahan ELM327 sebelum bercakap dengan satu modul
+    fun sedia(alamat: Int) = listOf("ATCRA6%02X".format(alamat), "ATFCSH6F1", "ATFCSD%02X300000".format(alamat), "ATFCSM1")
+
+    // Satu bingkai tunggal: alamat, panjang, data
+    fun soalan(alamat: Int, vararg data: Int): String {
+        require(data.size in 1..6)
+        return (listOf(alamat, data.size) + data.toList()).joinToString("") { "%02X".format(it) }
+    }
+
+    // Cantum bingkai CAN (ISO-TP, alamat lanjutan) menjadi mesej UDS penuh. Mesej tak lengkap dibuang.
+    fun cantum(jawab: String, alamat: Int): List<IntArray> {
+        val siap = ArrayList<IntArray>()
+        var kumpul = ArrayList<Int>()
+        var panjang = 0
+        var turutan = 0
+        for (mentah in jawab.split('\r', '\n')) {
+            val b = mentah.replace(" ", "").uppercase()
+            if (b.length < 7 || b.length % 2 == 0 || !b.all { it in '0'..'9' || it in 'A'..'F' }) continue
+            if (b.substring(0, 3).toInt(16) != 0x600 + alamat) continue
+            val d = IntArray((b.length - 3) / 2) { b.substring(3 + it * 2, 5 + it * 2).toInt(16) }
+            if (d[0] != 0xF1) continue
+            val n = d[1] and 0x0F
+            when (d[1] shr 4) {
+                0 -> if (n in 1..d.size - 2) siap.add(d.copyOfRange(2, 2 + n))
+                1 -> if (d.size > 3) {
+                    panjang = n * 256 + d[2]
+                    kumpul = ArrayList(d.drop(3))
+                    turutan = 1
+                }
+                2 -> if (panjang > 0) {
+                    if (n != turutan) { panjang = 0; continue }
+                    turutan = (turutan + 1) and 0x0F
+                    kumpul.addAll(d.drop(2))
+                }
+            }
+            if (panjang > 0 && kumpul.size >= panjang) {
+                siap.add(kumpul.take(panjang).toIntArray())
+                panjang = 0
+            }
+        }
+        return siap
+    }
+
+    // Modul wujud kalau ia menjawab apa-apa, walaupun jawapannya "tak disokong"
+    fun wujud(m: List<IntArray>) = m.any { it.isNotEmpty() && (it[0] == 0x7E || it[0] == 0x7F) }
+
+    class Ralat(val kod: String, val status: Int) { val aktif get() = status and 0x01 != 0 }
+
+    // Jawapan 19 02: 59 02 topeng, kemudian 3 bait kod + 1 bait status. null = modul tak menjawab soalan ini.
+    fun ralat(m: List<IntArray>): List<Ralat>? {
+        val j = m.firstOrNull { it.size >= 3 && it[0] == 0x59 && it[1] == 0x02 } ?: return null
+        return (3..j.size - 4 step 4).map { i -> Ralat("%02X%02X%02X".format(j[i], j[i + 1], j[i + 2]), j[i + 3]) }.filter { it.kod != "000000" }
+    }
+
+    fun vin(m: List<IntArray>): String? {
+        val j = m.firstOrNull { it.size >= 20 && it[0] == 0x62 && it[1] == 0xF1 && it[2] == 0x90 } ?: return null
+        return String(CharArray(17) { j[3 + it].toChar() }).takeIf { s -> s.all { it in '0'..'9' || it in 'A'..'Z' } }
+    }
+}
+
+// ===== Isyarat daripada kotak CAN skrin Android =====
+// Setiap jenama skrin memberi nombor yang berbeza, tanpa dokumen. Jadi app menunjukkan nombor mentah
+// dan pengguna mengajar maksudnya sekali: "nilai ini ialah suhu enjin, sekarang 92".
+
+enum class Guna(val nama: String, val unit: String, val suis: Boolean = false, val had: Double = 1.0) {
+    RPM("Engine Speed", "rpm", had = 80.0), PENYEJUK("Coolant", "°C"), MINYAK_ENJIN("Engine Oil", "°C"), MINYAK("Fuel Level", "%", had = 2.0),
+    LUAR("Outside", "°C"), VOLT("Battery", "V", had = 0.2),
+    PINTU_DKN("Pintu depan kanan", "", true), PINTU_DKR("Pintu depan kiri", "", true), PINTU_BKN("Pintu belakang kanan", "", true),
+    PINTU_BKR("Pintu belakang kiri", "", true), BUT("But", "", true), BONET("Bonet", "", true)
+}
+
+// Nombor: mentah * gandaan + tambah. Suis: asal ialah nilai semasa tertutup.
+data class Ajar(val kunci: String, val gandaan: Double, val tambah: Double, val asal: Double) {
+    fun nilai(mentah: Double) = mentah * gandaan + tambah
+    fun terbuka(mentah: Double) = mentah != asal
+
+    companion object {
+        // skala yang biasa digunakan oleh kotak CAN
+        private val BIASA = listOf(1.0 to 0.0, 1.0 to -40.0, 0.1 to 0.0, 0.5 to -40.0, 0.01 to 0.0, 0.25 to 0.0, 0.5 to 0.0, 10.0 to 0.0, 100 / 255.0 to 0.0, 0.1 to -40.0, 0.75 to -48.0)
+
+        // Semua isyarat yang boleh bermaksud nilai yang pengguna nampak di meter sekarang.
+        // lama = calon daripada cubaan sebelum ini dengan nilai lain: hanya yang masih sepadan dikekalkan.
+        fun calon(kini: Map<String, Double>, sebenar: Double, had: Double, lama: List<Ajar>? = null): List<Ajar> {
+            if (lama != null) return lama.filter { a -> kini[a.kunci]?.let { abs(a.nilai(it) - sebenar) <= had } == true }
+            return kini.filter { it.value != 0.0 }.flatMap { (k, m) -> BIASA.filter { (g, t) -> abs(m * g + t - sebenar) <= had }.map { (g, t) -> Ajar(k, g, t, m) } }
+        }
+
+        // tutup, buka, tutup semula: isyarat pintu ialah yang berubah dan kemudian pulang ke nilai asal
+        fun suis(tutup: Map<String, Double>, buka: Map<String, Double>, semula: Map<String, Double>) =
+            tutup.filter { (k, v) -> buka[k] != null && buka[k] != v && semula[k] == v }.map { (k, v) -> Ajar(k, 1.0, 0.0, v) }
+
+        fun simpan(m: Map<Guna, Ajar>) = JSONObject().apply {
+            for ((g, a) in m) put(g.name, JSONObject().put("k", a.kunci).put("g", a.gandaan).put("t", a.tambah).put("a", a.asal))
+        }.toString()
+
+        fun baca(s: String?): Map<Guna, Ajar> = runCatching {
+            val j = JSONObject(s ?: return emptyMap())
+            Guna.entries.filter { j.has(it.name) }.associateWith { g -> j.getJSONObject(g.name).let { Ajar(it.getString("k"), it.getDouble("g"), it.getDouble("t"), it.getDouble("a")) } }
+        }.getOrDefault(emptyMap())
+    }
+}
+
+class Isyarat(val kunci: String, val nilai: Double, val ubah: Int, val masa: Long)
+
+// Semua isyarat yang pernah diterima. Selamat digunakan dari banyak utas.
+class KumpulanIsyarat(private val had: Int = 1500) {
+    private val peta = LinkedHashMap<String, Isyarat>()
+
+    @Synchronized fun letak(kunci: String, nilai: Double, masa: Long) {
+        val a = peta[kunci]
+        if (a == null && peta.size >= had) return
+        peta[kunci] = Isyarat(kunci, nilai, if (a == null) 0 else if (a.nilai != nilai) a.ubah + 1 else a.ubah, if (a == null || a.nilai != nilai) masa else a.masa)
+    }
+
+    @Synchronized fun ambil(kunci: String) = peta[kunci]
+    @Synchronized fun gambar(): Map<String, Double> = peta.mapValues { it.value.nilai }
+    @Synchronized fun kosongkan() = peta.clear()
+    @get:Synchronized val bilangan get() = peta.size
+
+    // Yang baru berubah di atas: buka pintu, dan isyarat pintu terus naik ke atas
+    @Synchronized fun senarai() = peta.values.sortedByDescending { it.masa }
+
+    // Pecahkan apa-apa nilai (nombor, teks bernombor, senarai) kepada isyarat tunggal
+    fun pecah(kunci: String, v: Any?, masa: Long) {
+        when (v) {
+            is Boolean -> letak(kunci, if (v) 1.0 else 0.0, masa)
+            is Byte -> letak(kunci, (v.toInt() and 0xFF).toDouble(), masa)
+            is Number -> v.toDouble().let { if (it.isFinite()) letak(kunci, it, masa) }
+            is String -> v.trim().toDoubleOrNull()?.let { if (it.isFinite()) letak(kunci, it, masa) }
+            is ByteArray -> v.forEachIndexed { i, x -> pecah("$kunci[$i]", x, masa) }
+            is IntArray -> v.forEachIndexed { i, x -> pecah("$kunci[$i]", x, masa) }
+            is FloatArray -> v.forEachIndexed { i, x -> pecah("$kunci[$i]", x, masa) }
+            is LongArray -> v.forEachIndexed { i, x -> pecah("$kunci[$i]", x, masa) }
+            is Array<*> -> v.forEachIndexed { i, x -> pecah("$kunci[$i]", x, masa) }
+            is Collection<*> -> v.forEachIndexed { i, x -> pecah("$kunci[$i]", x, masa) }
+        }
+    }
+}
+
+// ===== Jenama skrin Android =====
+
+object Jenama {
+    // awalan pakej sistem -> nama yang dikenali
+    private val SENARAI = listOf(
+        "com.syu." to "FYT", "com.microntek." to "Microntek (MTC)", "com.nwd." to "NWD", "com.szchoiceway." to "Choiceway (ZXW)",
+        "com.ts." to "TopWay (TS)", "com.hzbhd." to "Hzbhd", "com.xygala." to "XinYing", "com.autochips." to "AutoChips", "com.yfve." to "YFVE", "com.zjinnova." to "ZJInnova"
+    )
+
+    fun kenal(pakej: Collection<String>): List<Pair<String, List<String>>> =
+        SENARAI.mapNotNull { (a, n) -> pakej.filter { it.startsWith(a) }.sorted().takeIf { it.isNotEmpty() }?.let { n to it } }.sortedByDescending { it.second.size }
+
+    // pakej lain yang mungkin berkaitan CAN, untuk laporan
+    fun berkaitan(pakej: Collection<String>) = pakej.filter { Regex("canbus|\\.can\\.|carinfo|mcu|bmw|idrive|vehicle").containsMatchIn(it.lowercase()) }.sorted()
+}
