@@ -13,14 +13,14 @@ adb shell am start -W -n com.emy.bmw/com.aku.bmw.MainActivity
 sleep 25
 gambar() { adb exec-out screencap -p > "skrin/$1.png"; }
 tekan() { adb shell input tap "$1" "$2"; sleep "${3:-4}"; }
-pokok() { adb exec-out uiautomator dump /dev/tty 2>/dev/null | sed 's/<node/\n<node/g'; }
+pokok() { adb shell rm -f /sdcard/p.xml; adb shell uiautomator dump /sdcard/p.xml >&2; adb shell cat /sdcard/p.xml | sed 's/<node/\n<node/g'; }
 # tekan ikut teks pada skrin
 sentuh() {
   local b; for _ in 1 2 3; do
     b=$(pokok | grep -i "text=\"$1\"" | head -1 | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
     [ -n "$b" ] && break; sleep 2
   done
-  if [ -z "$b" ]; then echo "TIADA: $1"; gambar "gagal"; return 1; fi
+  if [ -z "$b" ]; then echo "TIADA: $1"; gambar "gagal"; exit 1; fi
   set -- $b "${2:-2}"; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep "$5"
 }
 isyarat() { adb shell am broadcast -a com.microntek.canbusdisplay --ei but "$1" --ei suhu "$2" --ei lain "$2" --eia data 1,2,9 >/dev/null; sleep 1; }

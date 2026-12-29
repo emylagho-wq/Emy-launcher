@@ -415,7 +415,7 @@ class MainActivity : Activity() {
 
     private fun paparKereta() {
         val v = penderia.laju
-        tLaju.text = "${v.roundToInt()}"
+        "${v.roundToInt()}".let { if (tLaju.text.toString() != it) tLaju.text = it }
         val s = simpan()
         if (tetapan("mod_ambien", true) && s.getInt("mod", 3) == 3 && warnaMod(3) != Rupa.aksen) {
             Rupa.aksen = warnaMod(3)
@@ -428,7 +428,7 @@ class MainActivity : Activity() {
         val kiniMs = SystemClock.uptimeMillis()
         // amaran laju
         val lebih = v > hadLaju + 2 && tetapan("amaran_laju", true)
-        tLaju.setTextColor(if (lebih) 0xFFFF5A52.toInt() else Rupa.PUTIH)
+        (if (lebih) 0xFFFF5A52.toInt() else Rupa.PUTIH).let { if (tLaju.currentTextColor != it) tLaju.setTextColor(it) }
         if (lebih && kiniMs - amaranPada > 12_000L) {
             amaranPada = kiniMs
             bunyi()
