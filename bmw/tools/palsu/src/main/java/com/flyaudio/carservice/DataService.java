@@ -30,11 +30,11 @@ public class DataService extends Service {
     };
 
     private void hantar(int jenis, int... data) {
-        char[] c = new char[data.length + 5];
-        c[0] = 0x5A; c[1] = 0xA5; c[2] = (char) (data.length + 1); c[3] = (char) jenis;
-        int j = c[2] + jenis;
-        for (int i = 0; i < data.length; i++) { c[4 + i] = (char) data[i]; j += data[i]; }
-        c[c.length - 1] = (char) ((j - 1) & 0xFF);
+        char[] c = new char[data.length + 4];
+        c[0] = 0x2E; c[1] = (char) jenis; c[2] = (char) data.length;
+        int j = jenis + data.length;
+        for (int i = 0; i < data.length; i++) { c[3 + i] = (char) data[i]; j += data[i]; }
+        c[c.length - 1] = (char) (~j & 0xFF);
         for (IBinder p : pendengar) {
             Parcel d = Parcel.obtain(), r = Parcel.obtain();
             try {
@@ -50,8 +50,8 @@ public class DataService extends Service {
         masa.removeCallbacksAndMessages(null);
         masa.post(new Runnable() {
             @Override public void run() {
-                hantar(0x12, 0, 0, pintu, 0);
-                hantar(0x32, rpm >> 8, rpm & 0xFF, 35, 70);
+                hantar(0x24, pintu | 1, 0xb9);
+                hantar(0x35, 0, 0, 1, 0xb3, rpm >> 8, rpm & 0xFF, 0x8b, 2, 0xf1, 0x39, 0, 0x21, 0);
                 masa.postDelayed(this, 400);
             }
         });

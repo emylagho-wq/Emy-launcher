@@ -412,7 +412,7 @@ class Kawalan(private val act: MainActivity) : FrameLayout(act) {
             "Trip" to { String.format(java.util.Locale.US, "%.1f km", p.jarakTrip / 1000) },
             "Driving Time" to { "${p.masaTrip / 3_600_000} h ${p.masaTrip / 60_000 % 60} min" },
             "Average Speed" to { if (p.masaTrip > 10_000) "${(p.jarakTrip * 3600 / p.masaTrip).roundToInt()} km/h" else "--" },
-            "Fuel Level" to { p.minyak?.let { "$it %" } ?: "--" },
+            "Fuel Level" to { p.teksMinyak ?: "--" },
             "Coolant" to { p.penyejuk?.let { "$it °C" } ?: "--" },
             "Engine Oil" to { p.minyakEnjin?.let { "$it °C" } ?: "--" },
             "Turbo Boost" to { p.turbo?.let { String.format(java.util.Locale.US, "%.2f bar", it) } ?: "--" },

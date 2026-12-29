@@ -169,6 +169,19 @@ data class Ajar(val kunci: String, val gandaan: Double, val tambah: Double, val 
     }
 }
 
+// Kotak CAN Luzheng untuk BMW, dibaca pada 328i F30 2015 (29 Dis 2026). Bingkai: 2E jenis panjang data jumlah.
+// 35: [3,4] laju, [7,8] RPM, [9] suhu luar x2 + 80, [10-12] odometer, [13,14] minyak dalam liter
+// 24: [3] pintu, satu bit setiap satu. 36: tarikh dan jam.
+// Disahkan: RPM, odometer, minyak, bit 3 dan 6. Pintu lain ikut susunan biasa kotak CAN skrin FlyAudio.
+object Luzheng {
+    val PETA = mapOf(
+        Guna.RPM to Ajar("fly.35[7]B", 1.0, 0.0, 0.0), Guna.MINYAK to Ajar("fly.35[13]B", 1.0, 0.0, 0.0), Guna.LUAR to Ajar("fly.35[9]", 0.5, -40.0, 0.0),
+        Guna.PINTU_DKR to Ajar("fly.24[3]#7", 1.0, 0.0, 0.0), Guna.PINTU_DKN to Ajar("fly.24[3]#6", 1.0, 0.0, 0.0),
+        Guna.PINTU_BKR to Ajar("fly.24[3]#5", 1.0, 0.0, 0.0), Guna.PINTU_BKN to Ajar("fly.24[3]#4", 1.0, 0.0, 0.0), Guna.BUT to Ajar("fly.24[3]#3", 1.0, 0.0, 0.0)
+    )
+    fun odometer(k: KumpulanIsyarat): Int? = (10..12).fold(0) { a, i -> (a shl 8) or (k.ambil("fly.35[$i]")?.nilai?.toInt() ?: return null) }.takeIf { it > 0 }
+}
+
 class Isyarat(val kunci: String, val nilai: Double, val ubah: Int, val masa: Long)
 
 // Semua isyarat yang pernah diterima. Selamat digunakan dari banyak utas.
@@ -195,6 +208,8 @@ class KumpulanIsyarat(private val had: Int = 3000) {
         val c = b.last()
         return (1..2).any { m -> var j = 0; for (i in m until b.size - 1) j += b[i]; (j and 0xFF) == c || ((j - 1) and 0xFF) == c || (j.inv() and 0xFF) == c }
     }
+
+    @get:Synchronized val luzheng get() = mentah["fly.35"]?.let { it[0] == 0x2E && it[2] == 0x0D && it.size == 17 } == true
 
     // Untuk laporan. Teks panjang (mungkin VIN) disembunyikan.
     @Synchronized fun senaraiBingkai(): List<String> = mentah.map { (k, b) ->

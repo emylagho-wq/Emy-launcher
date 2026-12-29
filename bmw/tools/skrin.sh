@@ -34,21 +34,17 @@ if [ -n "$LEBAR" ]; then
   tekan 1895 760; gambar lebar-2-pusat
   kereta 0 848
   sentuh "BMW Electronics" 7; gambar lebar-3-elektronik
-  sentuh "Teach A Signal"; adb shell input swipe 1200 500 1200 150 400; sleep 2; sentuh But; sentuh Next; kereta 8 848; sentuh Next; kereta 0 848; sentuh Next 4
-  sentuh "Teach A Signal"; sentuh "Engine Speed"; adb shell input text 850; sentuh Next; sentuh OK
-  kereta 64 2067
-  sentuh "Teach A Signal"; sentuh "Engine Speed"; adb shell input text 2070; sentuh Next 4
-  sentuh "Send Report"; gambar lebar-7-laporan; pokok | grep -o "Bingkai.*fly[^\"]*" | head -3; sentuh Close
-  adb shell input swipe 1700 600 1700 100 500; sleep 2; adb shell input swipe 1700 600 1700 100 500; sleep 3; gambar lebar-8-data
-  a=$(pokok | grep -oE 'text="(Terbuka|Tertutup|2067 rpm)"' | sort -u | tr '\n' ' ')
-  kereta 72 2067; sleep 2; b=$(pokok | grep -oE 'text="(Terbuka|Tertutup)"' | sort -u | tr '\n' ' '); echo "HASIL: $a / $b"
+  sentuh "Send Report"; gambar lebar-7-laporan; sentuh Close
+  adb shell input swipe 1700 600 1700 100 500; sleep 2; adb shell input swipe 1700 600 1700 100 500; sleep 3
+  a=$(pokok | grep -oE 'text="(Terbuka|848 rpm|30 °C|33 L  ·  55 %|192,825 km)"' | sort -u | tr '\n' ' ')
+  kereta 8 2067; sleep 2; b=$(pokok | grep -oE 'text="(Terbuka|2067 rpm)"' | tr '\n' ' '); echo "HASIL: $a / $b"; gambar lebar-8-data
   sentuh Appearance 7; gambar lebar-4-rupa
   tekan 1200 760; gambar lebar-5-trip
   tekan 309 760 15; gambar lebar-6-peta
   adb logcat -d > skrin/log.txt
   if grep -A30 "FATAL EXCEPTION" skrin/log.txt; then exit 1; fi
-  # pintu lain terbuka: but mesti kekal Tertutup
-  case "$a/$b" in *2067*Tertutup*/*Terbuka*) exit 0;; *) echo "data FlyAudio tak dibaca"; exit 1;; esac
+  case "$a/$b" in *Terbuka*/*) ;; *192,825*30*33*848*/*2067*Terbuka*) exit 0;; esac
+  echo "data BMW tak dibaca dengan betul"; exit 1
 fi
 gambar 1-utama
 tekan 1007 602; gambar 2-pusat
@@ -69,4 +65,3 @@ adb logcat -d > skrin/log.txt
 if grep -A30 "FATAL EXCEPTION" skrin/log.txt; then exit 1; fi
 adb shell pidof com.emy.bmw || exit 1
 case "$hasil" in *91*Terbuka*) ;; *) echo "isyarat yang diajar tak dibaca"; exit 1;; esac
-

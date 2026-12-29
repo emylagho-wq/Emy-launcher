@@ -38,10 +38,14 @@ class KepalaUnit(private val ctx: Context, private val berubah: () -> Unit) {
     @Volatile private var fly: IBinder? = null
     private var lapor = 0L
 
-    fun nilai(g: Guna): Double? = ajar[g]?.let { a -> isyarat.ambil(a.kunci)?.let { a.nilai(it.nilai) } }
+    // Yang diajar pengguna mengatasi yang sudah diketahui
+    val dikenal: Map<Guna, Ajar> get() = if (isyarat.luzheng) Luzheng.PETA + ajar else ajar
+    val odometer get() = if (isyarat.luzheng) Luzheng.odometer(isyarat) else null
+
+    fun nilai(g: Guna): Double? = dikenal[g]?.let { a -> isyarat.ambil(a.kunci)?.let { a.nilai(it.nilai) } }
 
     // null = belum diajar atau tiada data
-    fun terbuka(g: Guna): Boolean? = ajar[g]?.let { a -> isyarat.ambil(a.kunci)?.let { a.terbuka(it.nilai) } }
+    fun terbuka(g: Guna): Boolean? = dikenal[g]?.let { a -> isyarat.ambil(a.kunci)?.let { a.terbuka(it.nilai) } }
     val pintuTerbuka get() = Guna.entries.filter { it.suis && terbuka(it) == true }
 
     fun simpanAjar(g: Guna, a: Ajar?) {
@@ -152,7 +156,7 @@ class KepalaUnit(private val ctx: Context, private val berubah: () -> Unit) {
         fly = b
         panggil(b, FLY, 5, { writeStrongBinder(bingkaiFly) }) { }
         runCatching { panggil(b, FLY, 9, { writeStrongBinder(lajuFly) }) { } }
-        return "bersambung, menunggu data CAN"
+        return if (isyarat.bilangan > 0) "membaca CAN" else "bersambung, menunggu data CAN"
     }
 
     private fun batalFly() {
@@ -177,6 +181,7 @@ class KepalaUnit(private val ctx: Context, private val berubah: () -> Unit) {
 
     private val bingkaiFly = Pendengar("com.flyaudio.carserviceinterface.ICarDataCallback") { d ->
         d.createCharArray()?.let { c ->
+            status = "FlyAudio: membaca CAN"
             isyarat.bingkai("fly", IntArray(c.size) { c[it].code and 0xFF }, SystemClock.uptimeMillis())
             maklum()
         }

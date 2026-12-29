@@ -12,8 +12,8 @@ android {
         applicationId = "com.emy.bmw"
         minSdk = 23
         targetSdk = 29
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
         // x86_64 untuk player Intel dan emulator
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64") }
     }

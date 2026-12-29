@@ -134,6 +134,25 @@ class ElektronikTest {
         assertTrue(k.senaraiBingkai().single().endsWith("(6)"))
     }
 
+    // Bingkai sebenar dari 328i F30
+    @Test fun luzhengBmw() {
+        val k = KumpulanIsyarat()
+        fun terima(s: String) = k.bingkai("fly", s.split(" ").map { it.toInt(16) }.toIntArray(), 1)
+        fun nilai(g: Guna) = Luzheng.PETA[g]!!.let { it.nilai(k.ambil(it.kunci)!!.nilai) }
+        fun buka() = Luzheng.PETA.filter { (g, a) -> g.suis && a.terbuka(k.ambil(a.kunci)!!.nilai) }.keys
+        assertFalse(k.luzheng)
+        terima("2e 35 0d 00 00 01 b3 02 c2 8b 02 f1 39 00 21 00 6d")
+        assertTrue(k.luzheng)
+        assertEquals(706.0, nilai(Guna.RPM), 0.0)
+        assertEquals(33.0, nilai(Guna.MINYAK), 0.0)
+        assertEquals(29.5, nilai(Guna.LUAR), 0.0)
+        assertEquals(192825, Luzheng.odometer(k))
+        terima("2e 24 02 01 b9 1f"); assertTrue(buka().isEmpty())
+        terima("2e 24 02 41 b9 df"); assertEquals(setOf(Guna.PINTU_DKN), buka())
+        terima("2e 24 02 09 b9 17"); assertEquals(setOf(Guna.BUT), buka())
+        assertNull(k.ambil("fly.24[5]"))
+    }
+
     @Test fun laporanTanpaVin() {
         val k = KumpulanIsyarat()
         k.bingkai("fly", bingkai(0x50, *"WBS00000000000001".map { it.code }.toIntArray()), 1)

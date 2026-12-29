@@ -44,6 +44,7 @@ class Penderia(private val act: Activity, private val berubah: () -> Unit) : Loc
     val rpm get() = data(Pid.RPM, Guna.RPM)?.roundToInt() ?: -1
     val luar get() = data(Pid.LUAR, Guna.LUAR)?.roundToInt()
     val minyak get() = (obd.nilai(Pid.MINYAK) ?: kepala.nilai(Guna.MINYAK)?.let { it / TANGKI * 100 })?.roundToInt()?.coerceIn(0, 100)
+    val teksMinyak get() = minyak?.let { p -> (if (obd.nilai(Pid.MINYAK) == null) kepala.nilai(Guna.MINYAK)?.let { "${it.roundToInt()} L  ·  " } else null).orEmpty() + "$p %" }
     val penyejuk get() = data(Pid.PENYEJUK, Guna.PENYEJUK)?.roundToInt()
     val minyakEnjin get() = data(Pid.MINYAK_ENJIN, Guna.MINYAK_ENJIN)?.roundToInt()
     val volt get() = (obd.volt?.toDouble() ?: kepala.nilai(Guna.VOLT))?.let { String.format(java.util.Locale.US, "%.1f V", it) }

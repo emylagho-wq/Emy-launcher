@@ -23,7 +23,7 @@ class HalamanElektronik(private val act: MainActivity, private val k: Kawalan) {
         if (kunci() != kunciBina) k.ulang() else segar.forEach { it() }
     }
 
-    private fun kunci() = "${obd.hasil?.hashCode()} ${obd.sambung} ${kepala.ajar.keys} ${obd.kemajuan != null}"
+    private fun kunci() = "${obd.hasil?.hashCode()} ${obd.sambung} ${kepala.dikenal.keys} ${obd.kemajuan != null}"
 
     private fun hidup(f: () -> String) = act.teks(f(), 17, tebal = true, baris = 2).also { v -> v.gravity = Gravity.END; segar.add { f().let { t -> if (v.text != t) v.text = t } } }
 
@@ -60,11 +60,12 @@ class HalamanElektronik(private val act: MainActivity, private val k: Kawalan) {
             bacaan("Coolant") { p.penyejuk?.let { "$it °C" } ?: "--" }
             bacaan("Engine Oil") { p.minyakEnjin?.let { "$it °C" } ?: "--" }
             bacaan("Turbo Boost") { p.turbo?.let { String.format(java.util.Locale.US, "%.2f bar", it) } ?: "--" }
-            bacaan("Fuel Level") { p.minyak?.let { "$it %" } ?: "--" }
+            bacaan("Fuel Level") { p.teksMinyak ?: "--" }
             bacaan("Battery") { p.volt ?: "--" }
             bacaan("Outside") { p.luar?.let { "$it °C" } ?: "--" }
             for (x in listOf(Pid.BEBAN, Pid.PENDIKIT, Pid.MASUK)) if (obd.nilai(x) != null) bacaan(x.nama) { obd.nilai(x)?.let { "${it.roundToInt()} ${x.unit}" } ?: "--" }
-            for (g in Guna.entries.filter { it.suis && it in kepala.ajar }) bacaan(g.nama) { when (kepala.terbuka(g)) { true -> "Terbuka"; false -> "Tertutup"; null -> "--" } }
+            if (kepala.odometer != null) bacaan("Odometer") { kepala.odometer?.let { "%,d km".format(java.util.Locale.US, it) } ?: "--" }
+            for (g in Guna.entries.filter { it.suis && it in kepala.dikenal }) bacaan(g.nama) { when (kepala.terbuka(g)) { true -> "Terbuka"; false -> "Tertutup"; null -> "--" } }
             suis("Door Open Alert", "Bunyi bila bergerak dengan pintu terbuka. Ajar isyarat pintu dulu", "amaran_pintu", true)
             nota("App ini membaca sahaja. Ia tak boleh mengunci pintu, menukar tetapan kereta atau memadam kod ralat.")
         }
@@ -125,7 +126,7 @@ class HalamanElektronik(private val act: MainActivity, private val k: Kawalan) {
         }
         val g = Guna.entries
         AlertDialog.Builder(act, TEMA).setTitle("Ajar isyarat apa?")
-            .setItems(g.map { it.nama + if (it in kepala.ajar) "  ✓" else "" }.toTypedArray()) { _, i -> if (g[i] in kepala.ajar) semula(g[i]) else ajar(g[i]) }.show()
+            .setItems(g.map { it.nama + if (it in kepala.dikenal) "  ✓" else "" }.toTypedArray()) { _, i -> if (g[i] in kepala.ajar) semula(g[i]) else ajar(g[i]) }.show()
     }
 
     private fun semula(g: Guna) = AlertDialog.Builder(act, TEMA).setTitle(g.nama)
