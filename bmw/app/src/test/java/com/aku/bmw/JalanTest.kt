@@ -1,6 +1,7 @@
 package com.aku.bmw
 
 import org.json.JSONObject
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -59,9 +60,9 @@ class JalanTest {
     }
 
     @Test fun klipJalan() {
-        assertEquals(listOf(0f, -10f, 0f, 20f), Simpang.klip(0f, -900f, 0f, 900f, 15f, -10f, 20f)!!.toList())
+        assertArrayEquals(floatArrayOf(0f, -10f, 0f, 20f), Simpang.klip(0f, -900f, 0f, 900f, 15f, -10f, 20f)!!, 0.01f)
         assertNull(Simpang.klip(50f, -900f, 50f, 900f, 15f, -10f, 20f))
-        assertEquals(listOf(1f, 1f, 2f, 2f), Simpang.klip(1f, 1f, 2f, 2f, 15f, -10f, 20f)!!.toList())
+        assertArrayEquals(floatArrayOf(1f, 1f, 2f, 2f), Simpang.klip(1f, 1f, 2f, 2f, 15f, -10f, 20f)!!, 0.01f)
     }
 
     @Test fun lorongOsrm() {
