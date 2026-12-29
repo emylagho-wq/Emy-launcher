@@ -105,12 +105,12 @@ class Kawalan(private val act: MainActivity) : FrameLayout(act) {
     // Lajur tetapan di sebelah kanan kereta
     private fun lajur(kerja: LinearLayout.() -> Unit) {
         val l = act.baris(true)
-        l.ruang(0, 62, 30, 24)
+        l.ruang(0, 12, 30, 24)
         l.kerja()
         isi.addView(ScrollView(act).apply {
             isVerticalScrollBarEnabled = false
             addView(l)
-        }, fp(560, PENUH, Gravity.END))
+        }, fp(560, PENUH, Gravity.END, atas = 50))
     }
 
     fun LinearLayout.bahagian(t: String) = addView(act.teks(t, 14, Rupa.PUDAR), lp(PENUH, MUAT, atas = 14, bawah = 6))

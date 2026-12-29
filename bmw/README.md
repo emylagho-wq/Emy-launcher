@@ -18,6 +18,10 @@ Skrin tiada standard untuk data CAN. Sebab itu ada **Teach A Signal**: buka dan 
 
 App membaca sahaja. Ia tak mengunci pintu, menukar tetapan atau memadam kod ralat.
 
+![BMW Electronics](docs/skrin/9-data.jpg)
+
+Gambar di atas dari emulator dengan isyarat CAN olok-olok (`tools/skrin.sh`).
+
 **Belum diuji pada kereta atau skrin sebenar:** sambungan FYT dan Microntek, dan imbasan modul melalui ELM327. Logik membaca jawapannya diuji dalam `ElektronikTest`. Banyak adapter ELM327 klon tak menyokong arahan yang diperlukan untuk imbasan modul.
 
 ## Bina

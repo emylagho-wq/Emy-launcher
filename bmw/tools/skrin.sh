@@ -37,10 +37,9 @@ isyarat 1 131
 adb shell input swipe 700 480 700 120 500; sleep 2; adb shell input swipe 700 480 700 120 500; sleep 3; gambar 9-data
 hasil=$(pokok | grep -oE 'text="(Terbuka|91 °C)"' | sort -u | tr '\n' ' '); echo "HASIL: $hasil"
 sentuh Appearance 7; gambar 10-rupa
-sentuh "Trip Computer" 4; gambar 11-trip
+tekan 640 600; gambar 11-trip
 tekan 166 602 15; gambar 12-peta
 adb logcat -d > skrin/log.txt
 if grep -A30 "FATAL EXCEPTION" skrin/log.txt; then exit 1; fi
 adb shell pidof com.emy.bmw || exit 1
 case "$hasil" in *91*Terbuka*) ;; *) echo "isyarat yang diajar tak dibaca"; exit 1;; esac
-# ujian penuh
