@@ -35,7 +35,7 @@ if [ -n "$LEBAR" ]; then
   kereta 0 848
   sentuh "BMW Electronics" 7; gambar lebar-3-elektronik
   sentuh "Send Report"; gambar lebar-7-laporan; sentuh Close
-  adb shell input swipe 1700 600 1700 100 500; sleep 2; adb shell input swipe 1700 600 1700 100 500; sleep 3
+  for _ in 1 2 3; do adb shell input swipe 1700 600 1700 100 500; sleep 2; done
   a=$(pokok | grep -oE 'text="(Terbuka|848 rpm|30 °C|33 L  ·  55 %|192,825 km)"' | sort -u | tr '\n' ' ')
   kereta 8 2067; sleep 2; b=$(pokok | grep -oE 'text="(Terbuka|2067 rpm)"' | tr '\n' ' '); echo "HASIL: $a / $b"; gambar lebar-8-data
   kereta 0 848
@@ -77,4 +77,3 @@ adb logcat -d > skrin/log.txt
 if grep -A30 "FATAL EXCEPTION" skrin/log.txt; then exit 1; fi
 adb shell pidof com.emy.bmw || exit 1
 case "$hasil" in *91*Terbuka*) ;; *) echo "isyarat yang diajar tak dibaca"; exit 1;; esac
-# uji 1.6: pintu ikut peta
